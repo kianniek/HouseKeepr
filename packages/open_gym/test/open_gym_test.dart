@@ -114,6 +114,86 @@ void main() {
       expect(controller.history, hasLength(2));
       controller.dispose();
     });
+
+    test('recordBaselineFor and sessionPrs update live as completed set data is edited',
+        () async {
+      final controller = OpenGymController(store: _MemoryHealthDataStore());
+      await controller.initialize();
+
+      final bench = controller.exercises.firstWhere((e) => e.id == '0025');
+      controller.startEmptyWorkout(title: 'Day 1');
+      controller.addExerciseToActiveWorkout(bench);
+      controller.updateSet(0, 0, weight: 80, reps: 5);
+      controller.toggleSetCompleted(0, 0);
+      await controller.finishWorkout();
+
+      controller.startEmptyWorkout(title: 'Day 2');
+      controller.addExerciseToActiveWorkout(bench);
+      expect(controller.recordBaselineFor(bench.id).bestWeight, 80);
+
+      // Completing a set at 70 kg does not raise bestWeight or earn a PR.
+      controller.updateSet(0, 0, weight: 70, reps: 5);
+      controller.toggleSetCompleted(0, 0);
+      final setId = controller.activeWorkout!.entries[0].sets[0].id;
+      expect(controller.recordBaselineFor(bench.id).bestWeight, 80);
+      expect(controller.sessionPrs.containsKey(setId), isFalse);
+
+      // Raising completed set weight to 95 kg updates both Best and sessionPrs.
+      controller.updateSet(0, 0, weight: 95);
+      expect(controller.recordBaselineFor(bench.id).bestWeight, 95);
+      expect(controller.sessionPrs[setId], contains(RecordKind.weight));
+
+      // Lowering completed set weight back to 75 kg reverts Best and clears PR.
+      controller.updateSet(0, 0, weight: 75);
+      expect(controller.recordBaselineFor(bench.id).bestWeight, 80);
+      expect(controller.sessionPrs.containsKey(setId), isFalse);
+
+      controller.dispose();
+    });
+
+    test('updateSet auto-populates empty subsequent sets unless a subsequent set is completed or source is warmup',
+        () async {
+      final controller = OpenGymController(store: _MemoryHealthDataStore());
+      await controller.initialize();
+
+      final bench = controller.exercises.firstWhere((e) => e.id == '0025');
+      controller.startEmptyWorkout(title: 'Auto-fill Test');
+      controller.addExerciseToActiveWorkout(bench);
+      controller.addSet(0);
+      controller.addSet(0);
+
+      // Editing reps while subsequent sets have weight == 0 propagates reps.
+      controller.updateSet(0, 0, reps: 12);
+      expect(controller.activeWorkout!.entries[0].sets[1].reps, 12);
+      expect(controller.activeWorkout!.entries[0].sets[2].reps, 12);
+
+      // Editing weight on set 0 propagates weight to sets 1 and 2 (which had weight == 0).
+      controller.updateSet(0, 0, weight: 50);
+      expect(controller.activeWorkout!.entries[0].sets[1].weight, 50);
+      expect(controller.activeWorkout!.entries[0].sets[2].weight, 50);
+
+      // Subsequent sets now have weight == 50, so changing set 0 does not overwrite them.
+      controller.updateSet(0, 0, weight: 55);
+      expect(controller.activeWorkout!.entries[0].sets[1].weight, 50);
+      expect(controller.activeWorkout!.entries[0].sets[2].weight, 50);
+
+      // New exercise where set 2 is already completed -> must NOT propagate.
+      controller.addExerciseToActiveWorkout(bench);
+      controller.addSet(1);
+      controller.addSet(1);
+      controller.toggleSetCompleted(1, 2);
+      controller.updateSet(1, 0, weight: 40);
+      expect(controller.activeWorkout!.entries[1].sets[1].weight, 0);
+
+      // New exercise where set 0 is warmup -> must NOT propagate to working sets.
+      controller.addExerciseToActiveWorkout(bench);
+      controller.addSet(2);
+      controller.updateSet(2, 0, isWarmup: true);
+      controller.updateSet(2, 0, weight: 20);
+      expect(controller.activeWorkout!.entries[2].sets[1].weight, 0);
+
+      controller.dispose();
+    });
   });
 
   group('Analytics, 1RM Formulas & Server Sync', () {

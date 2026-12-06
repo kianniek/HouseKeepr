@@ -346,10 +346,17 @@ class OpenGymController extends ChangeNotifier {
     );
   }
 
-  ExerciseRecordBaseline recordBaselineFor(String exerciseId, {String? name}) {
+  ExerciseRecordBaseline recordBaselineFor(
+    String exerciseId, {
+    String? name,
+    bool includeActiveWorkout = true,
+  }) {
+    final source = includeActiveWorkout && _activeWorkout != null
+        ? <WorkoutLog>[..._history, _activeWorkout!]
+        : _history;
     return _prService.baselineFor(
       exerciseId,
-      _history,
+      source,
       exerciseName: name,
       formula: _preferences.oneRmFormula,
     );
@@ -879,6 +886,8 @@ class OpenGymController extends ChangeNotifier {
     }
     final entry = current.entries[entryIndex];
     if (setIndex < 0 || setIndex >= entry.sets.length) return;
+    final removed = entry.sets[setIndex];
+    _sessionPrs.remove(removed.id);
     final updatedSets = List<ExerciseSet>.from(entry.sets)..removeAt(setIndex);
     final updatedEntries = List<WorkoutEntry>.from(current.entries);
     updatedEntries[entryIndex] = entry.copyWith(sets: updatedSets);
@@ -912,7 +921,7 @@ class OpenGymController extends ChangeNotifier {
     final entry = current.entries[entryIndex];
     if (setIndex < 0 || setIndex >= entry.sets.length) return;
     final updatedSets = List<ExerciseSet>.from(entry.sets);
-    updatedSets[setIndex] = updatedSets[setIndex].copyWith(
+    final updatedSet = updatedSets[setIndex].copyWith(
       weight: weight,
       reps: reps,
       durationSeconds: durationSeconds,
@@ -925,9 +934,65 @@ class OpenGymController extends ChangeNotifier {
       rpe: rpe,
       rir: rir,
     );
+    updatedSets[setIndex] = updatedSet;
+
+    final hasMetricEdit = weight != null ||
+        reps != null ||
+        durationSeconds != null ||
+        distanceMeters != null;
+    if (hasMetricEdit && !updatedSet.isWarmup) {
+      final hasCompletedSubsequent =
+          updatedSets.skip(setIndex + 1).any((s) => s.isCompleted);
+      if (!hasCompletedSubsequent) {
+        for (var j = setIndex + 1; j < updatedSets.length; j++) {
+          final target = updatedSets[j];
+          if (target.isWarmup) continue;
+          final isTargetEmpty = switch (entry.mode) {
+            ExerciseMode.reps => target.weight == 0,
+            ExerciseMode.time ||
+            ExerciseMode.cardio =>
+              (target.durationSeconds ?? 0) == 0,
+            ExerciseMode.distance => (target.distanceMeters ?? 0) == 0,
+          };
+          if (!isTargetEmpty) continue;
+          updatedSets[j] = target.copyWith(
+            weight: weight != null ? updatedSet.weight : null,
+            reps: reps != null ? updatedSet.reps : null,
+            durationSeconds:
+                durationSeconds != null ? updatedSet.durationSeconds : null,
+            distanceMeters:
+                distanceMeters != null ? updatedSet.distanceMeters : null,
+          );
+        }
+      }
+    }
+
     final updatedEntries = List<WorkoutEntry>.from(current.entries);
     updatedEntries[entryIndex] = entry.copyWith(sets: updatedSets);
     _activeWorkout = current.copyWith(entries: updatedEntries);
+    if (updatedSet.isCompleted &&
+        current.countForProgression &&
+        entry.countForProgression &&
+        !updatedSet.isWarmup) {
+      final baseline = _prService.baselineFor(
+        entry.exerciseId,
+        _history,
+        exerciseName: entry.exerciseName,
+        formula: _preferences.oneRmFormula,
+      );
+      final earnedPrs = _prService.evaluateSet(
+        updatedSet,
+        baseline,
+        formula: _preferences.oneRmFormula,
+      );
+      if (earnedPrs.isNotEmpty) {
+        _sessionPrs[updatedSet.id] = earnedPrs;
+      } else {
+        _sessionPrs.remove(updatedSet.id);
+      }
+    } else {
+      _sessionPrs.remove(updatedSet.id);
+    }
     _persistActiveSession();
     _syncLiveNotification();
     notifyListeners();
