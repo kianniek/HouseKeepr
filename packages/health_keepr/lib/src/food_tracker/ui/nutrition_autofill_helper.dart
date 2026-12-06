@@ -24,7 +24,9 @@ class NutritionAutoFillHelper {
 
   /// Runs [estimator] for [nameController.text] and optional [gramsController.text].
   ///
-  /// Only fills fields that are currently empty (`trim().isEmpty`).
+  /// Only fills fields that are currently empty (`trim().isEmpty`) unless the
+  /// corresponding `allowOverwrite*` flag is `true` (e.g. when re-estimating
+  /// previously auto-filled values).
   static Future<NutritionEstimate?> fillEmptyFields({
     required NutritionEstimator estimator,
     required TextEditingController nameController,
@@ -33,11 +35,17 @@ class NutritionAutoFillHelper {
     required TextEditingController proteinController,
     required TextEditingController carbsController,
     required TextEditingController fatController,
+    bool allowOverwriteGrams = false,
+    bool allowOverwriteKcal = false,
+    bool allowOverwriteProtein = false,
+    bool allowOverwriteCarbs = false,
+    bool allowOverwriteFat = false,
   }) async {
     final foodName = nameController.text.trim();
     if (foodName.isEmpty) return null;
 
-    final requestedGrams = parsePositive(gramsController.text);
+    final requestedGrams =
+        allowOverwriteGrams ? null : parsePositive(gramsController.text);
     final estimate = await estimator.estimate(
       foodName: foodName,
       servingGrams: requestedGrams,
@@ -48,19 +56,19 @@ class NutritionAutoFillHelper {
         estimate.cleanedTitle!.trim().isNotEmpty) {
       nameController.text = estimate.cleanedTitle!.trim();
     }
-    if (gramsController.text.trim().isEmpty) {
+    if (allowOverwriteGrams || gramsController.text.trim().isEmpty) {
       gramsController.text = formatNumber(estimate.servingGrams);
     }
-    if (kcalController.text.trim().isEmpty) {
+    if (allowOverwriteKcal || kcalController.text.trim().isEmpty) {
       kcalController.text = formatNumber(estimate.kcal);
     }
-    if (proteinController.text.trim().isEmpty) {
+    if (allowOverwriteProtein || proteinController.text.trim().isEmpty) {
       proteinController.text = formatNumber(estimate.proteinGrams);
     }
-    if (carbsController.text.trim().isEmpty) {
+    if (allowOverwriteCarbs || carbsController.text.trim().isEmpty) {
       carbsController.text = formatNumber(estimate.carbsGrams);
     }
-    if (fatController.text.trim().isEmpty) {
+    if (allowOverwriteFat || fatController.text.trim().isEmpty) {
       fatController.text = formatNumber(estimate.fatGrams);
     }
 

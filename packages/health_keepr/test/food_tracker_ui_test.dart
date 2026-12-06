@@ -368,6 +368,10 @@ void main() {
         'Grilled Chicken Salad',
       );
       await tester.enterText(
+        find.widgetWithText(TextField, 'Serving (g)'),
+        '250',
+      );
+      await tester.enterText(
         find.widgetWithText(TextField, 'Calories (kcal)'),
         '420',
       );
@@ -577,6 +581,10 @@ void main() {
         await tester.enterText(
           find.widgetWithText(TextField, 'Food name'),
           'Banana',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Serving (g)'),
+          '120',
         );
         await tester.enterText(
           find.widgetWithText(TextField, 'Calories (kcal)'),
@@ -1060,6 +1068,90 @@ void main() {
         expect(find.widgetWithText(TextField, 'Muesli & Kwark'), findsOneWidget);
         expect(find.widgetWithText(TextField, '90'), findsOneWidget);
         expect(find.widgetWithText(TextField, '174.5'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ManualFoodAddSheet Custom mode places AI inputs above Auto-fill, outputs below, and re-runs Auto-fill without overwriting manual edits',
+      (tester) async {
+        final store = _InMemoryHealthDataStore();
+        final catalog = _testCatalog();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FoodTrackerScreen(
+              store: store,
+              catalog: catalog,
+              healthConnectGateway: _FakeHealthConnectGateway(),
+              estimator: CatalogNutritionEstimator(catalog),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Manual Add'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Custom'));
+        await tester.pumpAndSettle();
+
+        // Serving (g) starts empty in Custom mode even though Catalog has a default
+        final servingField = tester.widget<TextField>(
+          find.widgetWithText(TextField, 'Serving (g)'),
+        );
+        expect(servingField.controller?.text, isEmpty);
+
+        // Verify vertical order: Food name & Serving (g) above Auto-fill;
+        // Calories, Protein, Carbs, Fat below Auto-fill.
+        final nameY =
+            tester.getTopLeft(find.widgetWithText(TextField, 'Food name')).dy;
+        final servingY =
+            tester.getTopLeft(find.widgetWithText(TextField, 'Serving (g)')).dy;
+        final autoFillY = tester.getTopLeft(find.text('Auto-fill')).dy;
+        final kcalY = tester
+            .getTopLeft(find.widgetWithText(TextField, 'Calories (kcal)'))
+            .dy;
+        final proteinY =
+            tester.getTopLeft(find.widgetWithText(TextField, 'Protein (g)')).dy;
+        final carbsY =
+            tester.getTopLeft(find.widgetWithText(TextField, 'Carbs (g)')).dy;
+        final fatY =
+            tester.getTopLeft(find.widgetWithText(TextField, 'Fat (g)')).dy;
+
+        expect(nameY, lessThan(autoFillY));
+        expect(servingY, lessThan(autoFillY));
+        expect(kcalY, greaterThan(autoFillY));
+        expect(proteinY, greaterThan(autoFillY));
+        expect(carbsY, greaterThan(autoFillY));
+        expect(fatY, greaterThan(autoFillY));
+
+        // Run Auto-fill for Pizza (150g, 399 kcal)
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Food name'),
+          'Pizza',
+        );
+        await tester.ensureVisible(find.text('Auto-fill'));
+        await tester.tap(find.text('Auto-fill'));
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(TextField, '150'), findsOneWidget);
+        expect(find.widgetWithText(TextField, '399'), findsOneWidget);
+
+        // Manually edit Protein (g), then change Food name to Apple and re-run Auto-fill
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Protein (g)'),
+          '42',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Food name'),
+          'Apple',
+        );
+        await tester.ensureVisible(find.text('Auto-fill'));
+        await tester.tap(find.text('Auto-fill'));
+        await tester.pumpAndSettle();
+
+        // Auto-filled fields update to Apple (180g, 93.6 kcal), manual Protein stays 42
+        expect(find.widgetWithText(TextField, '180'), findsOneWidget);
+        expect(find.widgetWithText(TextField, '93.6'), findsOneWidget);
+        expect(find.widgetWithText(TextField, '42'), findsOneWidget);
       },
     );
   });

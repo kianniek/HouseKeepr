@@ -46,12 +46,18 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
   bool _saveToCatalog = true;
   bool _isEstimating = false;
   NutritionEstimate? _lastEstimate;
+  bool _isCustomGramsAutoFilled = false;
+  bool _isCustomKcalAutoFilled = false;
+  bool _isCustomProteinAutoFilled = false;
+  bool _isCustomCarbsAutoFilled = false;
+  bool _isCustomFatAutoFilled = false;
   late Set<String> _favoriteIds;
   String? _validationError;
 
   late final NutritionEstimator _estimator;
   late final TextEditingController _searchController;
   late final TextEditingController _gramsController;
+  late final TextEditingController _customGramsController;
   late final TextEditingController _customNameController;
   late final TextEditingController _customKcalController;
   late final TextEditingController _customProteinController;
@@ -67,6 +73,7 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
         widget.estimator ?? HybridNutritionEstimator(catalog: widget.catalog);
     _searchController = TextEditingController();
     _gramsController = TextEditingController(text: '100');
+    _customGramsController = TextEditingController();
     _customNameController = TextEditingController();
     _customKcalController = TextEditingController();
     _customProteinController = TextEditingController();
@@ -85,6 +92,7 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
   void dispose() {
     _searchController.dispose();
     _gramsController.dispose();
+    _customGramsController.dispose();
     _customNameController.dispose();
     _customKcalController.dispose();
     _customProteinController.dispose();
@@ -133,19 +141,42 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
       _isEstimating = true;
       _validationError = null;
     });
+    final willFillGrams =
+        _isCustomGramsAutoFilled || _customGramsController.text.trim().isEmpty;
+    final willFillKcal =
+        _isCustomKcalAutoFilled || _customKcalController.text.trim().isEmpty;
+    final willFillProtein =
+        _isCustomProteinAutoFilled ||
+        _customProteinController.text.trim().isEmpty;
+    final willFillCarbs =
+        _isCustomCarbsAutoFilled || _customCarbsController.text.trim().isEmpty;
+    final willFillFat =
+        _isCustomFatAutoFilled || _customFatController.text.trim().isEmpty;
     try {
       final estimate = await NutritionAutoFillHelper.fillEmptyFields(
         estimator: _estimator,
         nameController: _customNameController,
-        gramsController: _gramsController,
+        gramsController: _customGramsController,
         kcalController: _customKcalController,
         proteinController: _customProteinController,
         carbsController: _customCarbsController,
         fatController: _customFatController,
+        allowOverwriteGrams: _isCustomGramsAutoFilled,
+        allowOverwriteKcal: _isCustomKcalAutoFilled,
+        allowOverwriteProtein: _isCustomProteinAutoFilled,
+        allowOverwriteCarbs: _isCustomCarbsAutoFilled,
+        allowOverwriteFat: _isCustomFatAutoFilled,
       );
       if (!mounted) return;
       setState(() {
         _lastEstimate = estimate;
+        if (estimate != null) {
+          if (willFillGrams) _isCustomGramsAutoFilled = true;
+          if (willFillKcal) _isCustomKcalAutoFilled = true;
+          if (willFillProtein) _isCustomProteinAutoFilled = true;
+          if (willFillCarbs) _isCustomCarbsAutoFilled = true;
+          if (willFillFat) _isCustomFatAutoFilled = true;
+        }
         _isEstimating = false;
       });
     } catch (_) {
@@ -170,11 +201,16 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
       _isCustomMode = true;
       _validationError = null;
       _customNameController.text = query.trim();
-      _gramsController.clear();
+      _customGramsController.clear();
       _customKcalController.clear();
       _customProteinController.clear();
       _customCarbsController.clear();
       _customFatController.clear();
+      _isCustomGramsAutoFilled = false;
+      _isCustomKcalAutoFilled = false;
+      _isCustomProteinAutoFilled = false;
+      _isCustomCarbsAutoFilled = false;
+      _isCustomFatAutoFilled = false;
       _lastEstimate = null;
     });
     await _runAutoFill();
@@ -200,7 +236,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
   }
 
   void _confirm() {
-    final grams = _parsePositiveDouble(_gramsController.text);
+    final grams = _parsePositiveDouble(
+      _isCustomMode ? _customGramsController.text : _gramsController.text,
+    );
     if (grams == null) {
       setState(() {
         _validationError = 'Enter a serving size greater than 0 g.';
@@ -350,9 +388,6 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                   setState(() {
                     _isCustomMode = selection.first;
                     _validationError = null;
-                    if (_isCustomMode && _gramsController.text.trim().isEmpty) {
-                      _gramsController.text = '100';
-                    }
                   });
                 },
               ),
@@ -587,112 +622,101 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                   onChanged: (_) => setState(() => _validationError = null),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: TextField(
-                        controller: _gramsController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Serving (g)',
-                          hintText: 'Auto',
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (_) =>
-                            setState(() => _validationError = null),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _customKcalController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Calories (kcal)',
-                          hintText: '0',
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (_) =>
-                            setState(() => _validationError = null),
-                      ),
-                    ),
-                  ],
+                TextField(
+                  controller: _customGramsController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Serving (g)',
+                    hintText: 'Auto',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {
+                    _isCustomGramsAutoFilled = false;
+                    _validationError = null;
+                  }),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    OutlinedButton.icon(
-                      onPressed: _isEstimating ? null : _runAutoFill,
-                      icon: _isEstimating
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.auto_awesome_rounded, size: 18),
-                      label: Text(_isEstimating ? 'Estimating...' : 'Auto-fill'),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _isEstimating ? null : _runAutoFill,
+                    icon: _isEstimating
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.auto_awesome_rounded, size: 18),
+                    label: Text(_isEstimating ? 'Estimating...' : 'Auto-fill'),
+                  ),
+                ),
+                if (_lastEstimate != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: NutritionAutoFillSourceChip(
+                      estimate: _lastEstimate!,
+                      isAiModelReady: widget.isAiModelReady,
+                      onOpenAiModelManager: widget.onOpenAiModelManager,
                     ),
-                    if (_lastEstimate != null) ...<Widget>[
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: NutritionAutoFillSourceChip(
-                          estimate: _lastEstimate!,
-                          isAiModelReady: widget.isAiModelReady,
-                          onOpenAiModelManager: widget.onOpenAiModelManager,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _customKcalController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Calories (kcal)',
+                    hintText: '0',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {
+                    _isCustomKcalAutoFilled = false;
+                    _validationError = null;
+                  }),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: TextField(
-                        controller: _customProteinController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Protein (g)',
-                          hintText: '0',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _customCarbsController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Carbs (g)',
-                          hintText: '0',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _customFatController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Fat (g)',
-                          hintText: '0',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ],
+                TextField(
+                  controller: _customProteinController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Protein (g)',
+                    hintText: '0',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => _isCustomProteinAutoFilled = false,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _customCarbsController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Carbs (g)',
+                    hintText: '0',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => _isCustomCarbsAutoFilled = false,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _customFatController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Fat (g)',
+                    hintText: '0',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => _isCustomFatAutoFilled = false,
                 ),
                 if (widget.onSaveCustomFood != null) ...<Widget>[
                   const SizedBox(height: 6),
