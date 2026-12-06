@@ -19,10 +19,10 @@ import com.google.gson.reflect.TypeToken
 data class WidgetGroceryItem(
     val id: String,
     val name: String,
-    val quantity: Int,
-    val checked: Boolean,
-    val createdAt: String?,
-    val checkedAt: String?
+    val quantity: Double = 1.0,
+    val checked: Boolean = false,
+    val createdAt: String? = null,
+    val checkedAt: String? = null
 )
 
 /**
@@ -157,10 +157,15 @@ class ShoppingListRemoteViewsFactory(
         }
 
         // Quantity badge: hidden when qty <= 1, shown otherwise
-        if (item.quantity > 1) {
+        if (item.quantity > 1.0) {
             val palette = WidgetThemeHelper.resolve(context)
+            val qtyText = if (item.quantity % 1.0 == 0.0) {
+                item.quantity.toInt().toString()
+            } else {
+                item.quantity.toString()
+            }
             views.setViewVisibility(R.id.item_quantity_badge, View.VISIBLE)
-            views.setTextViewText(R.id.item_quantity_badge, item.quantity.toString())
+            views.setTextViewText(R.id.item_quantity_badge, qtyText)
             views.setTextColor(R.id.item_quantity_badge, palette.onPrimary)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 views.setColorStateList(
