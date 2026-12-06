@@ -8,14 +8,17 @@ class OpenGymLiveNextSet {
   const OpenGymLiveNextSet({
     required this.exerciseName,
     required this.setSummary,
+    this.restSeconds = 0,
   });
 
   final String exerciseName;
   final String setSummary;
+  final int restSeconds;
 
   Map<String, dynamic> toMap() => <String, dynamic>{
         'exerciseName': exerciseName,
         'setSummary': setSummary,
+        'restSeconds': restSeconds,
       };
 
   @override
@@ -24,10 +27,11 @@ class OpenGymLiveNextSet {
       other is OpenGymLiveNextSet &&
           runtimeType == other.runtimeType &&
           exerciseName == other.exerciseName &&
-          setSummary == other.setSummary;
+          setSummary == other.setSummary &&
+          restSeconds == other.restSeconds;
 
   @override
-  int get hashCode => Object.hash(exerciseName, setSummary);
+  int get hashCode => Object.hash(exerciseName, setSummary, restSeconds);
 }
 
 /// Complete snapshot payload pushed to Android's Live Update ForegroundService.

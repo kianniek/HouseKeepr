@@ -972,8 +972,7 @@ class OpenGymController extends ChangeNotifier {
   }
 
   /// Marks the next incomplete set completed (starting from the currently
-  /// selected entry). Notification actions call this with
-  /// [startRestTimer] set to `false`.
+  /// selected entry).
   List<RecordKind> completeNextSet({bool startRestTimer = true}) {
     final nextLoc = _findNextIncompleteSet();
     if (nextLoc == null) {
@@ -2290,7 +2289,7 @@ class OpenGymController extends ChangeNotifier {
         togglePause();
         break;
       case OpenGymLiveActionType.completeNextSet:
-        completeNextSet(startRestTimer: false);
+        completeNextSet(startRestTimer: true);
         break;
       case OpenGymLiveActionType.finishWorkout:
         unawaited(finishWorkout());
@@ -2324,6 +2323,7 @@ class OpenGymController extends ChangeNotifier {
           (pair) => OpenGymLiveNextSet(
             exerciseName: entries[pair.$1].exerciseName,
             setSummary: _formatSetSummary(entries[pair.$1], pair.$2, unit),
+            restSeconds: entries[pair.$1].restSeconds,
           ),
         )
         .toList();

@@ -7,23 +7,31 @@ import org.json.JSONObject
 data class NextSetPreview(
     val exerciseName: String,
     val setSummary: String,
+    val restSeconds: Int = 0,
 ) {
     fun toJsonObject(): JSONObject = JSONObject().apply {
         put("exerciseName", exerciseName)
         put("setSummary", setSummary)
+        put("restSeconds", restSeconds)
     }
 
     companion object {
         fun fromMap(map: Map<*, *>): NextSetPreview? {
             val exerciseName = (map["exerciseName"] as? String)?.trim().orEmpty()
             val setSummary = (map["setSummary"] as? String)?.trim().orEmpty()
+            val restSeconds = (map["restSeconds"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
             if (exerciseName.isEmpty() && setSummary.isEmpty()) return null
-            return NextSetPreview(exerciseName = exerciseName, setSummary = setSummary)
+            return NextSetPreview(
+                exerciseName = exerciseName,
+                setSummary = setSummary,
+                restSeconds = restSeconds,
+            )
         }
 
         fun fromJsonObject(obj: JSONObject): NextSetPreview = NextSetPreview(
             exerciseName = obj.optString("exerciseName", ""),
             setSummary = obj.optString("setSummary", ""),
+            restSeconds = obj.optInt("restSeconds", 0).coerceAtLeast(0),
         )
     }
 }

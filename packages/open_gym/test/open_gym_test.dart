@@ -909,7 +909,7 @@ void main() {
   });
 
   group('Live Workout Notifications & Actions', () {
-    test('syncs lifting/rest/pause payloads, handles notification actions without auto-rest, and preserves across dispose', () async {
+    test('syncs lifting/rest/pause payloads, handles notification actions with rest timer, and preserves across dispose', () async {
       final memoryStore = _MemoryHealthDataStore();
       final fakeLive = _FakeLiveNotificationService();
       final controller = OpenGymController(
@@ -988,24 +988,27 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(controller.isPaused, isFalse);
 
-      // Complete Next Set marks set done & advances exercise WITHOUT starting rest.
+      // Complete Next Set marks set done, advances exercise, AND starts rest timer.
       fakeLive.actionController.add(
         const OpenGymLiveAction(type: OpenGymLiveActionType.completeNextSet),
       );
       await Future<void>.delayed(Duration.zero);
       expect(controller.activeWorkout!.completedSetsCount, 2);
-      expect(controller.isResting, isFalse);
+      expect(controller.isResting, isTrue);
+      expect(fakeLive.updatedPayloads.last.restEndsAtMs, greaterThan(0));
+      expect(fakeLive.updatedPayloads.last.restTotalSeconds, 90);
       expect(controller.selectedEntryIndex, 1);
       expect(fakeLive.updatedPayloads.last.exerciseName, second.name);
       expect(fakeLive.updatedPayloads.last.hasNextIncompleteSet, isTrue);
+      expect(fakeLive.updatedPayloads.last.nextSetsQueue.first.restSeconds, 90);
 
-      // Completing final set leaves hasNextIncompleteSet = false.
+      // Completing final set starts rest timer & leaves hasNextIncompleteSet = false.
       fakeLive.actionController.add(
         const OpenGymLiveAction(type: OpenGymLiveActionType.completeNextSet),
       );
       await Future<void>.delayed(Duration.zero);
       expect(controller.activeWorkout!.completedSetsCount, 3);
-      expect(controller.isResting, isFalse);
+      expect(controller.isResting, isTrue);
       expect(fakeLive.updatedPayloads.last.hasNextIncompleteSet, isFalse);
       expect(fakeLive.updatedPayloads.last.setSummary, 'All sets complete');
 
@@ -1059,7 +1062,7 @@ void main() {
 
       expect(controller2.hasActiveWorkout, isTrue);
       expect(controller2.activeWorkout!.completedSetsCount, 1);
-      expect(controller2.isResting, isFalse);
+      expect(controller2.isResting, isTrue);
       expect(fakeLive2.updatedPayloads.last.completedSets, 1);
 
       controller2.discardWorkout();

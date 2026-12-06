@@ -259,6 +259,7 @@ class OpenGymLiveWorkoutService : Service() {
             applyAndShowState(current)
             return
         }
+        val completedPreview = current.nextSetsQueue.firstOrNull()
         val remainingQueue = if (current.nextSetsQueue.isNotEmpty()) {
             current.nextSetsQueue.drop(1)
         } else {
@@ -272,12 +273,17 @@ class OpenGymLiveWorkoutService : Service() {
         }
         val hasMoreSets = nextPreview != null ||
             (current.totalSets > 0 && nextCompleted < current.totalSets)
+        val restSeconds = completedPreview?.restSeconds ?: 0
+        val shouldStartRest = !current.isPaused && restSeconds > 0
+        val nowMs = System.currentTimeMillis()
         val updated = current.copy(
             completedSets = nextCompleted,
             exerciseName = nextPreview?.exerciseName ?: current.exerciseName,
             setSummary = nextPreview?.setSummary ?: if (!hasMoreSets) "All sets complete" else current.setSummary,
             hasNextIncompleteSet = hasMoreSets,
             nextSetsQueue = remainingQueue,
+            restEndsAtMs = if (shouldStartRest) nowMs + restSeconds * 1000L else current.restEndsAtMs,
+            restTotalSeconds = if (shouldStartRest) restSeconds else current.restTotalSeconds,
         )
         OpenGymLiveWorkoutStateStore.saveState(this, updated)
         applyAndShowState(updated)
