@@ -7,9 +7,11 @@ import 'package:image_picker/image_picker.dart';
 import '../../contracts/health_data_store.dart';
 import '../../storage/local_health_data_store.dart';
 import '../food_tracker_launcher.dart';
+import '../ai/food_ocr_parser.dart';
 import '../ai/nutrition_estimator.dart';
 import '../ai/on_device_llm_model_manager.dart';
 import '../ml/food_classifier.dart';
+import '../ml/food_text_recognizer.dart';
 import '../ml/nutrition_catalog.dart';
 import '../ml/nutrition_mapper.dart';
 import '../models/daily_nutrition_summary.dart';
@@ -19,6 +21,7 @@ import '../models/nutrition_food.dart';
 import '../storage/food_tracker_repository.dart';
 import '../sync/nutrition_health_connect_gateway.dart';
 import 'food_confirmation_sheet.dart';
+import 'food_note_card.dart';
 import 'manual_food_add_sheet.dart';
 
 /// Daily Food Snap & Calorie Tracker screen.
@@ -38,6 +41,8 @@ class FoodTrackerScreen extends StatefulWidget {
     this.catalog,
     this.estimator,
     this.llmModelManager,
+    this.textRecognizer,
+    this.imageBytesLoader,
   });
 
   final HealthDataStore? store;
@@ -48,6 +53,8 @@ class FoodTrackerScreen extends StatefulWidget {
   final NutritionCatalog? catalog;
   final NutritionEstimator? estimator;
   final OnDeviceLlmModelManager? llmModelManager;
+  final FoodTextRecognizer? textRecognizer;
+  final Future<Uint8List> Function(String imagePath)? imageBytesLoader;
 
   @override
   State<FoodTrackerScreen> createState() => _FoodTrackerScreenState();
@@ -552,16 +559,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
         return;
       }
 
-      final cropper = widget.cropper ?? FoodTrackerLauncher.defaultCropper;
-      final Uint8List? imageBytes;
-      if (cropper != null) {
-        imageBytes = await cropper(context, imagePath);
-        if (imageBytes == null || !mounted) {
-          return;
-        }
-      } else {
-        imageBytes = await XFile(imagePath).readAsBytes();
-      }
+      final imageBytes = widget.imageBytesLoader != null
+          ? await widget.imageBytesLoader!(imagePath)
+          : await XFile(imagePath).readAsBytes();
 
       if (!mounted) return;
       loadingDialogOpen = true;
@@ -576,7 +576,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                 children: <Widget>[
                   CircularProgressIndicator(),
                   SizedBox(width: 20),
-                  Expanded(child: Text('Analyzing meal')),
+                  Expanded(child: Text('Analyzing image')),
                 ],
               ),
             ),
@@ -587,14 +587,32 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
       );
 
       final catalog = await _ensureCatalog();
-      final classifier =
-          widget.classifier ??
-          (_ownedClassifier ??= FoodTrackerLauncher.createDefaultClassifier());
-      final predictions = await classifier.classifyImageBytes(
-        imageBytes,
-        topK: 5,
-      );
-      final mapped = NutritionMapper(catalog).mapPredictions(predictions);
+      final estimator =
+          widget.estimator ??
+          HybridNutritionEstimator(
+            catalog: catalog,
+            isBuiltInAiEnabled: _llmModelManager.isReady,
+          );
+      final ocrText = await (widget.textRecognizer ??
+              MethodChannelFoodTextRecognizer())
+          .extractText(imageBytes);
+      final ocrResult = (ocrText != null && ocrText.trim().isNotEmpty)
+          ? await FoodOcrParser.parse(ocrText, estimator: estimator)
+          : null;
+
+      final List<MappedFoodPrediction> mapped;
+      if (ocrResult != null) {
+        mapped = const <MappedFoodPrediction>[];
+      } else {
+        final classifier =
+            widget.classifier ??
+            (_ownedClassifier ??= FoodTrackerLauncher.createDefaultClassifier());
+        final predictions = await classifier.classifyImageBytes(
+          imageBytes,
+          topK: 5,
+        );
+        mapped = NutritionMapper(catalog).mapPredictions(predictions);
+      }
 
       if (mounted && loadingDialogOpen) {
         Navigator.of(context, rootNavigator: true).pop();
@@ -613,12 +631,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
           initialMealType: MealType.defaultForLocalTime(DateTime.now()),
           previewBytes: imageBytes,
           targetDate: _selectedDate,
-          estimator:
-              widget.estimator ??
-              HybridNutritionEstimator(
-                catalog: catalog,
-                isBuiltInAiEnabled: _llmModelManager.isReady,
-              ),
+          ocrResult: ocrResult,
+          estimator: estimator,
           isAiModelReady: _llmModelManager.isReady,
           onOpenAiModelManager: () {
             Navigator.of(context).pop();
@@ -663,14 +677,16 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
             ListTile(
               leading: const Icon(Icons.camera_alt_rounded),
               title: const Text('Take Photo'),
-              subtitle: const Text('Snap your plate with the camera'),
+              subtitle: const Text('Snap a meal, nutrition label, or recipe'),
               onTap: () =>
                   Navigator.of(sheetContext).pop(FoodImageOrigin.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_rounded),
               title: const Text('Choose from Gallery'),
-              subtitle: const Text('Pick an existing meal photo'),
+              subtitle: const Text(
+                'Pick a meal photo, label, or recipe screenshot',
+              ),
               onTap: () =>
                   Navigator.of(sheetContext).pop(FoodImageOrigin.gallery),
             ),
@@ -735,6 +751,120 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
         SnackBar(content: Text('Could not open Manual Add: $error')),
       );
     }
+  }
+
+  List<MealLog> _allDayLogs(DailyNutritionSummary summary) {
+    final all = summary.mealsByType.values.expand((e) => e).toList();
+    all.sort((a, b) {
+      final aTime = a.loggedAtLocal;
+      final bTime = b.loggedAtLocal;
+      if (aTime != null && bTime != null) return aTime.compareTo(bTime);
+      if (aTime != null) return -1;
+      if (bTime != null) return 1;
+      return a.loggedAt.compareTo(b.loggedAt);
+    });
+    return all;
+  }
+
+  Future<MealLog> _upsertNoteMealLog(
+    MealLog log, {
+    required bool isUpdate,
+  }) async {
+    await _repository.saveMealLog(log);
+    var saved = log;
+    if (!isUpdate &&
+        _isAndroid &&
+        _hcStatus == NutritionHealthConnectStatus.available &&
+        _hcSyncEnabled &&
+        _hcHasPermission) {
+      try {
+        final hcId = await _healthConnectGateway.writeNutritionRecord(log);
+        if (hcId != null && hcId.isNotEmpty) {
+          saved = log.copyWith(healthConnectId: hcId);
+          await _repository.saveMealLog(saved);
+        }
+      } catch (_) {}
+    }
+    await _reloadSummary();
+    return saved;
+  }
+
+  Future<void> _deleteNoteMealLog(String mealLogId) async {
+    await _repository.deleteMealLog(mealLogId);
+    await _reloadSummary();
+  }
+
+  Future<void> _inspectNoteMealLog(
+    MealLog log,
+    NutritionEstimate? estimate,
+  ) async {
+    try {
+      final catalog = await _ensureCatalog();
+      if (!mounted) return;
+      final updated = await showModalBottomSheet<MealLog>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => ManualFoodAddSheet(
+          catalog: catalog,
+          initialMealType: log.mealType,
+          targetDate: _selectedDate,
+          initialLog: log,
+          initialEstimate: estimate,
+          estimator:
+              widget.estimator ??
+              HybridNutritionEstimator(
+                catalog: catalog,
+                isBuiltInAiEnabled: _llmModelManager.isReady,
+              ),
+          isAiModelReady: _llmModelManager.isReady,
+          onOpenAiModelManager: () {
+            Navigator.of(context).pop();
+            unawaited(_openLlmModelDialog());
+          },
+        ),
+      );
+      if (updated != null && mounted) {
+        await _repository.saveMealLog(updated);
+        await _reloadSummary();
+      }
+    } catch (_) {}
+  }
+
+  Future<MealLog?> _refineUnrecognizedNoteLine(
+    String rawText,
+    MealType mealType,
+  ) async {
+    try {
+      final catalog = await _ensureCatalog();
+      if (!mounted) return null;
+      final created = await showModalBottomSheet<MealLog>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => ManualFoodAddSheet(
+          catalog: catalog,
+          initialMealType: mealType,
+          targetDate: _selectedDate,
+          initialCustomQuery: rawText,
+          estimator:
+              widget.estimator ??
+              HybridNutritionEstimator(
+                catalog: catalog,
+                isBuiltInAiEnabled: _llmModelManager.isReady,
+              ),
+          isAiModelReady: _llmModelManager.isReady,
+          onOpenAiModelManager: () {
+            Navigator.of(context).pop();
+            unawaited(_openLlmModelDialog());
+          },
+        ),
+      );
+      if (created != null && mounted) {
+        return await _upsertNoteMealLog(created, isUpdate: false);
+      }
+    } catch (_) {}
+    return null;
   }
 
   String _formatDateLabel(DateTime date) {
@@ -914,6 +1044,30 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                   _buildSummaryCard(theme, colorScheme, summary),
                 const SizedBox(height: 12),
                 _buildQuickActionsRow(),
+                if (summary != null && _catalog != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  ListenableBuilder(
+                    listenable: _llmModelManager,
+                    builder: (context, _) => FoodNoteCard(
+                      selectedDate: _selectedDate,
+                      dayLogs: _allDayLogs(summary),
+                      catalog: _catalog!,
+                      estimator:
+                          widget.estimator ??
+                          HybridNutritionEstimator(
+                            catalog: _catalog!,
+                            isBuiltInAiEnabled: _llmModelManager.isReady,
+                          ),
+                      isAiModelReady: _llmModelManager.isReady,
+                      recentFoodIds: _recentFoodIds,
+                      onUpsertMealLog: _upsertNoteMealLog,
+                      onDeleteMealLog: _deleteNoteMealLog,
+                      onInspectMealLog: _inspectNoteMealLog,
+                      onRefineUnrecognizedLine: _refineUnrecognizedNoteLine,
+                      onOpenAiModelManager: _openLlmModelDialog,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 if (summary != null)
                   ...MealType.values.map(

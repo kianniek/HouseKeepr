@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../ai/food_ocr_parser.dart';
 import '../ai/nutrition_estimator.dart';
 import '../ml/nutrition_catalog.dart';
 import '../ml/nutrition_mapper.dart';
@@ -27,6 +28,7 @@ class FoodConfirmationSheet extends StatefulWidget {
     this.estimator,
     this.isAiModelReady = false,
     this.onOpenAiModelManager,
+    this.ocrResult,
   });
 
   final List<MappedFoodPrediction> mappedPredictions;
@@ -38,6 +40,7 @@ class FoodConfirmationSheet extends StatefulWidget {
   final NutritionEstimator? estimator;
   final bool isAiModelReady;
   final VoidCallback? onOpenAiModelManager;
+  final FoodOcrResult? ocrResult;
 
   @override
   State<FoodConfirmationSheet> createState() => _FoodConfirmationSheetState();
@@ -82,6 +85,7 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
   NutritionEstimate? _lastEstimate;
   String? _validationError;
   _PortionHint? _portionHint = _PortionHint.medium;
+  bool _ocrPerServing = true;
   final List<MealLog> _plateItems = <MealLog>[];
   late final NutritionEstimator _estimator;
 
@@ -112,6 +116,23 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
     _customFatController = TextEditingController(
       text: _formatNumber(initialMacros.fatGrams),
     );
+
+    if (widget.ocrResult != null) {
+      _isCustomMode = true;
+      _applyOcrResult(widget.ocrResult!);
+    }
+  }
+
+  void _applyOcrResult(FoodOcrResult raw) {
+    final effective = (_ocrPerServing && raw.servingsCount > 1)
+        ? raw.scaledForServings(raw.servingsCount)
+        : raw;
+    _customNameController.text = effective.title;
+    _gramsController.text = _formatNumber(effective.servingGrams);
+    _customKcalController.text = _formatNumber(effective.kcal);
+    _customProteinController.text = _formatNumber(effective.proteinGrams);
+    _customCarbsController.text = _formatNumber(effective.carbsGrams);
+    _customFatController.text = _formatNumber(effective.fatGrams);
   }
 
   NutritionFood _initialFood() {
@@ -381,6 +402,11 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                         width: 64,
                         height: 64,
                         fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: Icon(Icons.image_not_supported_outlined),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -397,7 +423,12 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          topMapped.isNotEmpty
+                          widget.ocrResult != null
+                              ? (widget.ocrResult!.type ==
+                                        FoodOcrResultType.nutritionLabel
+                                    ? 'Nutrition label scanned — review and confirm below.'
+                                    : 'Recipe scanned — review and confirm below.')
+                              : topMapped.isNotEmpty
                               ? 'Detected: ${topMapped.first.prediction.label} '
                                     '(${topMapped.first.prediction.confidencePercent.round()}%)'
                               : 'No confident match found — review or search below.',
@@ -439,6 +470,53 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                       onSelected: (_) => _selectCatalogFood(food),
                     );
                   }).toList(),
+                ),
+              ],
+              if (widget.ocrResult != null) ...<Widget>[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Chip(
+                      avatar: const Icon(
+                        Icons.document_scanner_rounded,
+                        size: 16,
+                      ),
+                      label: Text(
+                        widget.ocrResult!.type ==
+                                FoodOcrResultType.nutritionLabel
+                            ? 'Nutrition label detected'
+                            : 'Recipe detected (${widget.ocrResult!.matchedIngredients.length} ingredients)',
+                      ),
+                    ),
+                    if (widget.ocrResult!.type == FoodOcrResultType.recipe &&
+                        widget.ocrResult!.servingsCount > 1) ...<Widget>[
+                      ChoiceChip(
+                        label: Text(
+                          '1 serving (÷${widget.ocrResult!.servingsCount})',
+                        ),
+                        selected: _ocrPerServing,
+                        onSelected: (_) {
+                          setState(() {
+                            _ocrPerServing = true;
+                            _applyOcrResult(widget.ocrResult!);
+                          });
+                        },
+                      ),
+                      ChoiceChip(
+                        label: const Text('Whole recipe'),
+                        selected: !_ocrPerServing,
+                        onSelected: (_) {
+                          setState(() {
+                            _ocrPerServing = false;
+                            _applyOcrResult(widget.ocrResult!);
+                          });
+                        },
+                      ),
+                    ],
+                  ],
                 ),
               ],
               const SizedBox(height: 12),

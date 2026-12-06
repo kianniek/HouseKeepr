@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../ai/nutrition_estimator.dart';
@@ -22,6 +24,9 @@ class ManualFoodAddSheet extends StatefulWidget {
     this.estimator,
     this.isAiModelReady = false,
     this.onOpenAiModelManager,
+    this.initialLog,
+    this.initialEstimate,
+    this.initialCustomQuery,
   });
 
   final NutritionCatalog catalog;
@@ -34,6 +39,9 @@ class ManualFoodAddSheet extends StatefulWidget {
   final NutritionEstimator? estimator;
   final bool isAiModelReady;
   final VoidCallback? onOpenAiModelManager;
+  final MealLog? initialLog;
+  final NutritionEstimate? initialEstimate;
+  final String? initialCustomQuery;
 
   @override
   State<ManualFoodAddSheet> createState() => _ManualFoodAddSheetState();
@@ -54,7 +62,8 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
   late Set<String> _favoriteIds;
   String? _validationError;
 
-  late final NutritionEstimator _estimator;
+  late NutritionCatalog _catalog;
+  late NutritionEstimator _estimator;
   late final TextEditingController _searchController;
   late final TextEditingController _gramsController;
   late final TextEditingController _customGramsController;
@@ -69,8 +78,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
     super.initState();
     _selectedMealType = widget.initialMealType;
     _favoriteIds = widget.favoriteFoodIds.toSet();
+    _catalog = widget.catalog;
     _estimator =
-        widget.estimator ?? HybridNutritionEstimator(catalog: widget.catalog);
+        widget.estimator ?? HybridNutritionEstimator(catalog: _catalog);
     _searchController = TextEditingController();
     _gramsController = TextEditingController(text: '100');
     _customGramsController = TextEditingController();
@@ -80,12 +90,52 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
     _customCarbsController = TextEditingController();
     _customFatController = TextEditingController();
 
-    if (widget.catalog.foods.isNotEmpty) {
-      _selectedFood = widget.catalog.foods.first;
+    if (widget.initialLog != null) {
+      final log = widget.initialLog!;
+      _isCustomMode = true;
+      _saveToCatalog = false;
+      _selectedMealType = log.mealType;
+      _customNameController.text = log.foodName;
+      _customGramsController.text = _formatNumber(log.servingGrams);
+      _customKcalController.text = _formatNumber(log.kcal);
+      _customProteinController.text = _formatNumber(log.proteinGrams);
+      _customCarbsController.text = _formatNumber(log.carbsGrams);
+      _customFatController.text = _formatNumber(log.fatGrams);
+      _lastEstimate = widget.initialEstimate ?? _estimateFromLog(log);
+    } else if (widget.initialCustomQuery != null) {
+      _isCustomMode = true;
+      _customNameController.text = widget.initialCustomQuery!.trim();
+    } else if (_catalog.foods.isNotEmpty) {
+      _selectedFood = _catalog.foods.first;
       _gramsController.text = _formatNumber(_selectedFood!.defaultServingGrams);
     } else {
       _isCustomMode = true;
     }
+  }
+
+  NutritionEstimate? _estimateFromLog(MealLog log) {
+    final rawSource = log.estimationSource;
+    final NutritionEstimateSource? source;
+    if (rawSource == NutritionEstimateSource.onDeviceLlm.name) {
+      source = NutritionEstimateSource.onDeviceLlm;
+    } else if (rawSource == NutritionEstimateSource.localCatalog.name) {
+      source = NutritionEstimateSource.localCatalog;
+    } else {
+      source = null;
+    }
+    if (source == null) return null;
+    final matchedFood =
+        log.foodId != null ? _catalog.findById(log.foodId!) : null;
+    return NutritionEstimate(
+      servingGrams: log.servingGrams,
+      kcal: log.kcal,
+      proteinGrams: log.proteinGrams,
+      carbsGrams: log.carbsGrams,
+      fatGrams: log.fatGrams,
+      source: source,
+      matchedFoodName: matchedFood?.name ?? log.foodName,
+      matchedFood: matchedFood,
+    );
   }
 
   @override
@@ -290,6 +340,27 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
           ),
         );
       }
+      final initialLog = widget.initialLog;
+      if (initialLog != null) {
+        final updatedRawNote =
+            name != initialLog.foodName ? name : initialLog.rawNoteText;
+        final source = _lastEstimate?.source.name ?? 'manual';
+        Navigator.of(context).pop(
+          initialLog.copyWith(
+            foodName: name,
+            mealType: _selectedMealType,
+            servingGrams: grams,
+            kcal: kcal,
+            proteinGrams: protein,
+            carbsGrams: carbs,
+            fatGrams: fat,
+            rawNoteText: updatedRawNote,
+            estimationSource: source,
+          ),
+        );
+        return;
+      }
+
       Navigator.of(context).pop(
         MealLog.create(
           foodName: name,
@@ -301,6 +372,8 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
           carbsGrams: carbs,
           fatGrams: fat,
           loggedAt: loggedAt,
+          rawNoteText: widget.initialCustomQuery?.trim(),
+          estimationSource: _lastEstimate?.source.name ?? 'manual',
         ),
       );
       return;
@@ -324,6 +397,193 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
     );
   }
 
+  Future<void> _editCatalogItem(NutritionFood food) async {
+    final nameController = TextEditingController(text: food.name);
+    final gramsController = TextEditingController(
+      text: _formatNumber(food.defaultServingGrams),
+    );
+    final labelController = TextEditingController(text: food.servingLabel);
+    final kcalController = TextEditingController(
+      text: _formatNumber(food.kcalPer100g),
+    );
+    final proteinController = TextEditingController(
+      text: _formatNumber(food.proteinPer100g),
+    );
+    final carbsController = TextEditingController(
+      text: _formatNumber(food.carbsPer100g),
+    );
+    final fatController = TextEditingController(
+      text: _formatNumber(food.fatPer100g),
+    );
+    String? errorText;
+
+    final updated = await showDialog<NutritionFood>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Edit Catalog Item'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                TextField(
+                  controller: nameController,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Food name',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: gramsController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Default serving (g)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: labelController,
+                  decoration: const InputDecoration(
+                    labelText: 'Serving label',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: kcalController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Calories / 100g (kcal)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: proteinController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Protein / 100g (g)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: carbsController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Carbs / 100g (g)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: fatController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Fat / 100g (g)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (errorText != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorText!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                final grams = _parsePositiveDouble(gramsController.text);
+                final kcal = double.tryParse(
+                  kcalController.text.trim().replaceAll(',', '.'),
+                );
+                if (name.isEmpty ||
+                    grams == null ||
+                    kcal == null ||
+                    !kcal.isFinite ||
+                    kcal < 0) {
+                  setDialogState(() {
+                    errorText =
+                        'Enter valid name, serving (>0 g), and kcal (>=0).';
+                  });
+                  return;
+                }
+                final rawLabel = labelController.text.trim();
+                final servingLabel =
+                    rawLabel.isNotEmpty ? rawLabel : '${grams.round()} g';
+                final protein = _parseNonNegativeOrZero(proteinController.text);
+                final carbs = _parseNonNegativeOrZero(carbsController.text);
+                final fat = _parseNonNegativeOrZero(fatController.text);
+                Navigator.of(dialogContext).pop(
+                  food.copyWith(
+                    name: name,
+                    defaultServingGrams: grams,
+                    servingLabel: servingLabel,
+                    kcalPer100g: kcal,
+                    proteinPer100g: protein,
+                    carbsPer100g: carbs,
+                    fatPer100g: fat,
+                  ),
+                );
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 400), () {
+        nameController.dispose();
+        gramsController.dispose();
+        labelController.dispose();
+        kcalController.dispose();
+        proteinController.dispose();
+        carbsController.dispose();
+        fatController.dispose();
+      }),
+    );
+
+    if (updated == null || !mounted) return;
+    widget.onSaveCustomFood?.call(updated);
+    setState(() {
+      _catalog = _catalog.mergeFoods(<NutritionFood>[updated]);
+      if (widget.estimator == null) {
+        _estimator = HybridNutritionEstimator(catalog: _catalog);
+      }
+      if (_selectedFood?.id == updated.id) {
+        _selectedFood = updated;
+        _gramsController.text = _formatNumber(updated.defaultServingGrams);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -331,14 +591,14 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
-    final results = widget.catalog.search(_searchController.text, limit: 25);
+    final results = _catalog.search(_searchController.text, limit: 25);
     final favoriteFoods = _favoriteIds
-        .map(widget.catalog.findById)
+        .map(_catalog.findById)
         .whereType<NutritionFood>()
         .toList();
     final recentFoods = widget.recentFoodIds
         .where((id) => !_favoriteIds.contains(id))
-        .map(widget.catalog.findById)
+        .map(_catalog.findById)
         .whereType<NutritionFood>()
         .toList();
     final grams = _parsePositiveDouble(_gramsController.text) ?? 0.0;
@@ -357,7 +617,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
                   Text(
-                    'Add Food Manually',
+                    widget.initialLog != null
+                        ? 'Edit Meal'
+                        : 'Add Food Manually',
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -369,28 +631,30 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              SegmentedButton<bool>(
-                segments: const <ButtonSegment<bool>>[
-                  ButtonSegment<bool>(
-                    value: false,
-                    icon: Icon(Icons.menu_book_rounded),
-                    label: Text('Catalog'),
-                  ),
-                  ButtonSegment<bool>(
-                    value: true,
-                    icon: Icon(Icons.edit_note_rounded),
-                    label: Text('Custom'),
-                  ),
-                ],
-                selected: <bool>{_isCustomMode},
-                onSelectionChanged: (selection) {
-                  setState(() {
-                    _isCustomMode = selection.first;
-                    _validationError = null;
-                  });
-                },
-              ),
+              if (widget.initialLog == null) ...<Widget>[
+                const SizedBox(height: 10),
+                SegmentedButton<bool>(
+                  segments: const <ButtonSegment<bool>>[
+                    ButtonSegment<bool>(
+                      value: false,
+                      icon: Icon(Icons.menu_book_rounded),
+                      label: Text('Catalog'),
+                    ),
+                    ButtonSegment<bool>(
+                      value: true,
+                      icon: Icon(Icons.edit_note_rounded),
+                      label: Text('Custom'),
+                    ),
+                  ],
+                  selected: <bool>{_isCustomMode},
+                  onSelectionChanged: (selection) {
+                    setState(() {
+                      _isCustomMode = selection.first;
+                      _validationError = null;
+                    });
+                  },
+                ),
+              ],
               const SizedBox(height: 14),
               if (!_isCustomMode) ...<Widget>[
                 if (favoriteFoods.isNotEmpty) ...<Widget>[
@@ -518,6 +782,18 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: <Widget>[
+                                    if (widget.onSaveCustomFood != null)
+                                      IconButton(
+                                        tooltip: 'Edit catalog item',
+                                        visualDensity: VisualDensity.compact,
+                                        icon: Icon(
+                                          Icons.edit_outlined,
+                                          size: 18,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                        onPressed: () =>
+                                            unawaited(_editCatalogItem(food)),
+                                      ),
                                     if (widget.onToggleFavorite != null &&
                                         food.id.isNotEmpty)
                                       IconButton(
@@ -761,8 +1037,14 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _confirm,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add Meal'),
+                icon: Icon(
+                  widget.initialLog != null
+                      ? Icons.check_rounded
+                      : Icons.add_rounded,
+                ),
+                label: Text(
+                  widget.initialLog != null ? 'Save Changes' : 'Add Meal',
+                ),
               ),
             ],
           ),

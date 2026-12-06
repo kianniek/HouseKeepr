@@ -3,6 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_keepr/health_keepr.dart';
 import 'package:health_keepr/src/food_tracker/ai/on_device_llm_storage_stub.dart';
+import 'package:health_keepr/src/food_tracker/ml/food_text_recognizer.dart';
+
+class _NoOpTextRecognizer implements FoodTextRecognizer {
+  @override
+  Future<String?> extractText(Uint8List imageBytes) async => null;
+}
 
 class _InMemoryHealthDataStore implements HealthDataStore {
   final Map<String, Map<String, Map<String, Map<String, dynamic>>>> _data =
@@ -299,10 +305,19 @@ void main() {
         expect(find.text('50 g'), findsOneWidget);
         expect(find.text('6 g'), findsOneWidget);
 
+        await tester.scrollUntilVisible(
+          find.text('Breakfast'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Breakfast'), findsOneWidget);
-        expect(find.text('Oatmeal'), findsOneWidget);
+        expect(find.text('Oatmeal'), findsNWidgets(2));
 
-        await tester.scrollUntilVisible(find.text('Snack'), 200);
+        await tester.scrollUntilVisible(
+          find.text('Snack'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Lunch'), findsOneWidget);
         expect(find.text('Dinner'), findsOneWidget);
         expect(find.text('Snack'), findsOneWidget);
@@ -408,7 +423,7 @@ void main() {
     });
 
     testWidgets(
-      'Snap Food invokes cropper before classifier, allows editing in confirmation sheet, and saves',
+      'Snap Food uses full image without cropping, allows editing in confirmation sheet, and saves',
       (tester) async {
         final store = _InMemoryHealthDataStore();
         final callOrder = <String>[];
@@ -426,6 +441,8 @@ void main() {
                 callOrder.add('picker:${origin.name}');
                 return '/tmp/plate.jpg';
               },
+              imageBytesLoader: (_) async => _valid1x1Png,
+              textRecognizer: _NoOpTextRecognizer(),
               cropper: (context, imagePath) async {
                 callOrder.add('cropper:$imagePath');
                 return _valid1x1Png;
@@ -442,10 +459,7 @@ void main() {
         await tester.tap(find.text('Choose from Gallery'));
         await tester.pumpAndSettle();
 
-        expect(callOrder, <String>[
-          'picker:gallery',
-          'cropper:/tmp/plate.jpg',
-        ]);
+        expect(callOrder, <String>['picker:gallery']);
         expect(classifier.classifyCalls, 1);
         expect(classifier.lastBytes, _valid1x1Png);
         expect(find.text('Confirm Food Snap'), findsOneWidget);
@@ -760,11 +774,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Oatmeal'), findsOneWidget);
+      expect(find.text('Oatmeal'), findsNWidgets(2));
       expect(find.text('150 / 2000 kcal'), findsOneWidget);
 
       // Edit meal
-      await tester.tap(find.text('Oatmeal'));
+      await tester.tap(find.text('Oatmeal').last);
       await tester.pumpAndSettle();
       expect(find.text('Edit Meal'), findsOneWidget);
       await tester.enterText(
@@ -777,8 +791,19 @@ void main() {
       expect(find.text('250 / 2000 kcal'), findsOneWidget);
 
       // Delete meal + Undo
+      await tester.scrollUntilVisible(
+        find.byTooltip('Delete meal'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Delete meal'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('0 / 2000 kcal'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('0 / 2000 kcal'), findsOneWidget);
 
       await tester.tap(find.text('Undo'));
@@ -1052,7 +1077,12 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.enterText(
-          find.byType(TextField).first,
+          find
+              .descendant(
+                of: find.byType(ManualFoodAddSheet),
+                matching: find.byType(TextField),
+              )
+              .first,
           '40g muesli en 50g kwark',
         );
         await tester.pumpAndSettle();
@@ -1152,6 +1182,78 @@ void main() {
         expect(find.widgetWithText(TextField, '180'), findsOneWidget);
         expect(find.widgetWithText(TextField, '93.6'), findsOneWidget);
         expect(find.widgetWithText(TextField, '42'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ManualFoodAddSheet Catalog mode allows editing catalog items and persists override',
+      (tester) async {
+        final store = _InMemoryHealthDataStore();
+        final catalog = _testCatalog();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FoodTrackerScreen(
+              store: store,
+              catalog: catalog,
+              healthConnectGateway: _FakeHealthConnectGateway(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Manual Add'));
+        await tester.pumpAndSettle();
+
+        // Tap edit on the first catalog item (sorted alphabetically -> Apple, or Pizza)
+        // Search for Pizza specifically so we know which item we are editing
+        await tester.enterText(
+          find
+              .descendant(
+                of: find.byType(ManualFoodAddSheet),
+                matching: find.byType(TextField),
+              )
+              .first,
+          'Pizza',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('Edit catalog item'), findsOneWidget);
+        await tester.tap(find.byTooltip('Edit catalog item'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Edit Catalog Item'), findsOneWidget);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Food name'),
+          'Homemade Pizza',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Default serving (g)'),
+          '200',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Calories / 100g (kcal)'),
+          '300',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        // Updated item appears in catalog list immediately
+        expect(find.text('Homemade Pizza'), findsWidgets);
+
+        // Persisted in FoodTrackerRepository with original id 'pizza'
+        final savedFoods = await FoodTrackerRepository(store).loadCustomFoods();
+        expect(savedFoods, hasLength(1));
+        expect(savedFoods.first.id, 'pizza');
+        expect(savedFoods.first.name, 'Homemade Pizza');
+        expect(savedFoods.first.defaultServingGrams, 200);
+        expect(savedFoods.first.kcalPer100g, 300);
+
+        // Close and reopen Manual Add -> edited item is still present in catalog
+        await tester.tap(find.byTooltip('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Manual Add'));
+        await tester.pumpAndSettle();
+        expect(find.text('Homemade Pizza'), findsWidgets);
       },
     );
   });

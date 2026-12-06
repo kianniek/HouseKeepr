@@ -19,6 +19,8 @@ class MealLog with HealthRecordMetadata {
     required this.fatGrams,
     required this.loggedAt,
     this.healthConnectId,
+    this.rawNoteText,
+    this.estimationSource,
     required this.updatedAt,
     required this.isSynced,
   });
@@ -35,6 +37,8 @@ class MealLog with HealthRecordMetadata {
     required double fatGrams,
     DateTime? loggedAt,
     String? healthConnectId,
+    String? rawNoteText,
+    String? estimationSource,
   }) {
     final nowIso = HealthRecordMetadata.nowUtcIso();
     final loggedIso = (loggedAt ?? DateTime.now()).toUtc().toIso8601String();
@@ -50,6 +54,8 @@ class MealLog with HealthRecordMetadata {
       fatGrams: _sanitizeNonNegativeFinite(fatGrams),
       loggedAt: loggedIso,
       healthConnectId: healthConnectId,
+      rawNoteText: rawNoteText,
+      estimationSource: estimationSource,
       updatedAt: nowIso,
       isSynced: false,
     );
@@ -99,6 +105,8 @@ class MealLog with HealthRecordMetadata {
     final rawFoodId = json['foodId'];
     final rawMealType = json['mealType'];
     final rawHealthConnectId = json['healthConnectId'];
+    final rawNoteText = json['rawNoteText'];
+    final rawEstimationSource = json['estimationSource'];
     final rawIsSynced = json['isSynced'];
 
     return MealLog(
@@ -113,6 +121,9 @@ class MealLog with HealthRecordMetadata {
       fatGrams: _readDouble(json['fatGrams']),
       loggedAt: loggedAt,
       healthConnectId: rawHealthConnectId is String ? rawHealthConnectId : null,
+      rawNoteText: rawNoteText is String ? rawNoteText : null,
+      estimationSource:
+          rawEstimationSource is String ? rawEstimationSource : null,
       updatedAt: updatedAt,
       isSynced: rawIsSynced is bool ? rawIsSynced : false,
     );
@@ -130,6 +141,8 @@ class MealLog with HealthRecordMetadata {
   final double fatGrams;
   final String loggedAt;
   final String? healthConnectId;
+  final String? rawNoteText;
+  final String? estimationSource;
   @override
   final String updatedAt;
   @override
@@ -163,6 +176,10 @@ class MealLog with HealthRecordMetadata {
     String? loggedAt,
     String? healthConnectId,
     bool clearHealthConnectId = false,
+    String? rawNoteText,
+    bool clearRawNoteText = false,
+    String? estimationSource,
+    bool clearEstimationSource = false,
     String? updatedAt,
     bool? isSynced,
   }) {
@@ -202,6 +219,10 @@ class MealLog with HealthRecordMetadata {
       healthConnectId: clearHealthConnectId
           ? null
           : (healthConnectId ?? this.healthConnectId),
+      rawNoteText: clearRawNoteText ? null : (rawNoteText ?? this.rawNoteText),
+      estimationSource: clearEstimationSource
+          ? null
+          : (estimationSource ?? this.estimationSource),
       updatedAt: resolvedUpdatedAt,
       isSynced: isSynced ?? false,
     );
@@ -219,6 +240,8 @@ class MealLog with HealthRecordMetadata {
         'fatGrams': fatGrams,
         'loggedAt': loggedAt,
         if (healthConnectId != null) 'healthConnectId': healthConnectId,
+        if (rawNoteText != null) 'rawNoteText': rawNoteText,
+        if (estimationSource != null) 'estimationSource': estimationSource,
       };
 
   static double _sanitizeNonNegativeFinite(double value) {
@@ -253,6 +276,8 @@ class MealLog with HealthRecordMetadata {
         other.fatGrams == fatGrams &&
         other.loggedAt == loggedAt &&
         other.healthConnectId == healthConnectId &&
+        other.rawNoteText == rawNoteText &&
+        other.estimationSource == estimationSource &&
         other.updatedAt == updatedAt &&
         other.isSynced == isSynced;
   }
@@ -270,6 +295,8 @@ class MealLog with HealthRecordMetadata {
         fatGrams,
         loggedAt,
         healthConnectId,
+        rawNoteText,
+        estimationSource,
         updatedAt,
         isSynced,
       );

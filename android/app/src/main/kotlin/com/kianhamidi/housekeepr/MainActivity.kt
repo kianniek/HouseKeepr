@@ -432,6 +432,14 @@ class MainActivity : FlutterFragmentActivity() {
             }
         })
 
+        // Food OCR Channel
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            FoodOcrBridge.METHOD_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            FoodOcrBridge.onMethodCall(call, result)
+        }
+
         activeFlutterEngine = flutterEngine
         if (flutterEngine.renderer.isDisplayingFlutterUi) {
             isFlutterUiReady = true
