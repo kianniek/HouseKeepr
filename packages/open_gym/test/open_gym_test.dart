@@ -1070,6 +1070,43 @@ void main() {
       await fakeLive2.actionController.close();
     });
 
+    test('finish_workout notification action finishes active workout and stops live notification', () async {
+      final memoryStore = _MemoryHealthDataStore();
+      final fakeLive = _FakeLiveNotificationService();
+      final controller = OpenGymController(
+        store: memoryStore,
+        liveNotificationService: fakeLive,
+      );
+      await controller.initialize();
+      controller.startEmptyWorkout(title: 'Leg Day');
+      final exercise = controller.exercises.first;
+      controller.addExerciseToActiveWorkout(exercise);
+      controller.toggleSetCompleted(0, 0);
+      await Future<void>.delayed(Duration.zero);
+
+      final parsed = OpenGymLiveAction.fromMap(<String, dynamic>{
+        'action': 'finish_workout',
+        'timestampMs': 12345,
+      });
+      expect(parsed?.type, OpenGymLiveActionType.finishWorkout);
+
+      final updateCountBeforeFinish = fakeLive.updatedPayloads.length;
+      fakeLive.actionController.add(
+        const OpenGymLiveAction(type: OpenGymLiveActionType.finishWorkout),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.hasActiveWorkout, isFalse);
+      expect(controller.history.length, 1);
+      expect(controller.history.first.title, 'Leg Day');
+      expect(fakeLive.stopCalls, 1);
+      expect(fakeLive.updatedPayloads.length, updateCountBeforeFinish);
+
+      controller.dispose();
+      await fakeLive.actionController.close();
+    });
+
     testWidgets(
       'OpenGymRoot disables NavigatorPopHandler at root and enables on nested push',
       (tester) async {

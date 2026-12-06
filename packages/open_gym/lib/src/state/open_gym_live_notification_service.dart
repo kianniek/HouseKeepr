@@ -123,6 +123,7 @@ enum OpenGymLiveActionType {
   addRest,
   togglePause,
   completeNextSet,
+  finishWorkout,
 }
 
 class OpenGymLiveAction {
@@ -143,6 +144,7 @@ class OpenGymLiveAction {
       'add_rest' => OpenGymLiveActionType.addRest,
       'toggle_pause' => OpenGymLiveActionType.togglePause,
       'complete_next_set' => OpenGymLiveActionType.completeNextSet,
+      'finish_workout' => OpenGymLiveActionType.finishWorkout,
       _ => null,
     };
     if (type == null) return null;

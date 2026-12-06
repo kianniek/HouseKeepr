@@ -60,8 +60,8 @@ object OpenGymLiveWorkoutBridge {
                     return
                 }
                 val state = OpenGymLiveWorkoutState.fromMap(args)
-                OpenGymLiveWorkoutStateStore.saveState(context, state)
-                OpenGymLiveWorkoutService.startOrUpdate(context, state)
+                val generation = OpenGymLiveWorkoutStateStore.saveState(context, state)
+                OpenGymLiveWorkoutService.startOrUpdate(context, state, generation)
                 result.success(true)
             }
             "stopLiveWorkout" -> {

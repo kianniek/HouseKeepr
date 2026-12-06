@@ -61,6 +61,30 @@ class OpenGymLiveWorkoutService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START_OR_UPDATE -> {
+                val intentGeneration = intent?.getLongExtra(EXTRA_GENERATION, -1L) ?: -1L
+                val currentGeneration = OpenGymLiveWorkoutStateStore.currentGeneration(this)
+                if (intentGeneration != -1L && intentGeneration != currentGeneration) {
+                    if (!isForegroundStarted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val fallbackState = OpenGymLiveWorkoutState(
+                            workoutTitle = "Workout",
+                            exerciseName = "",
+                            setSummary = "",
+                            completedSets = 0,
+                            totalSets = 0,
+                            workoutStartedAtMs = 0L,
+                            elapsedSecondsAtUpdate = 0,
+                            isPaused = false,
+                            pausedAtMs = 0L,
+                            restEndsAtMs = 0L,
+                            restTotalSeconds = 0,
+                            hasNextIncompleteSet = false,
+                            nextSetsQueue = emptyList(),
+                        )
+                        startForegroundSafely(buildNotification(this, fallbackState, System.currentTimeMillis()))
+                    }
+                    stopLiveService()
+                    return START_NOT_STICKY
+                }
                 val stateJson = intent?.getStringExtra(EXTRA_STATE_JSON)
                 val state = stateJson?.let { OpenGymLiveWorkoutState.fromJson(it) }
                     ?: OpenGymLiveWorkoutStateStore.loadState(this)
@@ -75,6 +99,7 @@ class OpenGymLiveWorkoutService : Service() {
             ACTION_ADD_REST_30 -> handleAddRest30()
             ACTION_TOGGLE_PAUSE -> handleTogglePause()
             ACTION_COMPLETE_NEXT_SET -> handleCompleteNextSet()
+            ACTION_FINISH_WORKOUT -> handleFinishWorkout()
             else -> {
                 val state = OpenGymLiveWorkoutStateStore.loadState(this)
                 if (state != null) {
@@ -151,6 +176,7 @@ class OpenGymLiveWorkoutService : Service() {
             isForegroundStarted = false
         }
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
+        NotificationManagerCompat.from(this).cancel(REST_ALERT_NOTIFICATION_ID)
         stopSelf()
     }
 
@@ -258,6 +284,12 @@ class OpenGymLiveWorkoutService : Service() {
         OpenGymLiveWorkoutBridge.emitAction(this, "complete_next_set")
     }
 
+    private fun handleFinishWorkout() {
+        OpenGymLiveWorkoutStateStore.clearPendingActions(this)
+        OpenGymLiveWorkoutBridge.emitAction(this, "finish_workout")
+        stopLiveService()
+    }
+
     companion object {
         const val CHANNEL_ID = "housekeepr_opengym_live"
         const val CHANNEL_NAME = "OpenGym Live Workout"
@@ -270,25 +302,35 @@ class OpenGymLiveWorkoutService : Service() {
         const val ACTION_ADD_REST_30 = "com.kianhamidi.housekeepr.OPENGYM_ADD_REST_30"
         const val ACTION_TOGGLE_PAUSE = "com.kianhamidi.housekeepr.OPENGYM_TOGGLE_PAUSE"
         const val ACTION_COMPLETE_NEXT_SET = "com.kianhamidi.housekeepr.OPENGYM_COMPLETE_NEXT_SET"
+        const val ACTION_FINISH_WORKOUT = "com.kianhamidi.housekeepr.OPENGYM_FINISH_WORKOUT"
 
         private const val EXTRA_STATE_JSON = "extra_state_json"
+        private const val EXTRA_GENERATION = "extra_generation"
 
         private const val REQ_CODE_SKIP_REST = 2101
         private const val REQ_CODE_ADD_REST = 2102
         private const val REQ_CODE_TOGGLE_PAUSE = 2103
         private const val REQ_CODE_COMPLETE_SET = 2104
+        private const val REQ_CODE_FINISH_WORKOUT = 2105
 
-        fun startOrUpdate(context: Context, state: OpenGymLiveWorkoutState) {
+        fun startOrUpdate(
+            context: Context,
+            state: OpenGymLiveWorkoutState,
+            generation: Long = OpenGymLiveWorkoutStateStore.currentGeneration(context),
+        ) {
             val appCtx = context.applicationContext
             createChannelIfNeeded(appCtx)
             val intent = Intent(appCtx, OpenGymLiveWorkoutService::class.java).apply {
                 action = ACTION_START_OR_UPDATE
                 putExtra(EXTRA_STATE_JSON, state.toJson())
+                putExtra(EXTRA_GENERATION, generation)
             }
             try {
                 ContextCompat.startForegroundService(appCtx, intent)
             } catch (_: Throwable) {
-                postFallbackNotification(appCtx, state)
+                if (OpenGymLiveWorkoutStateStore.currentGeneration(appCtx) == generation) {
+                    postFallbackNotification(appCtx, state)
+                }
             }
         }
 
@@ -298,6 +340,7 @@ class OpenGymLiveWorkoutService : Service() {
                 appCtx.stopService(Intent(appCtx, OpenGymLiveWorkoutService::class.java))
             }
             NotificationManagerCompat.from(appCtx).cancel(NOTIFICATION_ID)
+            NotificationManagerCompat.from(appCtx).cancel(REST_ALERT_NOTIFICATION_ID)
         }
 
         fun postFallbackNotification(context: Context, state: OpenGymLiveWorkoutState) {
@@ -501,6 +544,16 @@ class OpenGymLiveWorkoutService : Service() {
                             context,
                             ACTION_COMPLETE_NEXT_SET,
                             REQ_CODE_COMPLETE_SET,
+                        ),
+                    )
+                } else if (state.totalSets > 0 && state.completedSets >= state.totalSets) {
+                    builder.addAction(
+                        0,
+                        "Finish Workout",
+                        serviceActionPendingIntent(
+                            context,
+                            ACTION_FINISH_WORKOUT,
+                            REQ_CODE_FINISH_WORKOUT,
                         ),
                     )
                 }

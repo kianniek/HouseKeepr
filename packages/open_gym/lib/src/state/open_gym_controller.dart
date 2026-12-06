@@ -1168,27 +1168,9 @@ class OpenGymController extends ChangeNotifier {
     final current = _activeWorkout;
     if (current == null) return null;
 
+    final elapsedAtFinish = _elapsedSeconds;
     _workoutTimer?.cancel();
     _restTimer?.cancel();
-    _cancelRestNotification();
-    _stopLiveNotification();
-    await _repository.clearActiveSession();
-
-    final completed = current.copyWith(
-      finishedAt: HealthRecordMetadata.nowUtcIso(),
-      durationSeconds: _elapsedSeconds,
-    );
-
-    await _repository.saveWorkout(completed);
-    _soundService.playWorkoutFinish(
-      soundEnabled: _preferences.soundEnabled,
-      hapticsEnabled: _preferences.hapticsEnabled,
-    );
-    _history = <WorkoutLog>[completed, ..._history];
-
-    await _advanceRotationAfterWorkout(completed);
-    _syncNextWorkoutShortcut();
-
     _activeWorkout = null;
     _elapsedSeconds = 0;
     _isPaused = false;
@@ -1202,6 +1184,25 @@ class OpenGymController extends ChangeNotifier {
     _selectedEntryIndex = 0;
     _isInActiveWorkoutScreen = false;
     _notifyWakeLock();
+    _cancelRestNotification();
+    await _stopLiveNotification();
+    await _repository.clearActiveSession();
+
+    final completed = current.copyWith(
+      finishedAt: HealthRecordMetadata.nowUtcIso(),
+      durationSeconds: elapsedAtFinish,
+    );
+
+    await _repository.saveWorkout(completed);
+    _soundService.playWorkoutFinish(
+      soundEnabled: _preferences.soundEnabled,
+      hapticsEnabled: _preferences.hapticsEnabled,
+    );
+    _history = <WorkoutLog>[completed, ..._history];
+
+    await _advanceRotationAfterWorkout(completed);
+    _syncNextWorkoutShortcut();
+
     notifyListeners();
 
     if (_healthConnectSettings.enabled && _healthConnectSettings.writeWorkouts) {
@@ -2291,6 +2292,9 @@ class OpenGymController extends ChangeNotifier {
       case OpenGymLiveActionType.completeNextSet:
         completeNextSet(startRestTimer: false);
         break;
+      case OpenGymLiveActionType.finishWorkout:
+        unawaited(finishWorkout());
+        break;
     }
   }
 
@@ -2403,9 +2407,9 @@ class OpenGymController extends ChangeNotifier {
     unawaited(_liveNotificationService.updateWorkout(payload));
   }
 
-  void _stopLiveNotification() {
+  Future<void> _stopLiveNotification() {
     _lastSentLivePayload = null;
-    unawaited(_liveNotificationService.stopWorkout());
+    return _liveNotificationService.stopWorkout();
   }
 
   @override

@@ -127,11 +127,23 @@ object OpenGymLiveWorkoutStateStore {
     private const val PREFS_NAME = "open_gym_live_workout_prefs"
     private const val KEY_STATE = "live_state_json"
     private const val KEY_PENDING_ACTIONS = "pending_actions_json"
+    private const val KEY_GENERATION = "live_state_generation"
 
     @Synchronized
-    fun saveState(context: Context, state: OpenGymLiveWorkoutState) {
+    fun saveState(context: Context, state: OpenGymLiveWorkoutState): Long {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_STATE, state.toJson()).apply()
+        val nextGen = prefs.getLong(KEY_GENERATION, 0L) + 1L
+        prefs.edit()
+            .putString(KEY_STATE, state.toJson())
+            .putLong(KEY_GENERATION, nextGen)
+            .apply()
+        return nextGen
+    }
+
+    @Synchronized
+    fun currentGeneration(context: Context): Long {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getLong(KEY_GENERATION, 0L)
     }
 
     @Synchronized
@@ -142,9 +154,14 @@ object OpenGymLiveWorkoutStateStore {
     }
 
     @Synchronized
-    fun clearState(context: Context) {
+    fun clearState(context: Context): Long {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().remove(KEY_STATE).apply()
+        val nextGen = prefs.getLong(KEY_GENERATION, 0L) + 1L
+        prefs.edit()
+            .remove(KEY_STATE)
+            .putLong(KEY_GENERATION, nextGen)
+            .apply()
+        return nextGen
     }
 
     @Synchronized
