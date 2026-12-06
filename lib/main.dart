@@ -545,6 +545,7 @@ class _HouseholdAppContentState extends State<_HouseholdAppContent>
     with WidgetsBindingObserver {
   StreamSubscription? shoppingWidgetSub;
   late MethodChannel widgetActionChannel;
+  Timer? _healthConnectSyncTimer;
 
   @override
   void initState() {
@@ -563,6 +564,22 @@ class _HouseholdAppContentState extends State<_HouseholdAppContent>
 
     // Process any pending toggles from the widget on startup
     processPendingToggles();
+
+    // Sync Health Connect on every app startup and periodically every hour.
+    unawaited(_syncHealthConnect(force: true));
+    _healthConnectSyncTimer = Timer.periodic(
+      const Duration(hours: 1),
+      (_) => unawaited(_syncHealthConnect()),
+    );
+  }
+
+  Future<void> _syncHealthConnect({bool force = false}) async {
+    final store = LocalHealthDataStore();
+    try {
+      await OpenGymLauncher.syncHealthConnectIfEnabled(store, force: force);
+    } finally {
+      await store.close();
+    }
   }
 
   Future<void> checkWidgetAction() async {
@@ -586,6 +603,7 @@ class _HouseholdAppContentState extends State<_HouseholdAppContent>
       _syncPillWidgetOnResume();
       checkWidgetAction();
       AppActionHandler().checkWidgetConfigContext(context);
+      unawaited(_syncHealthConnect());
     }
 
     if (mounted) {
@@ -616,6 +634,7 @@ class _HouseholdAppContentState extends State<_HouseholdAppContent>
 
   @override
   void dispose() {
+    _healthConnectSyncTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     shoppingWidgetSub?.cancel();
     WidgetService.instance.dispose();

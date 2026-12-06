@@ -2077,6 +2077,39 @@ class OpenGymController extends ChangeNotifier {
     return granted;
   }
 
+  /// Automatically syncs Health Connect when enabled, available, and permitted.
+  ///
+  /// When [force] is `false`, skips syncing if `lastSyncedAt` is within
+  /// [minInterval] (default 1 hour). Silently returns `false` if disabled,
+  /// unavailable, or missing permissions.
+  Future<bool> syncHealthConnectIfDue({
+    bool force = false,
+    Duration minInterval = const Duration(hours: 1),
+    int days = 30,
+  }) async {
+    if (!_healthConnectSettings.enabled || _healthConnectSyncing) {
+      return false;
+    }
+    if (!force && _healthConnectSettings.lastSyncedAt != null) {
+      final last = DateTime.tryParse(_healthConnectSettings.lastSyncedAt!);
+      if (last != null &&
+          DateTime.now().toUtc().difference(last.toUtc()) < minInterval) {
+        return false;
+      }
+    }
+    _healthConnectSdkStatus = await _healthConnect.checkAvailability();
+    if (_healthConnectSdkStatus != HealthConnectSdkStatus.available) {
+      return false;
+    }
+    final perms = _healthConnect.permissionsFor(_healthConnectSettings);
+    if (perms.isEmpty) return false;
+    final granted = await _healthConnect.hasPermissions(perms);
+    if (!granted) return false;
+
+    final result = await syncHealthConnect(days: days);
+    return result != null;
+  }
+
   Future<HealthConnectSyncResult?> syncHealthConnect({int days = 30}) async {
     if (_healthConnectSyncing) return null;
     _healthConnectSyncing = true;

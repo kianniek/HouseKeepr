@@ -115,6 +115,10 @@ class OpenGymLauncher {
     required bool autoStartNextWorkout,
     bool openActiveWorkout,
   })? _activeDeepLinkHandler;
+  static Future<bool> Function({
+    bool force,
+    Duration minInterval,
+  })? _activeSyncHandler;
   static WorkoutNotificationScheduler? _defaultNotificationScheduler;
 
   /// Whether the `open_gym` deferred library has been loaded in this session.
@@ -131,6 +135,67 @@ class OpenGymLauncher {
     })? handler,
   ) {
     _activeDeepLinkHandler = handler;
+  }
+
+  /// Registers the active `OpenGymRoot` Health Connect sync handler while mounted.
+  static void registerActiveSyncHandler(
+    Future<bool> Function({
+      bool force,
+      Duration minInterval,
+    })? handler,
+  ) {
+    _activeSyncHandler = handler;
+  }
+
+  /// Syncs Health Connect data if OpenGym Health Connect is enabled in [store].
+  ///
+  /// Checks [store] before loading the deferred `open_gym` library so users
+  /// who have not enabled Health Connect incur zero deferred-module overhead.
+  static Future<bool> syncHealthConnectIfEnabled(
+    HealthDataStore store, {
+    bool force = false,
+    Duration minInterval = const Duration(hours: 1),
+    Future<void> Function()? libraryLoader,
+  }) async {
+    final activeSync = _activeSyncHandler;
+    if (activeSync != null) {
+      return activeSync(force: force, minInterval: minInterval);
+    }
+    try {
+      final raw = await store.readRecord(
+        moduleId,
+        'settings',
+        'health_connect_settings',
+      );
+      if (raw == null || raw['enabled'] != true) {
+        return false;
+      }
+      if (!force) {
+        final lastRaw = raw['lastSyncedAt'] as String?;
+        if (lastRaw != null) {
+          final last = DateTime.tryParse(lastRaw);
+          if (last != null &&
+              DateTime.now().toUtc().difference(last.toUtc()) < minInterval) {
+            return false;
+          }
+        }
+      }
+      await (libraryLoader ?? () => openGym.loadLibrary())();
+      _isLoaded = true;
+      final controller = openGym.OpenGymController(store: store);
+      try {
+        await controller.initialize();
+        return await controller.syncHealthConnectIfDue(
+          force: force,
+          minInterval: minInterval,
+        );
+      } finally {
+        controller.dispose();
+      }
+    } catch (e) {
+      debugPrint('OpenGymLauncher.syncHealthConnectIfEnabled failed: $e');
+      return false;
+    }
   }
 
   /// Registers a host-provided [WorkoutNotificationScheduler] used whenever

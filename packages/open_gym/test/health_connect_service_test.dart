@@ -277,4 +277,49 @@ void main() {
     expect(second.importedBodyFats, 0);
     expect(controller.weighIns, hasLength(1));
   });
+
+  test('syncHealthConnectIfDue respects enabled, permissions, 1h interval, and force flag', () async {
+    final store = _InMemoryHealthDataStore();
+    final gateway = _FakeHealthConnectGateway()
+      ..rawDataToReturn = const HealthConnectRawData(
+        weights: <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'hc-w-2',
+            'timeIso': '2026-11-26T07:30:00.000Z',
+            'weightKg': 80.2,
+          },
+        ],
+      );
+    final hcService = HealthConnectService(gateway: gateway);
+    final controller = OpenGymController(
+      store: store,
+      healthConnectService: hcService,
+    );
+    await controller.initialize();
+
+    // Disabled by default -> skips.
+    expect(await controller.syncHealthConnectIfDue(force: true), isFalse);
+
+    // Enable, but permissions revoked -> skips silently without error.
+    await controller.saveHealthConnectSettings(
+      const HealthConnectSettings(enabled: true),
+    );
+    gateway.permissionsGranted = false;
+    expect(await controller.syncHealthConnectIfDue(force: true), isFalse);
+    expect(controller.healthConnectError, isNull);
+
+    // Permissions granted -> syncs immediately.
+    gateway.permissionsGranted = true;
+    expect(await controller.syncHealthConnectIfDue(), isTrue);
+    expect(controller.weighIns, hasLength(1));
+    expect(controller.healthConnectSettings.lastSyncedAt, isNotNull);
+
+    // Within 1 hour without force -> throttled.
+    expect(await controller.syncHealthConnectIfDue(), isFalse);
+
+    // With force: true (e.g. cold startup) -> syncs even within 1 hour.
+    expect(await controller.syncHealthConnectIfDue(force: true), isTrue);
+
+    controller.dispose();
+  });
 }

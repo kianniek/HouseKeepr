@@ -64,6 +64,7 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
   final ValueNotifier<bool> _canPopNestedNotifier = ValueNotifier<bool>(false);
   late final _NestedRouteDepthObserver _routeDepthObserver;
   late final OpenGymController _controller;
+  Timer? _healthConnectSyncTimer;
   bool _disposed = false;
 
   @override
@@ -74,8 +75,31 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
     _controller = OpenGymController(
       store: widget.store,
       notificationScheduler: widget.notificationScheduler,
-    )..initialize();
+    );
     OpenGymLauncher.registerActiveSession(_handleDeepLink);
+    OpenGymLauncher.registerActiveSyncHandler(
+      ({bool force = false, Duration minInterval = const Duration(hours: 1)}) =>
+          _controller.syncHealthConnectIfDue(
+        force: force,
+        minInterval: minInterval,
+      ),
+    );
+    unawaited(_initAndSyncHealthConnect());
+    _healthConnectSyncTimer = Timer.periodic(
+      const Duration(hours: 1),
+      (_) {
+        if (!_disposed) {
+          unawaited(_controller.syncHealthConnectIfDue());
+        }
+      },
+    );
+  }
+
+  Future<void> _initAndSyncHealthConnect() async {
+    await _controller.initialize();
+    if (!_disposed) {
+      unawaited(_controller.syncHealthConnectIfDue());
+    }
   }
 
   void _onNestedDepthChanged(int depth) {
@@ -98,6 +122,7 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_controller.syncPendingLiveNotificationActions());
+      unawaited(_controller.syncHealthConnectIfDue());
       unawaited(_controller.refreshLiveUpdateStatus());
     }
   }
@@ -168,8 +193,10 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
+    _healthConnectSyncTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     OpenGymLauncher.registerActiveSession(null);
+    OpenGymLauncher.registerActiveSyncHandler(null);
     _controller.dispose();
     _canPopNestedNotifier.dispose();
     super.dispose();
