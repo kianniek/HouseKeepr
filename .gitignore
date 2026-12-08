@@ -211,3 +211,5 @@ scripts/*
 !scripts/hooks/
 !scripts/hooks/**
 TODO.md
+.agents/skills/
+AGENTS.md
