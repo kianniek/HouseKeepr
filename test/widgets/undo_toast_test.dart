@@ -35,7 +35,7 @@ void main() {
 
     expect(find.text('Item deleted'), findsOneWidget);
     expect(find.text('UNDO'), findsOneWidget);
-    expect(find.byKey(const ValueKey('undo_toast_seconds')), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
     // Tap UNDO
     await tester.tap(find.text('UNDO'));

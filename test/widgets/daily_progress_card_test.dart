@@ -4,8 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:housekeepr/core/settings_repository.dart';
 import 'package:housekeepr/core/sync_mode.dart';
+import 'package:housekeepr/cubits/shopping_cubit.dart';
 import 'package:housekeepr/cubits/task_cubit.dart';
+import 'package:housekeepr/models/grocery_item.dart';
 import 'package:housekeepr/models/task.dart';
+import 'package:housekeepr/repositories/grocery_repository.dart';
 import 'package:housekeepr/repositories/task_repository.dart';
 import 'package:housekeepr/ui/features/dashboard/dashboard_page.dart';
 import 'package:housekeepr/ui/features/tasks/pages/tasks_page.dart';
@@ -17,6 +20,29 @@ class _MockTaskRepository extends Mock implements TaskRepository {}
 class _MockSettingsRepository extends Mock implements SettingsRepository {}
 
 class _MockUser extends Mock implements fb.User {}
+
+class _FakeGroceryRepository extends GroceryRepository {
+  @override
+  List<GroceryItem> loadItems() => const [];
+
+  @override
+  Future<void> saveItem(GroceryItem item) async {}
+
+  @override
+  Future<void> saveItems(List<GroceryItem> items) async {}
+
+  @override
+  Future<void> deleteItem(String id) async {}
+
+  @override
+  Future<void> updateOrder(List<String> order) async {}
+
+  @override
+  Future<void> clearAll() async {}
+
+  @override
+  Future<void> overwriteAll(List<GroceryItem> items) async {}
+}
 
 void main() {
   late _MockTaskRepository mockRepo;
@@ -90,11 +116,16 @@ void main() {
 
     final cubit = TaskCubit(mockRepo, settings: mockSettings);
     await cubit.initializationFuture;
+    final shoppingCubit = ShoppingCubit(_FakeGroceryRepository());
+    await shoppingCubit.initializationFuture;
 
     await tester.pumpWidget(
       MaterialApp(
-        home: BlocProvider<TaskCubit>.value(
-          value: cubit,
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<TaskCubit>.value(value: cubit),
+            BlocProvider<ShoppingCubit>.value(value: shoppingCubit),
+          ],
           child: DashboardPage(currentUser: mockUser),
         ),
       ),
@@ -129,5 +160,6 @@ void main() {
     expect(find.text('Overdue'), findsOneWidget);
 
     await cubit.close();
+    await shoppingCubit.close();
   });
 }

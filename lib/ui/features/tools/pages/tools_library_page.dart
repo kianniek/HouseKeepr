@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:health_keepr/health_keepr.dart';
-import 'package:marquee/marquee.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/coffee_picker_page.dart';
+import '../widgets/tool_library_card.dart';
 import '../widgets/tool_personal_budget_page.dart';
 import 'medication_reminders_page.dart';
 
@@ -320,7 +320,7 @@ class _ToolsLibraryPageState extends State<ToolsLibraryPage> {
                     itemCount: tools.length,
                     itemBuilder: (context, index) {
                       final tool = tools[index];
-                      return _ToolCard(
+                      return ToolLibraryCard(
                         tool: tool,
                         isGrid: false,
                         onPinShortcut:
@@ -375,7 +375,7 @@ class _ToolsLibraryPageState extends State<ToolsLibraryPage> {
                   itemCount: tools.length,
                   itemBuilder: (context, index) {
                     final tool = tools[index];
-                    return _ToolCard(
+                    return ToolLibraryCard(
                       tool: tool,
                       isGrid: true,
                       onPinShortcut:
@@ -393,139 +393,3 @@ class _ToolsLibraryPageState extends State<ToolsLibraryPage> {
     );
   }
 }
-
-class _ToolCard extends StatelessWidget {
-  final ToolItem tool;
-  final bool isGrid;
-  final VoidCallback? onPinShortcut;
-
-  const _ToolCard({
-    required this.tool,
-    required this.isGrid,
-    this.onPinShortcut,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (!isGrid) {
-      return ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Container(
-          width: 50,
-          height: 50,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            tool.icon,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        title: Text(
-          tool.title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(tool.subtitle),
-        trailing: onPinShortcut == null
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.add_to_home_screen_outlined),
-                tooltip: 'Pin to home screen',
-                onPressed: onPinShortcut,
-              ),
-        onLongPress: onPinShortcut,
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => tool.destination),
-        ),
-      );
-    }
-
-    return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => tool.destination),
-      ),
-      onLongPress: onPinShortcut,
-      borderRadius: BorderRadius.circular(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 1.0,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    tool.icon,
-                    size: 80,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  if (onPinShortcut != null)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: IconButton(
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(
-                          Icons.add_to_home_screen_outlined,
-                          size: 18,
-                        ),
-                        tooltip: 'Pin to home screen',
-                        onPressed: onPinShortcut,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          SizedBox(
-            height: 20,
-            child: Marquee(
-              text: tool.title,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              startAfter: const Duration(seconds: 3),
-              pauseAfterRound: const Duration(seconds: 2),
-              blankSpace: 20,
-              velocity: 25,
-              accelerationCurve: Curves.easeInOutCubic,
-              accelerationDuration: const Duration(seconds: 1),
-              decelerationDuration: const Duration(seconds: 1),
-              decelerationCurve: Curves.easeInOutCubic,
-            ),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 18,
-            child: Marquee(
-              text: tool.subtitle,
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              startAfter: const Duration(seconds: 3),
-              pauseAfterRound: const Duration(seconds: 2),
-              blankSpace: 20,
-              velocity: 25,
-              accelerationCurve: Curves.easeInOutCubic,
-              accelerationDuration: const Duration(seconds: 1),
-              decelerationDuration: const Duration(seconds: 1),
-              decelerationCurve: Curves.easeInOutCubic,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// Using package:marquee's Marquee widget instead of custom implementation.

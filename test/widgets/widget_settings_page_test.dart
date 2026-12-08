@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:housekeepr/core/widget_settings.dart';
+import 'package:housekeepr/ui/features/profile/pages/coffee_widget_settings_page.dart';
+import 'package:housekeepr/ui/features/profile/pages/pill_widget_settings_page.dart';
+import 'package:housekeepr/ui/features/profile/pages/shopping_widget_settings_page.dart';
 import 'package:housekeepr/ui/features/profile/pages/widget_settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
