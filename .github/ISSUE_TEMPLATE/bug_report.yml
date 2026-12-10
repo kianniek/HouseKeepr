@@ -16,7 +16,7 @@ body:
       description: A clear and concise description of the bug.
       placeholder: "When I..."
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: steps
@@ -28,14 +28,14 @@ body:
         2. Click...
         3. See error...
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: expected
     attributes:
       label: Expected behavior
     validations:
-      required: true
+      required: false
 
   - type: dropdown
     id: platforms
@@ -50,7 +50,7 @@ body:
         - macOS
         - Linux
     validations:
-      required: true
+      required: false
 
   - type: input
     id: flutter_version
@@ -58,7 +58,7 @@ body:
       label: Flutter version
       placeholder: "flutter --version"
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: logs
