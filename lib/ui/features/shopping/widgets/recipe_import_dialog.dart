@@ -395,9 +395,8 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
                             OutlinedButton.icon(
                               onPressed: _isLoading
                                   ? null
-                                  : () => _openWebViewFallback(
-                                      value.text.trim(),
-                                    ),
+                                  : () =>
+                                        _openWebViewFallback(value.text.trim()),
                               icon: const Icon(Icons.open_in_browser, size: 18),
                               label: Text(l10n.openInWebView),
                             ),

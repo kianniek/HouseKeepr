@@ -386,10 +386,7 @@ class NotificationService
         const AndroidNotificationChannelGroup(groupOpenGym, 'OpenGym Fitness'),
       );
       await android.createNotificationChannelGroup(
-        const AndroidNotificationChannelGroup(
-          groupFoodSnap,
-          'Food Tracker',
-        ),
+        const AndroidNotificationChannelGroup(groupFoodSnap, 'Food Tracker'),
       );
 
       for (final cfg in channelConfigs.values) {

@@ -149,8 +149,8 @@ class _DashboardPageState extends State<DashboardPage>
     final userName = (rawDisplay != null && rawDisplay.isNotEmpty)
         ? rawDisplay.split(RegExp(r'\s+')).first
         : (rawEmail != null && rawEmail.isNotEmpty)
-            ? rawEmail.split('@').first
-            : 'User';
+        ? rawEmail.split('@').first
+        : 'User';
 
     return PopScope(
       canPop: !_isEditing,

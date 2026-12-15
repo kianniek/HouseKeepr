@@ -129,9 +129,7 @@ class SettingsNotificationsSection extends StatelessWidget {
             SwitchListTile(
               secondary: const Icon(Icons.restaurant_outlined),
               title: const Text('Food log reminders'),
-              subtitle: const Text(
-                'Daily meal-time reminders in Food Tracker',
-              ),
+              subtitle: const Text('Daily meal-time reminders in Food Tracker'),
               value: foodLogReminders,
               onChanged: enabled ? onFoodLogRemindersChanged : null,
             ),

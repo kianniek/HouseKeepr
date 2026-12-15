@@ -24,8 +24,7 @@ class SettingsRepository {
   static const _kMedications = 'notif_medications_enabled';
   static const _kHousehold = 'notif_household_activity';
   static const _kFoodLogReminders = 'notif_food_log_reminders';
-  static const _kFoodLogRemindersPrompted =
-      'notif_food_log_reminders_prompted';
+  static const _kFoodLogRemindersPrompted = 'notif_food_log_reminders_prompted';
   static const _kFloatingNav = 'floating_nav_v1';
   static const _kHapticsEnabled = 'haptics_enabled_v1';
   final SharedPreferences prefs;

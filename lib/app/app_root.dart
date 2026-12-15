@@ -103,16 +103,17 @@ class _AppRootState extends State<AppRoot> {
       'Saving user profile for user ${user.uid} (${user.email})',
     );
     try {
-      final userDocRef =
-          FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final userDocRef = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid);
       final existingSnap = await userDocRef.get();
       final existingData = existingSnap.data();
-      final storedDisplayName =
-          (existingData?['displayName'] as String?)?.trim();
+      final storedDisplayName = (existingData?['displayName'] as String?)
+          ?.trim();
       final effectiveDisplayName =
           (storedDisplayName != null && storedDisplayName.isNotEmpty)
-              ? storedDisplayName
-              : user.displayName;
+          ? storedDisplayName
+          : user.displayName;
 
       if (storedDisplayName != null &&
           storedDisplayName.isNotEmpty &&
