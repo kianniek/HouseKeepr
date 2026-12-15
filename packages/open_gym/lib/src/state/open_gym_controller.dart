@@ -2122,6 +2122,42 @@ class OpenGymController extends ChangeNotifier {
         return null;
       }
 
+      // Prune orphaned HouseKeepr-owned records from Health Connect first so
+      // local app storage remains the single source of truth.
+      if (_healthConnectSettings.writeWorkouts) {
+        await _healthConnect.pruneOrphanedRecords(
+          recordType: 'exercise',
+          validIds: _history.map((w) => w.id).toList(),
+          validHcIds: _history
+              .map((w) => w.healthConnectId)
+              .whereType<String>()
+              .where((id) => id.isNotEmpty)
+              .toList(),
+        );
+      }
+      if (_healthConnectSettings.syncBodyMetrics) {
+        await _healthConnect.pruneOrphanedRecords(
+          recordType: 'weight',
+          validIds: _weighIns.map((w) => w.id).toList(),
+          validHcIds: _weighIns
+              .map((w) => w.healthConnectId)
+              .whereType<String>()
+              .where((id) => id.isNotEmpty)
+              .toList(),
+        );
+        final bfMeasurements =
+            _measurements.where((m) => m.bodyFatPct != null).toList();
+        await _healthConnect.pruneOrphanedRecords(
+          recordType: 'body_fat',
+          validIds: bfMeasurements.map((m) => m.id).toList(),
+          validHcIds: bfMeasurements
+              .map((m) => m.healthConnectId)
+              .whereType<String>()
+              .where((id) => id.isNotEmpty)
+              .toList(),
+        );
+      }
+
       final now = DateTime.now().toUtc();
       final start = now.subtract(Duration(days: days));
       final raw = await _healthConnect.readRecentData(start: start, end: now);

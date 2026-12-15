@@ -7,13 +7,26 @@ class ToolLibraryCard extends StatelessWidget {
   final ToolItem tool;
   final bool isGrid;
   final VoidCallback? onPinShortcut;
+  final VoidCallback? onTap;
 
   const ToolLibraryCard({
     super.key,
     required this.tool,
     required this.isGrid,
     this.onPinShortcut,
+    this.onTap,
   });
+
+  void _handleTap(BuildContext context) {
+    if (onTap != null) {
+      onTap!();
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => tool.destination),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,18 +58,12 @@ class ToolLibraryCard extends StatelessWidget {
                 onPressed: onPinShortcut,
               ),
         onLongPress: onPinShortcut,
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => tool.destination),
-        ),
+        onTap: () => _handleTap(context),
       );
     }
 
     return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => tool.destination),
-      ),
+      onTap: () => _handleTap(context),
       onLongPress: onPinShortcut,
       borderRadius: BorderRadius.circular(16),
       child: Column(

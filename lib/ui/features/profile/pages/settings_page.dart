@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:health_keepr/health_keepr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/locale_provider.dart';
@@ -37,6 +38,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _tasksPileup = false;
   bool _medications = true;
   bool _household = true;
+  bool _foodLogReminders = false;
   bool _useFloatingNav = true;
   bool _hapticsEnabled = true;
   TimeOfDay _start = const TimeOfDay(hour: 7, minute: 0);
@@ -61,6 +63,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _tasksPileup = s.taskPileupNudgeEnabled(respectMaster: false);
       _medications = s.medicationNotificationsEnabled(respectMaster: false);
       _household = s.householdNotificationsEnabled(respectMaster: false);
+      _foodLogReminders = s.foodLogRemindersEnabled(respectMaster: false);
       _useFloatingNav = s.useFloatingNav();
       _hapticsEnabled = s.hapticsEnabled();
       _start = s.notificationStart();
@@ -114,6 +117,7 @@ class _SettingsPageState extends State<SettingsPage> {
     await _settings?.setNotificationsEnabled(v);
     await _rescheduleNotifications();
     await _syncMedicationNotifications();
+    await _syncFoodLogReminders();
   }
 
   Future<void> _toggleTasksDigest(bool v) async {
@@ -147,6 +151,34 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _toggleHousehold(bool v) async {
     setState(() => _household = v);
     await _settings?.setHouseholdNotificationsEnabled(v);
+  }
+
+  Future<void> _syncFoodLogReminders() async {
+    final s = _settings;
+    if (s == null) return;
+    if (!s.foodLogRemindersEnabled()) {
+      await NotificationService.instance.cancelAllFoodReminders();
+      return;
+    }
+    final store = LocalHealthDataStore();
+    try {
+      final repo = FoodTrackerRepository(store);
+      final reminderSettings = await repo.loadFoodReminderSettings();
+      final todayLogs = await repo.loadMealLogsForDate(DateTime.now());
+      final loggedTypes = todayLogs.map((l) => l.mealType).toSet();
+      await NotificationService.instance.syncFoodReminders(
+        settings: reminderSettings,
+        loggedMealTypesToday: loggedTypes,
+      );
+    } finally {
+      await store.close();
+    }
+  }
+
+  Future<void> _toggleFoodLogReminders(bool v) async {
+    setState(() => _foodLogReminders = v);
+    await _settings?.setFoodLogRemindersEnabled(v);
+    await _syncFoodLogReminders();
   }
 
   Future<void> _toggleFloatingNav(bool v) async {
@@ -246,6 +278,7 @@ class _SettingsPageState extends State<SettingsPage> {
             tasksPileup: _tasksPileup,
             medications: _medications,
             household: _household,
+            foodLogReminders: _foodLogReminders,
             start: _start,
             end: _end,
             onEnabledChanged: _toggleEnabled,
@@ -256,6 +289,7 @@ class _SettingsPageState extends State<SettingsPage> {
             onTasksPileupChanged: _toggleTasksPileup,
             onMedicationsChanged: _toggleMedications,
             onHouseholdChanged: _toggleHousehold,
+            onFoodLogRemindersChanged: _toggleFoodLogReminders,
           ),
           const SizedBox(height: 20),
           const SettingsDiagnosticsSection(),

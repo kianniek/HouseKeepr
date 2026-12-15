@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../contracts/food_reminder_scheduler.dart';
 import '../contracts/health_data_store.dart';
 import '../registry/health_mini_app.dart';
 import 'ml/food_classifier.dart';
@@ -30,6 +31,7 @@ class FoodTrackerLauncher {
   static FoodPlateCropper? _defaultCropper;
   static FoodClassifier Function()? _defaultClassifierFactory;
   static FoodImageSourcePicker? _defaultImagePicker;
+  static FoodReminderScheduler? _defaultReminderScheduler;
 
   /// Currently registered default plate cropper callback, if any.
   static FoodPlateCropper? get defaultCropper => _defaultCropper;
@@ -40,6 +42,10 @@ class FoodTrackerLauncher {
 
   /// Currently registered default image picker callback, if any.
   static FoodImageSourcePicker? get defaultImagePicker => _defaultImagePicker;
+
+  /// Currently registered default food log reminder scheduler, if any.
+  static FoodReminderScheduler? get defaultReminderScheduler =>
+      _defaultReminderScheduler;
 
   /// Registers a host-provided plate cropper (for example `SimpleCropper`).
   static void registerDefaultCropper(FoodPlateCropper? cropper) {
@@ -56,6 +62,13 @@ class FoodTrackerLauncher {
   /// Registers a default image source picker (useful for host overrides/tests).
   static void registerDefaultImagePicker(FoodImageSourcePicker? picker) {
     _defaultImagePicker = picker;
+  }
+
+  /// Registers a default [FoodReminderScheduler] for meal log reminders.
+  static void registerDefaultReminderScheduler(
+    FoodReminderScheduler? scheduler,
+  ) {
+    _defaultReminderScheduler = scheduler;
   }
 
   /// Creates a [FoodClassifier] using the registered factory or [LiteRtFoodClassifier].
@@ -90,7 +103,7 @@ class FoodTrackerLauncher {
   }) {
     return HealthMiniApp(
       id: moduleId,
-      title: 'Food Snap & Tracker',
+      title: 'Food Tracker',
       subtitle: 'food scanner & daily macro log',
       icon: Icons.restaurant_rounded,
       isInstalled: true,

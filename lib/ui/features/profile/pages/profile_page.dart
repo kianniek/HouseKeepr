@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../cubits/user_cubit.dart';
 import '../../../../services/profile_apis.dart';
+import '../../../common/widgets/assignee_avatar.dart';
 import '../../../common/widgets/simple_cropper.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -39,17 +40,25 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _nameCtrl.text = widget.user.displayName ?? '';
-    // Load color from Firestore if available
+    // Load displayName and color from Firestore if available
     widget.apis.firestore
         .collection('users')
         .doc(widget.user.uid)
         .get()
         .then((data) {
-          if (data?['personalColor'] != null) {
-            setState(() {
-              _selectedColor = Color(data!['personalColor'] as int);
-            });
-          }
+          if (!mounted || data == null) return;
+          final storedName = (data['displayName'] as String?)?.trim();
+          final storedColor = data['personalColor'];
+          setState(() {
+            if (storedName != null &&
+                storedName.isNotEmpty &&
+                _nameCtrl.text == (widget.user.displayName ?? '')) {
+              _nameCtrl.text = storedName;
+            }
+            if (storedColor is int) {
+              _selectedColor = Color(storedColor);
+            }
+          });
         })
         .catchError((e) {
           debugPrint(
@@ -200,6 +209,17 @@ class _ProfilePageState extends State<ProfilePage> {
         if (_selectedColor != null) 'personalColor': _selectedColor!.value,
       }, merge: true);
       await widget.user.reload();
+      AssigneeAvatar.updateCache(
+        widget.user.uid,
+        displayName: name,
+        personalColor: _selectedColor,
+      );
+      try {
+        final refreshed = widget.apis.auth.currentUser ?? widget.user;
+        if (mounted) {
+          context.read<UserCubit?>()?.setUser(refreshed);
+        }
+      } catch (_) {}
     } catch (e) {
       if (messenger != null) {
         messenger.showSnackBar(

@@ -19,6 +19,7 @@ class MealLog with HealthRecordMetadata {
     required this.fatGrams,
     required this.loggedAt,
     this.healthConnectId,
+    this.sourcePackage,
     this.rawNoteText,
     this.estimationSource,
     required this.updatedAt,
@@ -37,6 +38,7 @@ class MealLog with HealthRecordMetadata {
     required double fatGrams,
     DateTime? loggedAt,
     String? healthConnectId,
+    String? sourcePackage,
     String? rawNoteText,
     String? estimationSource,
   }) {
@@ -54,6 +56,7 @@ class MealLog with HealthRecordMetadata {
       fatGrams: _sanitizeNonNegativeFinite(fatGrams),
       loggedAt: loggedIso,
       healthConnectId: healthConnectId,
+      sourcePackage: sourcePackage,
       rawNoteText: rawNoteText,
       estimationSource: estimationSource,
       updatedAt: nowIso,
@@ -105,6 +108,7 @@ class MealLog with HealthRecordMetadata {
     final rawFoodId = json['foodId'];
     final rawMealType = json['mealType'];
     final rawHealthConnectId = json['healthConnectId'];
+    final rawSourcePackage = json['sourcePackage'];
     final rawNoteText = json['rawNoteText'];
     final rawEstimationSource = json['estimationSource'];
     final rawIsSynced = json['isSynced'];
@@ -121,6 +125,9 @@ class MealLog with HealthRecordMetadata {
       fatGrams: _readDouble(json['fatGrams']),
       loggedAt: loggedAt,
       healthConnectId: rawHealthConnectId is String ? rawHealthConnectId : null,
+      sourcePackage: rawSourcePackage is String && rawSourcePackage.isNotEmpty
+          ? rawSourcePackage
+          : null,
       rawNoteText: rawNoteText is String ? rawNoteText : null,
       estimationSource:
           rawEstimationSource is String ? rawEstimationSource : null,
@@ -141,6 +148,7 @@ class MealLog with HealthRecordMetadata {
   final double fatGrams;
   final String loggedAt;
   final String? healthConnectId;
+  final String? sourcePackage;
   final String? rawNoteText;
   final String? estimationSource;
   @override
@@ -150,6 +158,9 @@ class MealLog with HealthRecordMetadata {
 
   /// Parses [loggedAt] in local time, or `null` if invalid.
   DateTime? get loggedAtLocal => DateTime.tryParse(loggedAt)?.toLocal();
+
+  /// Whether this meal was imported from an external Health Connect app.
+  bool get isExternal => sourcePackage != null && sourcePackage!.isNotEmpty;
 
   /// Returns `true` if [loggedAt] falls on the same local calendar day as [date].
   bool isOnLocalDate(DateTime date) {
@@ -176,6 +187,8 @@ class MealLog with HealthRecordMetadata {
     String? loggedAt,
     String? healthConnectId,
     bool clearHealthConnectId = false,
+    String? sourcePackage,
+    bool clearSourcePackage = false,
     String? rawNoteText,
     bool clearRawNoteText = false,
     String? estimationSource,
@@ -219,6 +232,9 @@ class MealLog with HealthRecordMetadata {
       healthConnectId: clearHealthConnectId
           ? null
           : (healthConnectId ?? this.healthConnectId),
+      sourcePackage: clearSourcePackage
+          ? null
+          : (sourcePackage ?? this.sourcePackage),
       rawNoteText: clearRawNoteText ? null : (rawNoteText ?? this.rawNoteText),
       estimationSource: clearEstimationSource
           ? null
@@ -240,6 +256,7 @@ class MealLog with HealthRecordMetadata {
         'fatGrams': fatGrams,
         'loggedAt': loggedAt,
         if (healthConnectId != null) 'healthConnectId': healthConnectId,
+        if (sourcePackage != null) 'sourcePackage': sourcePackage,
         if (rawNoteText != null) 'rawNoteText': rawNoteText,
         if (estimationSource != null) 'estimationSource': estimationSource,
       };
@@ -276,6 +293,7 @@ class MealLog with HealthRecordMetadata {
         other.fatGrams == fatGrams &&
         other.loggedAt == loggedAt &&
         other.healthConnectId == healthConnectId &&
+        other.sourcePackage == sourcePackage &&
         other.rawNoteText == rawNoteText &&
         other.estimationSource == estimationSource &&
         other.updatedAt == updatedAt &&
@@ -295,6 +313,7 @@ class MealLog with HealthRecordMetadata {
         fatGrams,
         loggedAt,
         healthConnectId,
+        sourcePackage,
         rawNoteText,
         estimationSource,
         updatedAt,

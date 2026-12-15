@@ -71,6 +71,11 @@ abstract class HealthConnectGateway {
     required String startIso,
     required String endIso,
   });
+  Future<int> pruneOrphanedRecords({
+    required String recordType,
+    required List<String> validIds,
+    required List<String> validHcIds,
+  });
 }
 
 /// Default [HealthConnectGateway] backed by the `housekeepr/health_connect` channel.
@@ -203,6 +208,23 @@ class MethodChannelHealthConnectGateway implements HealthConnectGateway {
     if (map == null) return const HealthConnectRawData();
     return HealthConnectRawData.fromMap(map);
   }
+
+  @override
+  Future<int> pruneOrphanedRecords({
+    required String recordType,
+    required List<String> validIds,
+    required List<String> validHcIds,
+  }) async {
+    final deleted = await _channel.invokeMethod<int>(
+      'pruneOrphanedRecords',
+      <String, dynamic>{
+        'recordType': recordType,
+        'validIds': validIds,
+        'validHcIds': validHcIds,
+      },
+    );
+    return deleted ?? 0;
+  }
 }
 
 /// High-level Health Connect sync & mapping service for OpenGym.
@@ -301,6 +323,18 @@ class HealthConnectService {
     return _gateway.readRecords(
       startIso: from.toIso8601String(),
       endIso: now.toIso8601String(),
+    );
+  }
+
+  Future<int> pruneOrphanedRecords({
+    required String recordType,
+    required List<String> validIds,
+    required List<String> validHcIds,
+  }) {
+    return _gateway.pruneOrphanedRecords(
+      recordType: recordType,
+      validIds: validIds,
+      validHcIds: validHcIds,
     );
   }
 

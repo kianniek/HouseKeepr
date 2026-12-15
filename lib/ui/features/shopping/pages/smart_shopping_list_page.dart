@@ -767,6 +767,29 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                                         childCount: checkedItems.length,
                                       ),
                                     ),
+                                  if (checkedItems.isNotEmpty &&
+                                      _completedExpanded)
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          12,
+                                          16,
+                                          4,
+                                        ),
+                                        child: Center(
+                                          child: OutlinedButton.icon(
+                                            onPressed: () =>
+                                                _uncheckAllWithUndo(context),
+                                            icon: const Icon(
+                                              Icons.remove_done,
+                                              size: 18,
+                                            ),
+                                            label: Text(l10n.uncheckAll),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   const SliverSafeArea(
                                     top: false,
                                     left: false,
@@ -1377,10 +1400,6 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                     color: scheme.primary,
                   ),
                 ),
-              ),
-              TextButton(
-                onPressed: () => _uncheckAllWithUndo(context),
-                child: Text(l10n.uncheckAll),
               ),
               Icon(
                 _completedExpanded ? Icons.expand_less : Icons.expand_more,

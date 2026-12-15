@@ -265,7 +265,7 @@ Future<void> showTaskDetailSheet(
                 Icons.person_outline,
                 t.isHouseholdTask
                     ? 'Assigned to: Household'
-                    : 'Assigned to: ${t.assignedToName ?? 'Member'}',
+                    : 'Assigned to: ${(t.assignedToId != null && t.assignedToId == currentUser?.uid && (currentUser?.displayName?.trim().isNotEmpty ?? false)) ? currentUser!.displayName!.trim() : (t.assignedToName ?? 'Member')}',
               ),
               if (lastCompleted != null)
                 _detailRow(

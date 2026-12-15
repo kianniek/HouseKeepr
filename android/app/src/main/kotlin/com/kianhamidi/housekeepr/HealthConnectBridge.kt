@@ -82,6 +82,7 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
             "writeBodyFat" -> handleWriteBodyFat(call, result)
             "writeNutrition" -> handleWriteNutrition(call, result)
             "readRecords" -> handleReadRecords(call, result)
+            "pruneOrphanedRecords" -> handlePruneOrphanedRecords(call, result)
             else -> result.notImplemented()
         }
     }
@@ -135,6 +136,7 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
                 "read_active_calories" -> out.add(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))
                 "read_total_calories" -> out.add(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class))
                 "read_heart_rate" -> out.add(HealthPermission.getReadPermission(HeartRateRecord::class))
+                "read_nutrition" -> out.add(HealthPermission.getReadPermission(NutritionRecord::class))
                 "write_nutrition" -> out.add(HealthPermission.getWritePermission(NutritionRecord::class))
             }
         }
@@ -224,6 +226,7 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
                     notes = notes,
                     metadata = Metadata.manualEntry(
                         clientRecordId = "opengym_workout_$id",
+                        clientRecordVersion = System.currentTimeMillis(),
                         device = Device(type = Device.TYPE_PHONE),
                     ),
                 )
@@ -248,7 +251,10 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
                     time = time,
                     zoneOffset = ZoneOffset.UTC,
                     weight = Mass.kilograms(weightKg),
-                    metadata = Metadata.manualEntry(clientRecordId = "opengym_weight_$id"),
+                    metadata = Metadata.manualEntry(
+                        clientRecordId = "opengym_weight_$id",
+                        clientRecordVersion = System.currentTimeMillis(),
+                    ),
                 )
                 val response = client.insertRecords(listOf(record))
                 result.success(response.recordIdsList.firstOrNull() ?: id)
@@ -271,7 +277,10 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
                     time = time,
                     zoneOffset = ZoneOffset.UTC,
                     percentage = Percentage(percentage.coerceIn(0.0, 100.0)),
-                    metadata = Metadata.manualEntry(clientRecordId = "opengym_bodyfat_$id"),
+                    metadata = Metadata.manualEntry(
+                        clientRecordId = "opengym_bodyfat_$id",
+                        clientRecordVersion = System.currentTimeMillis(),
+                    ),
                 )
                 val response = client.insertRecords(listOf(record))
                 result.success(response.recordIdsList.firstOrNull() ?: id)
@@ -306,6 +315,7 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
             return result.error("INVALID_ARGS", "Invalid timeIso: ${e.message}", null)
         }
         val endTime = startTime.plusSeconds(60)
+        val zoneOffset = java.time.ZoneId.systemDefault().rules.getOffset(startTime)
         val mealType = when (mealTypeRaw.trim().lowercase()) {
             "breakfast" -> MealType.MEAL_TYPE_BREAKFAST
             "lunch" -> MealType.MEAL_TYPE_LUNCH
@@ -318,9 +328,9 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
             try {
                 val record = NutritionRecord(
                     startTime = startTime,
-                    startZoneOffset = null,
+                    startZoneOffset = zoneOffset,
                     endTime = endTime,
-                    endZoneOffset = null,
+                    endZoneOffset = zoneOffset,
                     energy = Energy.kilocalories(kcal.coerceAtLeast(0.0)),
                     protein = Mass.grams(proteinGrams.coerceAtLeast(0.0)),
                     totalCarbohydrate = Mass.grams(carbsGrams.coerceAtLeast(0.0)),
@@ -329,6 +339,7 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
                     mealType = mealType,
                     metadata = Metadata.manualEntry(
                         clientRecordId = "housekeepr_nutrition_$id",
+                        clientRecordVersion = System.currentTimeMillis(),
                         device = Device(type = Device.TYPE_PHONE),
                     ),
                 )
@@ -433,6 +444,32 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
                     emptyList()
                 }
 
+                val nutrition = if (granted.contains(HealthPermission.getReadPermission(NutritionRecord::class))) {
+                    readAll(client, NutritionRecord::class, filter).map { rec ->
+                        mapOf(
+                            "id" to rec.metadata.id,
+                            "clientRecordId" to rec.metadata.clientRecordId,
+                            "name" to (rec.name ?: "Meal"),
+                            "mealType" to when (rec.mealType) {
+                                MealType.MEAL_TYPE_BREAKFAST -> "breakfast"
+                                MealType.MEAL_TYPE_LUNCH -> "lunch"
+                                MealType.MEAL_TYPE_DINNER -> "dinner"
+                                MealType.MEAL_TYPE_SNACK -> "snack"
+                                else -> "snack"
+                            },
+                            "timeIso" to rec.startTime.toString(),
+                            "kcal" to (rec.energy?.inKilocalories ?: 0.0),
+                            "proteinGrams" to (rec.protein?.inGrams ?: 0.0),
+                            "carbsGrams" to (rec.totalCarbohydrate?.inGrams ?: 0.0),
+                            "fatGrams" to (rec.totalFat?.inGrams ?: 0.0),
+                            "sourcePackage" to rec.metadata.dataOrigin.packageName,
+                            "isExternal" to (rec.metadata.dataOrigin.packageName != activity.packageName),
+                        )
+                    }
+                } else {
+                    emptyList()
+                }
+
                 result.success(
                     mapOf(
                         "exercises" to exercises,
@@ -441,10 +478,92 @@ class HealthConnectBridge(private val activity: FlutterFragmentActivity) {
                         "activeCalories" to activeCalories,
                         "totalCalories" to totalCalories,
                         "heartRateSamples" to heartRateSamples,
+                        "nutrition" to nutrition,
                     )
                 )
             } catch (e: Exception) {
                 result.error("READ_RECORDS_FAILED", e.message, null)
+            }
+        }
+    }
+
+    private fun handlePruneOrphanedRecords(call: MethodCall, result: MethodChannel.Result) {
+        val client = getClientOrNull() ?: return result.success(0)
+        val recordTypeKey = call.argument<String>("recordType")
+            ?: return result.error("INVALID_ARGS", "Missing recordType", null)
+        val validIds = call.argument<List<String>>("validIds")?.toSet() ?: emptySet()
+        val validHcIds = call.argument<List<String>>("validHcIds")?.toSet() ?: emptySet()
+
+        val recordClass: KClass<out Record>
+        val clientPrefix: String
+        when (recordTypeKey) {
+            "nutrition" -> {
+                recordClass = NutritionRecord::class
+                clientPrefix = "housekeepr_nutrition_"
+            }
+            "exercise" -> {
+                recordClass = ExerciseSessionRecord::class
+                clientPrefix = "opengym_workout_"
+            }
+            "weight" -> {
+                recordClass = WeightRecord::class
+                clientPrefix = "opengym_weight_"
+            }
+            "body_fat" -> {
+                recordClass = BodyFatRecord::class
+                clientPrefix = "opengym_bodyfat_"
+            }
+            else -> return result.error("INVALID_ARGS", "Unsupported recordType: $recordTypeKey", null)
+        }
+
+        activity.lifecycleScope.launch {
+            try {
+                val granted = client.permissionController.getGrantedPermissions()
+                val readPerm = HealthPermission.getReadPermission(recordClass)
+                val writePerm = HealthPermission.getWritePermission(recordClass)
+                if (!granted.contains(readPerm) || !granted.contains(writePerm)) {
+                    result.success(0)
+                    return@launch
+                }
+
+                val filter = TimeRangeFilter.between(
+                    Instant.parse("2020-01-01T00:00:00Z"),
+                    Instant.now().plusSeconds(86400),
+                )
+                val records = readAll(client, recordClass, filter)
+                val idsToDelete = mutableListOf<String>()
+                for (rec in records) {
+                    if (rec.metadata.dataOrigin.packageName != activity.packageName) {
+                        continue
+                    }
+                    val hcId = rec.metadata.id
+                    val clientId = rec.metadata.clientRecordId
+                    val localId = if (clientId != null && clientId.startsWith(clientPrefix)) {
+                        clientId.removePrefix(clientPrefix)
+                    } else {
+                        null
+                    }
+                    val matchesLocal = validHcIds.contains(hcId) ||
+                        (localId != null && validIds.contains(localId))
+                    if (!matchesLocal) {
+                        idsToDelete.add(hcId)
+                    }
+                }
+
+                if (idsToDelete.isNotEmpty()) {
+                    for (chunk in idsToDelete.chunked(500)) {
+                        client.deleteRecords(
+                            recordType = recordClass,
+                            recordIdsList = chunk,
+                            clientRecordIdsList = emptyList(),
+                        )
+                    }
+                }
+                result.success(idsToDelete.size)
+            } catch (e: SecurityException) {
+                result.success(0)
+            } catch (e: Exception) {
+                result.error("PRUNE_RECORDS_FAILED", e.message, null)
             }
         }
     }

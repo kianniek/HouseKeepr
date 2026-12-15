@@ -123,10 +123,30 @@ class _FakeHealthConnectGateway implements NutritionHealthConnectGateway {
   Future<bool> requestWriteNutritionPermission() async => false;
 
   @override
+  Future<bool> hasReadNutritionAndActivityPermissions() async => false;
+
+  @override
+  Future<bool> requestAllNutritionPermissions() async => false;
+
+  @override
   Future<void> openHealthConnectSettings() async {}
 
   @override
   Future<String?> writeNutritionRecord(MealLog log) async => null;
+
+  @override
+  Future<HealthConnectDailySyncData?> readNutritionAndActiveCalories(
+    DateTime start,
+    DateTime end,
+  ) async =>
+      null;
+
+  @override
+  Future<int> pruneOrphanedNutritionRecords({
+    required List<String> validLocalIds,
+    required List<String> validHcIds,
+  }) async =>
+      0;
 }
 
 class _FakeLlmRunner implements OnDeviceLlmRunner {
@@ -228,6 +248,80 @@ Eiwitten 11 g
       expect(result.proteinGrams, 11);
     });
 
+    test('parses structured manual entry summary with bullets and tildes (AH Kaasbroodje)', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Manual entry for 1 pastry (~85g):
+o Food name: AH Kaasbroodje
+o Serving (g): 85
+o Calories (kcal): ~330
+o Protein (g): ~7.5
+o Carbs (g): ~24
+o Fat (g): ~22
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.nutritionLabel);
+      expect(result.title, 'AH Kaasbroodje');
+      expect(result.servingGrams, 85);
+      expect(result.kcal, 330);
+      expect(result.proteinGrams, 7.5);
+      expect(result.carbsGrams, 24);
+      expect(result.fatGrams, 22);
+    });
+
+    test('parses structured manual entry summary (AH Chocoladebroodje)', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Manual entry for 1 pastry (~80g):
+Food name: AH Chocoladebroodje
+Serving (g): 80
+Calories (kcal): 305
+Protein (g): 5.5
+Carbs (g): 33.5
+Fat (g): 16
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.nutritionLabel);
+      expect(result.title, 'AH Chocoladebroodje');
+      expect(result.servingGrams, 80);
+      expect(result.kcal, 305);
+      expect(result.proteinGrams, 5.5);
+      expect(result.carbsGrams, 33.5);
+      expect(result.fatGrams, 16);
+    });
+
+    test('preserves digits in explicit Food name and falls back to parenthetical serving', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Manual entry for 1 portion (~125g):
+Food name: 2% Greek Yogurt
+Calories (kcal): 95
+Protein (g): 12
+Carbs (g): 5
+Fat (g): 2.5
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.nutritionLabel);
+      expect(result.title, '2% Greek Yogurt');
+      expect(result.servingGrams, 125);
+      expect(result.kcal, 95);
+      expect(result.proteinGrams, 12);
+      expect(result.carbsGrams, 5);
+      expect(result.fatGrams, 2.5);
+    });
+
     test('parses recipe screenshot with ingredients and servings', () async {
       final estimator = HybridNutritionEstimator(
         catalog: _ocrTestCatalog(),
@@ -325,6 +419,221 @@ Follow for more
         expect(result.carbsGrams, 234);
       },
     );
+
+    test('parses Allerhande column-split Voedingswaarden per persoon screenshot', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Romige pasta met kip en spinazie
+Voedingswaarden per persoon
+Energie
+Koolhydraten
+Eiwit
+Vet
+waarvan verzadigd
+540 kcal
+52 g
+34 g
+18 g
+5 g
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.nutritionLabel);
+      expect(result.title, 'Romige pasta met kip en spinazie');
+      expect(result.kcal, 540);
+      expect(result.carbsGrams, 52);
+      expect(result.proteinGrams, 34);
+      expect(result.fatGrams, 18);
+    });
+
+    test('parses Allerhande full recipe with Ingrediënten and bottom Voedingswaarden', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Hoofdgerecht
+Vegetarisch
+Geroosterde bloemkoolbowl met kwark
+4 personen
+Ingrediënten
+- 300 g kwark
+- 100 g muesli
+Bereiding
+Verwarm de oven voor.
+Voedingswaarden per persoon
+Energie 510 kcal
+Koolhydraten 48 g
+Eiwit 26 g
+Vet 21 g
+waarvan verzadigd 6 g
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.recipe);
+      expect(result.title, 'Geroosterde bloemkoolbowl met kwark');
+      expect(result.servingsCount, 4);
+      final perServing = result.scaledForServings(4);
+      expect(perServing.kcal, 510);
+      expect(perServing.carbsGrams, 48);
+      expect(perServing.proteinGrams, 26);
+      expect(perServing.fatGrams, 21);
+    });
+
+    test('parses LeukeRecepten.nl recipe with checkbox bullets and Calorieën', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Kwark ontbijttaartjes
+Aantal personen: 4
+Ingrediënten
+☐ 200 g kwark
+☐ 150 g muesli
+Voedingswaarden
+Calorieën: 450 kcal
+Vetten: 15 g
+Koolhydraten: 45 g
+Eiwitten: 25 g
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.recipe);
+      expect(result.title, 'Kwark ontbijttaartjes');
+      expect(result.servingsCount, 4);
+      final perServing = result.scaledForServings(4);
+      expect(perServing.kcal, 450);
+      expect(perServing.fatGrams, 15);
+      expect(perServing.carbsGrams, 45);
+      expect(perServing.proteinGrams, 25);
+    });
+
+    test('parses Jumbo / Voedingscentrum Voedingswaarde with kJ / kcal and Verzadigd vet', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Boerenkool stamppot
+Voedingswaarde per portie
+Energie 2180 kJ / 520 kcal
+Vet 18 g
+Verzadigd vet 4 g
+Koolhydraten 58 g
+Eiwit 28 g
+Vezels 9 g
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.nutritionLabel);
+      expect(result.title, 'Boerenkool stamppot');
+      expect(result.kcal, 520);
+      expect(result.fatGrams, 18);
+      expect(result.carbsGrams, 58);
+      expect(result.proteinGrams, 28);
+    });
+
+    test('parses Dutch WPRM blog pipe-separated Voedingswaarde summary', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Snelle kip teriyaki bowl
+Voedingswaarde
+Calorieën: 420kcal | Koolhydraten: 38g | Eiwit: 32g | Vet: 14g
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.nutritionLabel);
+      expect(result.title, 'Snelle kip teriyaki bowl');
+      expect(result.kcal, 420);
+      expect(result.carbsGrams, 38);
+      expect(result.proteinGrams, 32);
+      expect(result.fatGrams, 14);
+    });
+
+    test('parses BBC Good Food vertical nutrition pill layout', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Creamy tomato pasta
+Nutrition: per serving
+kcal
+456
+fat
+16g
+saturates
+5g
+carbs
+48g
+sugars
+12g
+fibre
+6g
+protein
+28g
+salt
+1.1g
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.nutritionLabel);
+      expect(result.title, 'Creamy tomato pasta');
+      expect(result.kcal, 456);
+      expect(result.fatGrams, 16);
+      expect(result.carbsGrams, 48);
+      expect(result.proteinGrams, 28);
+    });
+
+    test('parses Dutch physical cookbook p.p. compact macro line with kh/eiw abbreviations', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Ovenschotel met zalm
+4 pers.
+Voedingswaarde p.p.: 510 kcal · 34 g eiw. · 42 g kh · 19 g vet
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.nutritionLabel);
+      expect(result.title, 'Ovenschotel met zalm');
+      expect(result.kcal, 510);
+      expect(result.proteinGrams, 34);
+      expect(result.carbsGrams, 42);
+      expect(result.fatGrams, 19);
+    });
+
+    test('parses Dutch cookbook ingredient-only page with eetlepels, ASCII fractions, and dl', () async {
+      final estimator = HybridNutritionEstimator(
+        catalog: _ocrTestCatalog(),
+        llmRunner: _FakeLlmRunner(),
+      );
+      const text = '''
+Kwark met muesli ontbijt
+voor 2 personen
+Ingrediënten:
+2 eetlepels muesli
+1 1/2 dl kwark
+''';
+      final result = await FoodOcrParser.parse(text, estimator: estimator);
+      expect(result, isNotNull);
+      expect(result!.type, FoodOcrResultType.recipe);
+      expect(result.title, 'Kwark met muesli ontbijt');
+      expect(result.servingsCount, 2);
+      expect(result.matchedIngredients, hasLength(2));
+      // 2 eetlepels muesli = 30g muesli (108 kcal) + 1.5 dl kwark = 150g kwark (91.5 kcal) = 199.5 kcal
+      expect(result.servingGrams, closeTo(180, 0.1));
+      expect(result.kcal, closeTo(199.5, 0.1));
+    });
   });
 
   group('Snap Food OCR widget integration', () {
@@ -423,7 +732,7 @@ Ingredients:
 
         expect(classifier.classifyCalls, 0);
         expect(find.text('Recipe detected (2 ingredients)'), findsOneWidget);
-        expect(find.text('1 serving (÷2)'), findsOneWidget);
+        expect(find.text('Per serving (1/2)'), findsOneWidget);
         expect(find.text('Whole recipe'), findsOneWidget);
 
         // Default is 1 serving: 349 / 2 = 174.5 kcal
@@ -496,7 +805,7 @@ Follow for more
           find.widgetWithText(TextField, 'One pan Creamy Cajun Chicken Pasta'),
           findsOneWidget,
         );
-        expect(find.text('1 serving (÷6)'), findsOneWidget);
+        expect(find.text('Per serving (1/6)'), findsOneWidget);
         expect(find.text('Whole recipe'), findsOneWidget);
 
         // Default is 1 serving: 483 kcal, 53g P, 39g C, 13g F
@@ -511,7 +820,7 @@ Follow for more
         expect(find.widgetWithText(TextField, '2898'), findsOneWidget);
 
         // Toggle back to 1 serving and Log Meal
-        await tester.tap(find.text('1 serving (÷6)'));
+        await tester.tap(find.text('Per serving (1/6)'));
         await tester.pumpAndSettle();
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pump();

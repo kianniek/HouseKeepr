@@ -1,8 +1,10 @@
 import '../../contracts/health_data_store.dart';
 import '../../contracts/health_record_metadata.dart';
 import '../models/daily_nutrition_summary.dart';
+import '../models/food_reminder_settings.dart';
 import '../models/meal_log.dart';
 import '../models/nutrition_food.dart';
+import '../models/nutrition_targets.dart';
 
 /// Repository for local-first Food Tracker meal logs and settings.
 ///
@@ -15,11 +17,14 @@ class FoodTrackerRepository {
   static const String moduleId = 'food_tracker';
   static const String mealLogsCollection = 'meal_logs';
   static const String customFoodsCollection = 'custom_foods';
+  static const String activeCaloriesCacheCollection = 'active_calories_cache';
   static const String settingsCollection = 'settings';
   static const String dailyGoalRecordId = 'daily_goal';
   static const String favoriteFoodIdsRecordId = 'favorite_food_ids';
   static const String healthConnectSettingsRecordId =
       'health_connect_settings';
+  static const String dismissedHcIdsRecordId = 'dismissed_health_connect_ids';
+  static const String foodReminderSettingsRecordId = 'food_reminder_settings';
   static const double defaultDailyKcalGoal = 2000.0;
 
   final HealthDataStore _store;
@@ -64,8 +69,9 @@ class FoodTrackerRepository {
     return _store.deleteRecord(moduleId, mealLogsCollection, id);
   }
 
-  /// Persists the daily calorie goal in `'settings'` (`'daily_goal'`).
-  Future<void> saveDailyKcalGoal(double goal) {
+  /// Persists the daily calorie goal in `'settings'` (`'daily_goal'`),
+  /// preserving macro targets and shifting the on-target zone around [goal].
+  Future<void> saveDailyKcalGoal(double goal) async {
     if (!goal.isFinite || goal <= 0) {
       throw ArgumentError.value(
         goal,
@@ -73,39 +79,80 @@ class FoodTrackerRepository {
         'Daily kcal goal must be finite and positive.',
       );
     }
+    final existing = await loadNutritionTargets();
+    final minZone = goal > 100.0 ? goal - 100.0 : goal;
+    final maxZone = goal + 100.0;
+    await saveNutritionTargets(
+      existing.copyWith(
+        dailyKcalGoal: goal,
+        kcalZoneMin: minZone,
+        kcalZoneMax: maxZone,
+      ),
+    );
+  }
+
+  /// Loads the daily calorie goal, defaulting to [defaultDailyKcalGoal] (`2000.0`).
+  Future<double> loadDailyKcalGoal() async {
+    final targets = await loadNutritionTargets();
+    return targets.dailyKcalGoal;
+  }
+
+  /// Persists [NutritionTargets] (calorie goal, on-target zone, macro goals).
+  Future<void> saveNutritionTargets(NutritionTargets targets) {
+    if (!targets.dailyKcalGoal.isFinite || targets.dailyKcalGoal <= 0) {
+      throw ArgumentError.value(
+        targets.dailyKcalGoal,
+        'dailyKcalGoal',
+        'Daily kcal goal must be finite and positive.',
+      );
+    }
+    final zoneMin = targets.kcalZoneMin <= targets.kcalZoneMax
+        ? targets.kcalZoneMin
+        : targets.kcalZoneMax;
+    final zoneMax = targets.kcalZoneMax >= targets.kcalZoneMin
+        ? targets.kcalZoneMax
+        : targets.kcalZoneMin;
+    final normalized = targets.copyWith(
+      kcalZoneMin: zoneMin,
+      kcalZoneMax: zoneMax,
+    );
     return _store.upsertRecord(
       moduleId,
       settingsCollection,
       <String, dynamic>{
         'id': dailyGoalRecordId,
-        'dailyKcalGoal': goal,
+        ...normalized.toJson(),
         'updatedAt': HealthRecordMetadata.nowUtcIso(),
         'isSynced': false,
       },
     );
   }
 
-  /// Loads the daily calorie goal, defaulting to [defaultDailyKcalGoal] (`2000.0`).
-  Future<double> loadDailyKcalGoal() async {
+  /// Loads [NutritionTargets] from `'settings'` (`'daily_goal'`).
+  Future<NutritionTargets> loadNutritionTargets() async {
     final raw = await _store.readRecord(
       moduleId,
       settingsCollection,
       dailyGoalRecordId,
     );
-    final rawGoal = raw?['dailyKcalGoal'];
-    final value = rawGoal is num ? rawGoal.toDouble() : null;
-    if (value == null || !value.isFinite || value <= 0) {
-      return defaultDailyKcalGoal;
+    if (raw == null) {
+      return const NutritionTargets();
     }
-    return value;
+    return NutritionTargets.fromJson(raw);
   }
 
   /// Persists whether optional Health Connect nutrition sync is enabled.
-  Future<void> saveHealthConnectSyncEnabled(bool enabled) {
-    return _store.upsertRecord(
+  Future<void> saveHealthConnectSyncEnabled(bool enabled) async {
+    final existing = await _store.readRecord(
+      moduleId,
+      settingsCollection,
+      healthConnectSettingsRecordId,
+    );
+    await _store.upsertRecord(
       moduleId,
       settingsCollection,
       <String, dynamic>{
+        ...?existing,
         'id': healthConnectSettingsRecordId,
         'enabled': enabled,
         'updatedAt': HealthRecordMetadata.nowUtcIso(),
@@ -125,15 +172,176 @@ class FoodTrackerRepository {
     return rawEnabled is bool ? rawEnabled : false;
   }
 
-  /// Loads meal logs for [date] and the daily goal into a [DailyNutritionSummary].
+  /// Persists whether active burned calories from Health Connect are added to the daily goal.
+  Future<void> saveAdjustGoalWithActiveCalories(bool adjust) async {
+    final existing = await _store.readRecord(
+      moduleId,
+      settingsCollection,
+      healthConnectSettingsRecordId,
+    );
+    await _store.upsertRecord(
+      moduleId,
+      settingsCollection,
+      <String, dynamic>{
+        ...?existing,
+        'id': healthConnectSettingsRecordId,
+        'adjustGoalWithActiveCalories': adjust,
+        'updatedAt': HealthRecordMetadata.nowUtcIso(),
+        'isSynced': false,
+      },
+    );
+  }
+
+  /// Loads whether active burned calories are added to the daily goal (defaults to `false`).
+  Future<bool> loadAdjustGoalWithActiveCalories() async {
+    final raw = await _store.readRecord(
+      moduleId,
+      settingsCollection,
+      healthConnectSettingsRecordId,
+    );
+    final rawAdjust = raw?['adjustGoalWithActiveCalories'];
+    return rawAdjust is bool ? rawAdjust : false;
+  }
+
+  static String _localDateKey(DateTime date) {
+    final local = date.toLocal();
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  /// Caches active burned calories for [date]'s local calendar day.
+  Future<void> saveActiveBurnedKcalForDate(DateTime date, double kcal) {
+    final sanitized = (kcal.isFinite && kcal > 0) ? kcal : 0.0;
+    return _store.upsertRecord(
+      moduleId,
+      activeCaloriesCacheCollection,
+      <String, dynamic>{
+        'id': _localDateKey(date),
+        'kcal': sanitized,
+        'updatedAt': HealthRecordMetadata.nowUtcIso(),
+        'isSynced': false,
+      },
+    );
+  }
+
+  /// Loads cached active burned calories for [date]'s local calendar day.
+  Future<double> loadActiveBurnedKcalForDate(DateTime date) async {
+    final raw = await _store.readRecord(
+      moduleId,
+      activeCaloriesCacheCollection,
+      _localDateKey(date),
+    );
+    final val = raw?['kcal'];
+    if (val is num && val.isFinite && val > 0) {
+      return val.toDouble();
+    }
+    return 0.0;
+  }
+
+  /// Loads Health Connect record IDs that the user explicitly deleted locally.
+  Future<Set<String>> loadDismissedHealthConnectIds() async {
+    final raw = await _store.readRecord(
+      moduleId,
+      settingsCollection,
+      dismissedHcIdsRecordId,
+    );
+    final rawIds = raw?['ids'];
+    if (rawIds is! List) return const <String>{};
+    return rawIds
+        .map((e) => e.toString())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+  }
+
+  /// Marks [hcId] as dismissed so it is not re-imported on future syncs.
+  Future<void> addDismissedHealthConnectId(String hcId) async {
+    if (hcId.trim().isEmpty) return;
+    final current = (await loadDismissedHealthConnectIds()).toSet();
+    if (!current.add(hcId)) return;
+    await _store.upsertRecord(
+      moduleId,
+      settingsCollection,
+      <String, dynamic>{
+        'id': dismissedHcIdsRecordId,
+        'ids': current.toList(growable: false),
+        'updatedAt': HealthRecordMetadata.nowUtcIso(),
+        'isSynced': false,
+      },
+    );
+  }
+
+  /// Imports [MealLog]s from Health Connect (both external apps and missing
+  /// HouseKeepr records), deduplicating by `healthConnectId` and `id` and
+  /// skipping dismissed IDs. Returns the count imported.
+  Future<int> importExternalMealLogs(List<MealLog> externalLogs) async {
+    if (externalLogs.isEmpty) return 0;
+    final existing = await loadMealLogs();
+    final knownHcIds = existing
+        .map((l) => l.healthConnectId)
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final knownLocalIds = existing.map((l) => l.id).toSet();
+    final dismissedIds = await loadDismissedHealthConnectIds();
+
+    var importedCount = 0;
+    for (final log in externalLogs) {
+      final hcId = log.healthConnectId;
+      if (hcId == null || hcId.isEmpty) continue;
+      if (knownHcIds.contains(hcId) ||
+          knownLocalIds.contains(log.id) ||
+          dismissedIds.contains(hcId)) {
+        continue;
+      }
+      knownHcIds.add(hcId);
+      knownLocalIds.add(log.id);
+      await saveMealLog(log);
+      importedCount++;
+    }
+    return importedCount;
+  }
+
+  /// Loads meal logs for [date] and the daily targets into a [DailyNutritionSummary].
   Future<DailyNutritionSummary> loadDailySummary(DateTime date) async {
     final logs = await loadMealLogsForDate(date);
-    final goal = await loadDailyKcalGoal();
+    final targets = await loadNutritionTargets();
+    final activeBurnedKcal = await loadActiveBurnedKcalForDate(date);
+    final adjustGoal = await loadAdjustGoalWithActiveCalories();
     return DailyNutritionSummary.fromMealLogs(
       date: date,
       logs: logs,
-      dailyKcalGoal: goal,
+      dailyKcalGoal: targets.dailyKcalGoal,
+      targets: targets,
+      activeBurnedKcal: activeBurnedKcal,
+      adjustGoalWithActiveCalories: adjustGoal,
     );
+  }
+
+  /// Persists [FoodReminderSettings] in `'settings'` (`'food_reminder_settings'`).
+  Future<void> saveFoodReminderSettings(FoodReminderSettings settings) {
+    return _store.upsertRecord(
+      moduleId,
+      settingsCollection,
+      <String, dynamic>{
+        'id': foodReminderSettingsRecordId,
+        ...settings.toJson(),
+        'updatedAt': HealthRecordMetadata.nowUtcIso(),
+        'isSynced': false,
+      },
+    );
+  }
+
+  /// Loads [FoodReminderSettings], defaulting to [FoodReminderSettings()] if unset.
+  Future<FoodReminderSettings> loadFoodReminderSettings() async {
+    final raw = await _store.readRecord(
+      moduleId,
+      settingsCollection,
+      foodReminderSettingsRecordId,
+    );
+    if (raw == null) return const FoodReminderSettings();
+    return FoodReminderSettings.fromJson(raw);
   }
 
   /// Clears all locally stored Food Tracker data.

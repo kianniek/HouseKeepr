@@ -100,30 +100,116 @@ void main() {
     });
   });
 
-  group('ToolsLibraryPage Food Snap platform gating', () {
-    testWidgets('shows Food Snap shortcut on Android', (tester) async {
+  group('ToolsLibraryPage Food Tracker platform gating', () {
+    testWidgets('shows Food Tracker shortcut on Android', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      expect(find.text('Food Snap'), findsOneWidget);
+      expect(find.text('Food Tracker'), findsOneWidget);
       expect(find.byType(ListTile), findsNWidgets(5));
       debugDefaultTargetPlatformOverride = null;
     });
 
-    testWidgets('hides Food Snap shortcut on Desktop/Windows', (tester) async {
+    testWidgets('hides Food Tracker shortcut on Desktop/Windows', (
+      tester,
+    ) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      expect(find.text('Food Snap'), findsNothing);
+      expect(find.text('Food Tracker'), findsNothing);
       expect(find.byType(ListTile), findsNWidgets(4));
       debugDefaultTargetPlatformOverride = null;
     });
+  });
+
+  group('ToolsLibraryPage sorting', () {
+    testWidgets(
+      'cycles sort options, reverses sort order, and persists preferences',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+        await tester.pumpWidget(buildTestableWidget());
+        await tester.pump();
+
+        // Default sort is Name (alphabetical)
+        expect(find.text('Name'), findsOneWidget);
+        final listTiles = tester
+            .widgetList<ListTile>(find.byType(ListTile))
+            .toList();
+        final titles = listTiles
+            .map((t) => (t.title! as Text).data!)
+            .toList();
+        expect(titles, [
+          'Coffee Picker',
+          'HealthKeepr',
+          'Medication Reminders',
+          'Personal Budget Contribution',
+        ]);
+
+        // Tap swap_vert button to reverse sort order
+        await tester.tap(find.byIcon(Icons.swap_vert));
+        await tester.pump();
+
+        final reversedTitles = tester
+            .widgetList<ListTile>(find.byType(ListTile))
+            .map((t) => (t.title! as Text).data!)
+            .toList();
+        expect(reversedTitles, [
+          'Personal Budget Contribution',
+          'Medication Reminders',
+          'HealthKeepr',
+          'Coffee Picker',
+        ]);
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('tools_library_sort_reversed_v1'), isTrue);
+
+        // Tap again to restore ascending order
+        await tester.tap(find.byIcon(Icons.swap_vert));
+        await tester.pump();
+        expect(prefs.getBool('tools_library_sort_reversed_v1'), isFalse);
+
+        // Tap sort label to cycle from Name -> Last used (<= 3 options)
+        await tester.tap(find.text('Name'));
+        await tester.pump();
+
+        expect(find.text('Last used'), findsOneWidget);
+        expect(prefs.getString('tools_library_sort_option_v1'), 'lastUsed');
+
+        // Seed a last-used timestamp for Personal Budget Contribution and reload
+        await prefs.setString(
+          'tools_library_last_used_v1',
+          '{"Personal Budget Contribution": 1700000000000}',
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(buildTestableWidget());
+        await tester.pump();
+
+        final reorderedTitles = tester
+            .widgetList<ListTile>(find.byType(ListTile))
+            .map((t) => (t.title! as Text).data!)
+            .toList();
+        expect(reorderedTitles.first, 'Personal Budget Contribution');
+
+        // Long-press sort label to open dropdown and select Name
+        await tester.longPress(find.text('Last used'));
+        await tester.pumpAndSettle();
+        expect(find.text('Name'), findsOneWidget);
+        await tester.tap(find.text('Name'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Name'), findsOneWidget);
+        expect(prefs.getString('tools_library_sort_option_v1'), 'name');
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
   });
 }
 

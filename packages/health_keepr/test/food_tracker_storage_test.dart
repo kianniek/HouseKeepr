@@ -781,5 +781,76 @@ void main() {
       expect(directNanSummary.goalProgress, 0.0);
       expect(directNanSummary.isOverGoal, isFalse);
     });
+
+    test('importExternalMealLogs deduplicates and respects dismissed IDs',
+        () async {
+      final repo = FoodTrackerRepository(_InMemoryHealthDataStore());
+      final ext1 = MealLog.create(
+        foodName: 'External Oats',
+        mealType: MealType.breakfast,
+        servingGrams: 100,
+        kcal: 350,
+        proteinGrams: 12,
+        carbsGrams: 55,
+        fatGrams: 7,
+        healthConnectId: 'hc_ext_1',
+        sourcePackage: 'com.myfitnesspal.android',
+      );
+      final ext2 = MealLog.create(
+        foodName: 'External Shake',
+        mealType: MealType.snack,
+        servingGrams: 100,
+        kcal: 200,
+        proteinGrams: 25,
+        carbsGrams: 10,
+        fatGrams: 3,
+        healthConnectId: 'hc_ext_2',
+        sourcePackage: 'com.myfitnesspal.android',
+      );
+
+      expect(ext1.isExternal, isTrue);
+      expect(await repo.importExternalMealLogs(<MealLog>[ext1, ext2]), 2);
+      // Duplicate import should be skipped.
+      expect(await repo.importExternalMealLogs(<MealLog>[ext1, ext2]), 0);
+
+      // Dismissing an ID prevents re-import after deletion.
+      await repo.addDismissedHealthConnectId('hc_ext_2');
+      await repo.deleteMealLog(ext2.id);
+      expect(await repo.importExternalMealLogs(<MealLog>[ext2]), 0);
+    });
+
+    test('activeBurnedKcal cache and adjustGoalWithActiveCalories update summary',
+        () async {
+      final repo = FoodTrackerRepository(_InMemoryHealthDataStore());
+      final date = DateTime(2026, 12, 12);
+      await repo.saveDailyKcalGoal(2000);
+      await repo.saveMealLog(
+        MealLog.create(
+          foodName: 'Lunch Bowl',
+          mealType: MealType.lunch,
+          servingGrams: 300,
+          kcal: 800,
+          proteinGrams: 40,
+          carbsGrams: 80,
+          fatGrams: 25,
+          loggedAt: DateTime(2026, 12, 12, 12, 30),
+        ),
+      );
+      await repo.saveActiveBurnedKcalForDate(date, 350);
+
+      // Default: adjustGoalWithActiveCalories == false
+      var summary = await repo.loadDailySummary(date);
+      expect(summary.activeBurnedKcal, closeTo(350, 0.001));
+      expect(summary.netKcal, closeTo(450, 0.001));
+      expect(summary.effectiveDailyKcalGoal, closeTo(2000, 0.001));
+      expect(summary.remainingKcal, closeTo(1200, 0.001));
+
+      // Enabled: goal increases by active calories
+      await repo.saveAdjustGoalWithActiveCalories(true);
+      summary = await repo.loadDailySummary(date);
+      expect(summary.adjustGoalWithActiveCalories, isTrue);
+      expect(summary.effectiveDailyKcalGoal, closeTo(2350, 0.001));
+      expect(summary.remainingKcal, closeTo(1550, 0.001));
+    });
   });
 }

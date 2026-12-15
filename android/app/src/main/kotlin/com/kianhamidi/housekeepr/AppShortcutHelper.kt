@@ -34,16 +34,17 @@ object AppShortcutHelper {
     private const val KEY_SHORT_LABEL = "short_label"
     private const val KEY_LONG_LABEL = "long_label"
     private const val KEY_HAS_FG_BITMAP = "has_fg_bitmap"
+    private const val KEY_ICON_KEY = "next_workout_icon_key"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_LIGHT_PRIMARY = "light_primary"
     private const val KEY_LIGHT_BACKGROUND = "light_background"
     private const val KEY_DARK_PRIMARY = "dark_primary"
     private const val KEY_DARK_BACKGROUND = "dark_background"
 
-    const val DEFAULT_LIGHT_PRIMARY: Int = 0xFFC65102.toInt()
-    const val DEFAULT_LIGHT_BACKGROUND: Int = 0xFFFFFFFF.toInt()
-    const val DEFAULT_DARK_PRIMARY: Int = 0xFFFFAB40.toInt()
-    const val DEFAULT_DARK_BACKGROUND: Int = 0xFF121212.toInt()
+    const val DEFAULT_LIGHT_PRIMARY: Int = 0xFF3E1700.toInt()
+    const val DEFAULT_LIGHT_BACKGROUND: Int = 0xFFFFE0B2.toInt()
+    const val DEFAULT_DARK_PRIMARY: Int = 0xFFFFE0B2.toInt()
+    const val DEFAULT_DARK_BACKGROUND: Int = 0xFF6E3200.toInt()
 
     fun updateNextWorkoutShortcut(
         context: Context,
@@ -52,6 +53,7 @@ object AppShortcutHelper {
         iconBytes: ByteArray?,
         iconColor: Int?,
         backgroundColor: Int?,
+        iconKey: String? = null,
     ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val fgFile = File(context.noBackupFilesDir, FG_ICON_FILE)
@@ -67,6 +69,7 @@ object AppShortcutHelper {
             .putString(KEY_SHORT_LABEL, shortLabel)
             .putString(KEY_LONG_LABEL, longLabel)
             .putBoolean(KEY_HAS_FG_BITMAP, hasFgBitmap)
+            .putString(KEY_ICON_KEY, iconKey)
             .apply()
 
         val colorOverride = if (iconColor != null && backgroundColor != null) {
@@ -188,8 +191,10 @@ object AppShortcutHelper {
             val longLabel = prefs.getString(KEY_LONG_LABEL, null)
                 ?.takeIf { it.isNotBlank() }
                 ?: shortLabel
+            val iconKey = prefs.getString(KEY_ICON_KEY, null)
+            val vectorRes = resolveRoutineVectorDrawable(iconKey)
             val hasFgBitmap = prefs.getBoolean(KEY_HAS_FG_BITMAP, false)
-            val fgBitmap = if (hasFgBitmap) {
+            val fgBitmap = if (vectorRes == null && hasFgBitmap) {
                 val fgFile = File(context.noBackupFilesDir, FG_ICON_FILE)
                 if (fgFile.exists()) BitmapFactory.decodeFile(fgFile.absolutePath) else null
             } else {
@@ -204,7 +209,7 @@ object AppShortcutHelper {
                     buildAdaptiveShortcutIcon(
                         context = context,
                         fgBitmap = fgBitmap,
-                        defaultDrawableRes = R.drawable.ic_shortcut_next_workout_fg,
+                        defaultDrawableRes = vectorRes ?: R.drawable.ic_shortcut_next_workout_fg,
                         primaryColor = nextPrimary,
                         backgroundColor = nextBg,
                     )
@@ -261,8 +266,15 @@ object AppShortcutHelper {
         prefs.edit()
             .putBoolean(KEY_HAS_NEXT_WORKOUT, false)
             .putBoolean(KEY_HAS_FG_BITMAP, false)
+            .remove(KEY_ICON_KEY)
             .apply()
         refreshDynamicShortcuts(context)
+    }
+
+    private fun resolveRoutineVectorDrawable(iconKey: String?): Int? = when (iconKey) {
+        "dumbbell", "barbell" -> R.drawable.ic_shortcut_open_gym_fg
+        "play" -> R.drawable.ic_shortcut_next_workout_fg
+        else -> null
     }
 
     fun canPinShortcuts(context: Context): Boolean =
@@ -338,12 +350,12 @@ object AppShortcutHelper {
         primaryColor: Int,
         backgroundColor: Int,
     ): IconCompat {
-        val size = 108
+        val size = 432
         val adaptive = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(adaptive)
         canvas.drawColor(backgroundColor)
 
-        val inset = 24
+        val inset = 96
         val dest = Rect(inset, inset, size - inset, size - inset)
         if (fgBitmap != null) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {

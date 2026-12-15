@@ -32,6 +32,7 @@ enum NotificationChannelType {
   taskReminders,
   medications,
   householdActivity,
+  foodLogReminders,
 }
 
 class NotificationChannelConfig {
@@ -102,7 +103,8 @@ Future<void> notificationTapBackground(NotificationResponse response) async {
   }
 }
 
-class NotificationService implements WorkoutNotificationScheduler {
+class NotificationService
+    implements WorkoutNotificationScheduler, FoodReminderScheduler {
   NotificationService._private();
   static final NotificationService instance = NotificationService._private();
 
@@ -117,12 +119,17 @@ class NotificationService implements WorkoutNotificationScheduler {
   VoidCallback? _onOpenTasksRebalance;
   VoidCallback? _onOpenMedications;
   VoidCallback? _onOpenOpenGym;
+  VoidCallback? _onOpenFoodTracker;
 
   static const _kPayloadOpenTasks = 'open_tasks';
   static const _kPayloadOpenTasksRebalance = 'open_tasks_rebalance';
   static const _kPayloadOpenMedications = 'open_medications';
   static const _kPayloadOpenOpenGym = 'open_gym_active';
+  static const _kPayloadOpenFoodTracker = 'food_tracker';
   static const int openGymRestNotificationId = 2001;
+  static const int foodBreakfastNotificationId = 3101;
+  static const int foodLunchNotificationId = 3102;
+  static const int foodDinnerNotificationId = 3103;
   static const List<String> _openGymRestProfiles = <String>[
     'chime',
     'classic',
@@ -153,6 +160,7 @@ class NotificationService implements WorkoutNotificationScheduler {
   static const String groupHouseholdTasks = 'group_household_tasks';
   static const String groupMedications = 'group_medications';
   static const String groupOpenGym = 'group_opengym';
+  static const String groupFoodSnap = 'group_foodsnap';
 
   static const _kRemindersKey = 'scheduled_reminders_v1';
   static const _kScheduledTaskReminderIdsKey = 'scheduled_task_reminder_ids_v1';
@@ -200,6 +208,14 @@ class NotificationService implements WorkoutNotificationScheduler {
       name: 'Household Updates',
       description: 'Shared list and chore updates from household members',
       groupId: groupHouseholdTasks,
+      androidImportance: Importance.defaultImportance,
+      androidPriority: Priority.defaultPriority,
+    ),
+    NotificationChannelType.foodLogReminders: NotificationChannelConfig(
+      id: 'housekeepr_food_log_reminders',
+      name: 'Food Log Reminders',
+      description: 'Daily meal-time reminders to log your food',
+      groupId: groupFoodSnap,
       androidImportance: Importance.defaultImportance,
       androidPriority: Priority.defaultPriority,
     ),
@@ -275,6 +291,7 @@ class NotificationService implements WorkoutNotificationScheduler {
     VoidCallback? onOpenTasksRebalance,
     VoidCallback? onOpenMedications,
     VoidCallback? onOpenOpenGym,
+    VoidCallback? onOpenFoodTracker,
     String? userId,
     bool isBackground = false,
   }) async {
@@ -284,6 +301,7 @@ class NotificationService implements WorkoutNotificationScheduler {
     _onOpenTasksRebalance = onOpenTasksRebalance;
     _onOpenMedications = onOpenMedications;
     _onOpenOpenGym = onOpenOpenGym;
+    _onOpenFoodTracker = onOpenFoodTracker;
     if (userId != null && userId.isNotEmpty) {
       await prefs.setString(_kActiveUserIdKey, userId);
     }
@@ -366,6 +384,12 @@ class NotificationService implements WorkoutNotificationScheduler {
       );
       await android.createNotificationChannelGroup(
         const AndroidNotificationChannelGroup(groupOpenGym, 'OpenGym Fitness'),
+      );
+      await android.createNotificationChannelGroup(
+        const AndroidNotificationChannelGroup(
+          groupFoodSnap,
+          'Food Tracker',
+        ),
       );
 
       for (final cfg in channelConfigs.values) {
@@ -462,6 +486,10 @@ class NotificationService implements WorkoutNotificationScheduler {
             _onOpenOpenGym?.call();
             return;
           }
+          if (action == _kPayloadOpenFoodTracker) {
+            _onOpenFoodTracker?.call();
+            return;
+          }
         } catch (_) {}
       }
       if (payload == _kPayloadOpenTasksRebalance) {
@@ -475,6 +503,10 @@ class NotificationService implements WorkoutNotificationScheduler {
       }
       if (payload == _kPayloadOpenOpenGym) {
         _onOpenOpenGym?.call();
+        return;
+      }
+      if (payload == _kPayloadOpenFoodTracker) {
+        _onOpenFoodTracker?.call();
         return;
       }
     }
@@ -758,6 +790,7 @@ class NotificationService implements WorkoutNotificationScheduler {
     required tz.TZDateTime scheduledDate,
     required NotificationDetails notificationDetails,
     required String payload,
+    DateTimeComponents? matchDateTimeComponents,
   }) async {
     try {
       await _plugin!.zonedSchedule(
@@ -767,6 +800,7 @@ class NotificationService implements WorkoutNotificationScheduler {
         scheduledDate: scheduledDate,
         notificationDetails: notificationDetails,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        matchDateTimeComponents: matchDateTimeComponents,
         payload: payload,
       );
     } on PlatformException catch (e) {
@@ -778,6 +812,7 @@ class NotificationService implements WorkoutNotificationScheduler {
           scheduledDate: scheduledDate,
           notificationDetails: notificationDetails,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          matchDateTimeComponents: matchDateTimeComponents,
           payload: payload,
         );
       } else {
@@ -1645,5 +1680,112 @@ class NotificationService implements WorkoutNotificationScheduler {
     try {
       await _plugin!.cancel(id: openGymRestNotificationId);
     } catch (_) {}
+  }
+
+  @override
+  Future<bool> isFoodRemindersEnabled() async {
+    final prefs = _prefs;
+    if (prefs == null) return false;
+    return SettingsRepository(prefs).foodLogRemindersEnabled();
+  }
+
+  @override
+  Future<void> setFoodRemindersEnabled(bool enabled) async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await SettingsRepository(prefs).setFoodLogRemindersEnabled(enabled);
+  }
+
+  @override
+  Future<bool> wasFoodRemindersPrompted() async {
+    final prefs = _prefs;
+    if (prefs == null) return true;
+    return SettingsRepository(prefs).foodLogRemindersPrompted();
+  }
+
+  @override
+  Future<void> markFoodRemindersPrompted() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await SettingsRepository(prefs).setFoodLogRemindersPrompted(true);
+  }
+
+  @override
+  Future<void> cancelAllFoodReminders() async {
+    if (!_pluginAvailable || _plugin == null || kIsWeb) return;
+    for (final id in const <int>[
+      foodBreakfastNotificationId,
+      foodLunchNotificationId,
+      foodDinnerNotificationId,
+    ]) {
+      try {
+        await _plugin!.cancel(id: id);
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Future<void> syncFoodReminders({
+    required FoodReminderSettings settings,
+    required Set<MealType> loggedMealTypesToday,
+  }) async {
+    await cancelAllFoodReminders();
+    if (!_pluginAvailable || _plugin == null || kIsWeb) return;
+    final enabled = await isFoodRemindersEnabled();
+    if (!enabled) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+    final slots = <(MealType, int, MealReminderConfig, String)>[
+      (
+        MealType.breakfast,
+        foodBreakfastNotificationId,
+        settings.breakfast,
+        'Time to log Breakfast',
+      ),
+      (
+        MealType.lunch,
+        foodLunchNotificationId,
+        settings.lunch,
+        'Time to log Lunch',
+      ),
+      (
+        MealType.dinner,
+        foodDinnerNotificationId,
+        settings.dinner,
+        'Time to log Dinner',
+      ),
+    ];
+
+    final details = buildNotificationDetails(
+      NotificationChannelType.foodLogReminders,
+    );
+
+    for (final (mealType, notifId, cfg, title) in slots) {
+      if (!cfg.enabled) continue;
+      var scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day,
+        cfg.hour,
+        cfg.minute,
+      );
+      if (loggedMealTypesToday.contains(mealType) || !scheduled.isAfter(now)) {
+        scheduled = scheduled.add(const Duration(days: 1));
+      }
+      try {
+        await _zonedScheduleWithFallback(
+          id: notifId,
+          title: title,
+          body: 'Snap or add your meal in Food Tracker.',
+          scheduledDate: scheduled,
+          notificationDetails: details,
+          matchDateTimeComponents: DateTimeComponents.time,
+          payload: _kPayloadOpenFoodTracker,
+        );
+      } catch (e) {
+        debugPrint('Failed to schedule food reminder ($mealType): $e');
+      }
+    }
   }
 }

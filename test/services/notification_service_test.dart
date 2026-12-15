@@ -53,6 +53,26 @@ void main() {
 
         expect(meds.id, equals('housekeepr_medications'));
         expect(meds.androidImportance, equals(Importance.max));
+
+        final food = NotificationService
+            .channelConfigs[NotificationChannelType.foodLogReminders]!;
+        expect(food.id, equals('housekeepr_food_log_reminders'));
+        expect(food.groupId, equals(NotificationService.groupFoodSnap));
+      },
+    );
+
+    test(
+      'foodLogReminders defaults to opt-in (false) in SettingsRepository',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final settings = SettingsRepository(prefs);
+        expect(settings.foodLogRemindersEnabled(), isFalse);
+        expect(settings.foodLogRemindersPrompted(), isFalse);
+
+        await settings.setFoodLogRemindersEnabled(true);
+        await settings.setFoodLogRemindersPrompted(true);
+        expect(settings.foodLogRemindersEnabled(), isTrue);
+        expect(settings.foodLogRemindersPrompted(), isTrue);
       },
     );
 

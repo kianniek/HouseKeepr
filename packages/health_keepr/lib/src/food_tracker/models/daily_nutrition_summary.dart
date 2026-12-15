@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'meal_log.dart';
 import 'meal_type.dart';
+import 'nutrition_targets.dart';
 
 /// Aggregated daily calorie, macro, and meal-type summary for a local day.
 @immutable
@@ -9,19 +10,25 @@ class DailyNutritionSummary {
   const DailyNutritionSummary({
     required this.date,
     required this.dailyKcalGoal,
+    NutritionTargets? targets,
     required this.totalKcal,
     required this.totalProteinGrams,
     required this.totalCarbsGrams,
     required this.totalFatGrams,
     required this.mealsByType,
     required this.kcalByMealType,
-  });
+    this.activeBurnedKcal = 0.0,
+    this.adjustGoalWithActiveCalories = false,
+  }) : _targets = targets;
 
   /// Aggregates [logs] matching [date]'s local calendar day into all 4 [MealType] buckets.
   factory DailyNutritionSummary.fromMealLogs({
     required DateTime date,
     required List<MealLog> logs,
     double dailyKcalGoal = 2000.0,
+    NutritionTargets? targets,
+    double activeBurnedKcal = 0.0,
+    bool adjustGoalWithActiveCalories = false,
   }) {
     final localDate = date.toLocal();
     final normalizedDay = DateTime(
@@ -65,12 +72,25 @@ class DailyNutritionSummary {
       });
     }
 
-    final sanitizedGoal =
-        (dailyKcalGoal.isFinite && dailyKcalGoal > 0) ? dailyKcalGoal : 0.0;
+    final sanitizedGoal = (targets?.dailyKcalGoal ?? dailyKcalGoal);
+    final effectiveGoal =
+        (sanitizedGoal.isFinite && sanitizedGoal > 0) ? sanitizedGoal : 0.0;
+    final effectiveTargets = targets ??
+        NutritionTargets(
+          dailyKcalGoal: effectiveGoal > 0
+              ? effectiveGoal
+              : NutritionTargets.defaultDailyKcalGoal,
+        );
+
+    final sanitizedBurned =
+        (activeBurnedKcal.isFinite && activeBurnedKcal > 0)
+            ? activeBurnedKcal
+            : 0.0;
 
     return DailyNutritionSummary(
       date: normalizedDay,
-      dailyKcalGoal: sanitizedGoal,
+      dailyKcalGoal: effectiveGoal,
+      targets: effectiveTargets,
       totalKcal: totalKcal,
       totalProteinGrams: totalProtein,
       totalCarbsGrams: totalCarbs,
@@ -80,41 +100,88 @@ class DailyNutritionSummary {
           type: List<MealLog>.unmodifiable(buckets[type]!),
       }),
       kcalByMealType: Map<MealType, double>.unmodifiable(kcalTotals),
+      activeBurnedKcal: sanitizedBurned,
+      adjustGoalWithActiveCalories: adjustGoalWithActiveCalories,
     );
   }
 
   final DateTime date;
   final double dailyKcalGoal;
+  final NutritionTargets? _targets;
   final double totalKcal;
   final double totalProteinGrams;
   final double totalCarbsGrams;
   final double totalFatGrams;
   final Map<MealType, List<MealLog>> mealsByType;
   final Map<MealType, double> kcalByMealType;
+  final double activeBurnedKcal;
+  final bool adjustGoalWithActiveCalories;
 
-  /// Remaining calories before reaching [dailyKcalGoal] (negative when over).
-  double get remainingKcal => dailyKcalGoal - totalKcal;
+  /// Effective daily calorie goal, optionally including [activeBurnedKcal].
+  double get effectiveDailyKcalGoal => adjustGoalWithActiveCalories
+      ? dailyKcalGoal + activeBurnedKcal
+      : dailyKcalGoal;
 
-  /// Calories above [dailyKcalGoal], or `0.0` if at or under goal.
+  /// Net calories for the day (`totalKcal - activeBurnedKcal`).
+  double get netKcal => totalKcal - activeBurnedKcal;
+
+  NutritionTargets get targets =>
+      _targets ??
+      NutritionTargets(
+        dailyKcalGoal: dailyKcalGoal > 0
+            ? dailyKcalGoal
+            : NutritionTargets.defaultDailyKcalGoal,
+      );
+
+  double get kcalZoneMin => adjustGoalWithActiveCalories
+      ? targets.kcalZoneMin + activeBurnedKcal
+      : targets.kcalZoneMin;
+  double get kcalZoneMax => adjustGoalWithActiveCalories
+      ? targets.kcalZoneMax + activeBurnedKcal
+      : targets.kcalZoneMax;
+  double get carbsGoalGrams => targets.carbsGoalGrams;
+  double get fatGoalGrams => targets.fatGoalGrams;
+  double get proteinGoalGrams => targets.proteinGoalGrams;
+
+  bool get isUnderTarget => totalKcal < kcalZoneMin;
+  bool get isOnTarget => totalKcal >= kcalZoneMin && totalKcal <= kcalZoneMax;
+  bool get isOverTarget => totalKcal > kcalZoneMax;
+
+  double get carbsProgress => _macroProgress(totalCarbsGrams, carbsGoalGrams);
+  double get fatProgress => _macroProgress(totalFatGrams, fatGoalGrams);
+  double get proteinProgress =>
+      _macroProgress(totalProteinGrams, proteinGoalGrams);
+
+  static double _macroProgress(double total, double goal) {
+    if (!goal.isFinite || goal <= 0 || !total.isFinite) return 0.0;
+    return (total / goal).clamp(0.0, 1.0);
+  }
+
+  /// Remaining calories before reaching [effectiveDailyKcalGoal] (negative when over).
+  double get remainingKcal => effectiveDailyKcalGoal - totalKcal;
+
+  /// Calories above [effectiveDailyKcalGoal], or `0.0` if at or under goal.
   double get overageKcal =>
-      totalKcal > dailyKcalGoal ? totalKcal - dailyKcalGoal : 0.0;
+      totalKcal > effectiveDailyKcalGoal ? totalKcal - effectiveDailyKcalGoal : 0.0;
 
-  /// Clamped progress in `[0.0, 1.0]` toward [dailyKcalGoal].
+  /// Clamped progress in `[0.0, 1.0]` toward [effectiveDailyKcalGoal].
   double get goalProgress {
-    if (!dailyKcalGoal.isFinite || dailyKcalGoal <= 0 || !totalKcal.isFinite) {
+    if (!effectiveDailyKcalGoal.isFinite ||
+        effectiveDailyKcalGoal <= 0 ||
+        !totalKcal.isFinite) {
       return 0.0;
     }
-    final ratio = totalKcal / dailyKcalGoal;
+    final ratio = totalKcal / effectiveDailyKcalGoal;
     if (!ratio.isFinite) return totalKcal > 0 ? 1.0 : 0.0;
     return ratio.clamp(0.0, 1.0);
   }
 
-  /// Whether [totalKcal] exceeds a positive [dailyKcalGoal].
+  /// Whether [totalKcal] exceeds a positive [effectiveDailyKcalGoal].
   bool get isOverGoal =>
-      dailyKcalGoal.isFinite &&
-      dailyKcalGoal > 0 &&
+      effectiveDailyKcalGoal.isFinite &&
+      effectiveDailyKcalGoal > 0 &&
       totalKcal.isFinite &&
-      totalKcal > dailyKcalGoal;
+      totalKcal > effectiveDailyKcalGoal;
 
   /// Total logged meals across all [MealType] buckets.
   int get mealCount => mealsByType.values.fold<int>(

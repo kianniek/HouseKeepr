@@ -185,8 +185,8 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
     super.didChangeDependencies();
     final colorScheme = Theme.of(context).colorScheme;
     _controller.updateShortcutColors(
-      iconColor: colorScheme.primary,
-      backgroundColor: colorScheme.surface,
+      iconColor: colorScheme.onPrimaryContainer,
+      backgroundColor: colorScheme.primaryContainer,
     );
   }
 

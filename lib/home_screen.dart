@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/settings_repository.dart';
 import '../cubits/shopping_cubit.dart';
 import '../cubits/task_cubit.dart';
+import '../cubits/user_cubit.dart';
 import '../services/app_action_handler.dart';
 import '../services/app_haptics.dart';
 import '../services/household_service.dart';
@@ -116,8 +117,14 @@ class HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _rebuildPages() {
-    final user = FirebaseAuth.instance.currentUser;
+  void _rebuildPages([User? overrideUser]) {
+    User? user = overrideUser;
+    if (user == null) {
+      try {
+        user = context.read<UserCubit?>()?.state;
+      } catch (_) {}
+    }
+    user ??= FirebaseAuth.instance.currentUser;
     _pages = [
       DashboardPage(currentUser: user, householdId: _cachedHouseholdId),
       TasksPage(currentUser: user, householdId: _cachedHouseholdId),

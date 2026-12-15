@@ -96,6 +96,7 @@ void main() {
     final args = calls.first.arguments as Map<Object?, Object?>;
     expect(args['shortLabel'], 'Next: Push Day');
     expect(args['longLabel'], 'Start Push Day');
+    expect(args['iconKey'], 'dumbbell');
     expect(args['iconColor'], OpenGymShortcutService.defaultIconColor.toARGB32());
     expect(
       args['backgroundColor'],

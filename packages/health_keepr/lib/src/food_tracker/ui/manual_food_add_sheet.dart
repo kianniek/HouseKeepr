@@ -19,11 +19,13 @@ class ManualFoodAddSheet extends StatefulWidget {
     this.targetDate,
     this.favoriteFoodIds = const <String>[],
     this.recentFoodIds = const <String>[],
+    this.loggedToday = const <MealLog>[],
     this.onToggleFavorite,
     this.onSaveCustomFood,
     this.estimator,
     this.isAiModelReady = false,
     this.onOpenAiModelManager,
+    this.onSnapFood,
     this.initialLog,
     this.initialEstimate,
     this.initialCustomQuery,
@@ -34,11 +36,13 @@ class ManualFoodAddSheet extends StatefulWidget {
   final DateTime? targetDate;
   final List<String> favoriteFoodIds;
   final List<String> recentFoodIds;
+  final List<MealLog> loggedToday;
   final ValueChanged<String>? onToggleFavorite;
   final ValueChanged<NutritionFood>? onSaveCustomFood;
   final NutritionEstimator? estimator;
   final bool isAiModelReady;
   final VoidCallback? onOpenAiModelManager;
+  final VoidCallback? onSnapFood;
   final MealLog? initialLog;
   final NutritionEstimate? initialEstimate;
   final String? initialCustomQuery;
@@ -65,6 +69,7 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
   late NutritionCatalog _catalog;
   late NutritionEstimator _estimator;
   late final TextEditingController _searchController;
+  late final FocusNode _searchFocusNode;
   late final TextEditingController _gramsController;
   late final TextEditingController _customGramsController;
   late final TextEditingController _customNameController;
@@ -82,6 +87,7 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
     _estimator =
         widget.estimator ?? HybridNutritionEstimator(catalog: _catalog);
     _searchController = TextEditingController();
+    _searchFocusNode = FocusNode()..addListener(_onSearchFocusChanged);
     _gramsController = TextEditingController(text: '100');
     _customGramsController = TextEditingController();
     _customNameController = TextEditingController();
@@ -105,10 +111,7 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
     } else if (widget.initialCustomQuery != null) {
       _isCustomMode = true;
       _customNameController.text = widget.initialCustomQuery!.trim();
-    } else if (_catalog.foods.isNotEmpty) {
-      _selectedFood = _catalog.foods.first;
-      _gramsController.text = _formatNumber(_selectedFood!.defaultServingGrams);
-    } else {
+    } else if (_catalog.foods.isEmpty) {
       _isCustomMode = true;
     }
   }
@@ -138,8 +141,16 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
     );
   }
 
+  void _onSearchFocusChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
+    _searchFocusNode.removeListener(_onSearchFocusChanged);
+    _searchFocusNode.dispose();
     _searchController.dispose();
     _gramsController.dispose();
     _customGramsController.dispose();
@@ -176,7 +187,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
       _selectedFood = food;
       _gramsController.text = _formatNumber(food.defaultServingGrams);
       _validationError = null;
+      _searchController.clear();
     });
+    _searchFocusNode.unfocus();
   }
 
   Future<void> _runAutoFill() async {
@@ -591,16 +604,26 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
-    final results = _catalog.search(_searchController.text, limit: 25);
+    final searchQuery = _searchController.text.trim();
+    final isSearching = searchQuery.isNotEmpty;
+    final showSearchDropdown = _searchFocusNode.hasFocus || isSearching;
     final favoriteFoods = _favoriteIds
         .map(_catalog.findById)
         .whereType<NutritionFood>()
         .toList();
     final recentFoods = widget.recentFoodIds
-        .where((id) => !_favoriteIds.contains(id))
         .map(_catalog.findById)
         .whereType<NutritionFood>()
         .toList();
+    final quickPickFoods = <NutritionFood>[
+      ...recentFoods,
+      ...favoriteFoods.where(
+        (fav) => !recentFoods.any((recent) => recent.id == fav.id),
+      ),
+    ];
+    final results = isSearching
+        ? _catalog.search(searchQuery, limit: 25)
+        : quickPickFoods;
     final grams = _parsePositiveDouble(_gramsController.text) ?? 0.0;
     final selectedMacros = _selectedFood?.macrosForGrams(grams);
 
@@ -657,62 +680,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
               ],
               const SizedBox(height: 14),
               if (!_isCustomMode) ...<Widget>[
-                if (favoriteFoods.isNotEmpty) ...<Widget>[
-                  Text(
-                    'Favorites',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: favoriteFoods
-                          .map(
-                            (food) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ActionChip(
-                                avatar: const Icon(Icons.star_rounded, size: 16),
-                                label: Text(food.name),
-                                onPressed: () => _selectFood(food),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                if (recentFoods.isNotEmpty) ...<Widget>[
-                  Text(
-                    'Recent',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: recentFoods
-                          .map(
-                            (food) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ActionChip(
-                                avatar: const Icon(Icons.history_rounded, size: 16),
-                                label: Text(food.name),
-                                onPressed: () => _selectFood(food),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
                 TextField(
                   controller: _searchController,
+                  focusNode: _searchFocusNode,
                   decoration: InputDecoration(
                     hintText: 'Search foods (e.g. oatmeal, salmon, rice)...',
                     prefixIcon: const Icon(Icons.search),
@@ -730,7 +700,7 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
-                if (_searchController.text.trim().isNotEmpty &&
+                if (isSearching &&
                     (results.isEmpty ||
                         _looksLikeMealDescription(_searchController.text))) ...<Widget>[
                   const SizedBox(height: 8),
@@ -747,91 +717,138 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 200),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: colorScheme.outlineVariant),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: results.isEmpty
-                        ? const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Text('No matching foods found.'),
+                if (showSearchDropdown) ...<Widget>[
+                  const SizedBox(height: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 220),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: colorScheme.outlineVariant),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: results.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Text(
+                                  isSearching
+                                      ? 'No matching foods found.'
+                                      : 'Start typing to search foods...',
+                                ),
+                              ),
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                if (!isSearching)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      8,
+                                      12,
+                                      4,
+                                    ),
+                                    child: Text(
+                                      recentFoods.isNotEmpty &&
+                                              favoriteFoods.isNotEmpty
+                                          ? 'Recent & Favorites'
+                                          : recentFoods.isNotEmpty
+                                              ? 'Recent'
+                                              : 'Favorites',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                Flexible(
+                                  child: ListView.separated(
+                                    shrinkWrap: true,
+                                    itemCount: results.length,
+                                    separatorBuilder: (_, _) =>
+                                        const Divider(height: 1),
+                                    itemBuilder: (context, index) {
+                                      final food = results[index];
+                                      final isSelected =
+                                          _selectedFood?.id == food.id;
+                                      final isFavorite =
+                                          _favoriteIds.contains(food.id);
+                                      return ListTile(
+                                        dense: true,
+                                        selected: isSelected,
+                                        title: Text(food.name),
+                                        subtitle: Text(
+                                          '${food.servingLabel} · '
+                                          '${food.defaultServingMacros.kcal.round()} kcal',
+                                        ),
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: <Widget>[
+                                            if (widget.onSaveCustomFood != null)
+                                              IconButton(
+                                                tooltip: 'Edit catalog item',
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                icon: Icon(
+                                                  Icons.edit_outlined,
+                                                  size: 18,
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                                onPressed: () => unawaited(
+                                                  _editCatalogItem(food),
+                                                ),
+                                              ),
+                                            if (widget.onToggleFavorite !=
+                                                    null &&
+                                                food.id.isNotEmpty)
+                                              IconButton(
+                                                tooltip: isFavorite
+                                                    ? 'Remove favorite'
+                                                    : 'Add favorite',
+                                                icon: Icon(
+                                                  isFavorite
+                                                      ? Icons.star_rounded
+                                                      : Icons
+                                                          .star_border_rounded,
+                                                  color: isFavorite
+                                                      ? colorScheme.primary
+                                                      : colorScheme
+                                                          .onSurfaceVariant,
+                                                ),
+                                                onPressed: () {
+                                                  setState(() {
+                                                    if (isFavorite) {
+                                                      _favoriteIds
+                                                          .remove(food.id);
+                                                    } else {
+                                                      _favoriteIds.add(food.id);
+                                                    }
+                                                  });
+                                                  widget.onToggleFavorite!(
+                                                    food.id,
+                                                  );
+                                                },
+                                              ),
+                                            if (isSelected)
+                                              Icon(
+                                                Icons.check_circle,
+                                                color: colorScheme.primary,
+                                              ),
+                                          ],
+                                        ),
+                                        onTap: () => _selectFood(food),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
                             ),
-                          )
-                        : ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: results.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final food = results[index];
-                              final isSelected = _selectedFood?.id == food.id;
-                              final isFavorite = _favoriteIds.contains(food.id);
-                              return ListTile(
-                                dense: true,
-                                selected: isSelected,
-                                title: Text(food.name),
-                                subtitle: Text(
-                                  '${food.servingLabel} · '
-                                  '${food.defaultServingMacros.kcal.round()} kcal',
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    if (widget.onSaveCustomFood != null)
-                                      IconButton(
-                                        tooltip: 'Edit catalog item',
-                                        visualDensity: VisualDensity.compact,
-                                        icon: Icon(
-                                          Icons.edit_outlined,
-                                          size: 18,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                        onPressed: () =>
-                                            unawaited(_editCatalogItem(food)),
-                                      ),
-                                    if (widget.onToggleFavorite != null &&
-                                        food.id.isNotEmpty)
-                                      IconButton(
-                                        tooltip: isFavorite
-                                            ? 'Remove favorite'
-                                            : 'Add favorite',
-                                        icon: Icon(
-                                          isFavorite
-                                              ? Icons.star_rounded
-                                              : Icons.star_border_rounded,
-                                          color: isFavorite
-                                              ? colorScheme.primary
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                        onPressed: () {
-                                          setState(() {
-                                            if (isFavorite) {
-                                              _favoriteIds.remove(food.id);
-                                            } else {
-                                              _favoriteIds.add(food.id);
-                                            }
-                                          });
-                                          widget.onToggleFavorite!(food.id);
-                                        },
-                                      ),
-                                    if (isSelected)
-                                      Icon(
-                                        Icons.check_circle,
-                                        color: colorScheme.primary,
-                                      ),
-                                  ],
-                                ),
-                                onTap: () => _selectFood(food),
-                              );
-                            },
-                          ),
+                    ),
                   ),
-                ),
+                ],
                 if (_selectedFood != null && selectedMacros != null) ...<Widget>[
                   const SizedBox(height: 12),
                   Container(
@@ -873,20 +890,20 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _gramsController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Serving size (g)',
+                      border: OutlineInputBorder(),
+                      suffixText: 'g',
+                    ),
+                    onChanged: (_) => setState(() => _validationError = null),
+                  ),
                 ],
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _gramsController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Serving size (g)',
-                    border: OutlineInputBorder(),
-                    suffixText: 'g',
-                  ),
-                  onChanged: (_) => setState(() => _validationError = null),
-                ),
               ] else ...<Widget>[
                 TextField(
                   controller: _customNameController,
@@ -914,19 +931,34 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                   }),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _isEstimating ? null : _runAutoFill,
-                    icon: _isEstimating
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.auto_awesome_rounded, size: 18),
-                    label: Text(_isEstimating ? 'Estimating...' : 'Auto-fill'),
-                  ),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _isEstimating ? null : _runAutoFill,
+                        icon: _isEstimating
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.auto_awesome_rounded, size: 18),
+                        label: Text(_isEstimating ? 'Estimating...' : 'Auto-fill'),
+                      ),
+                    ),
+                    if (widget.onSnapFood != null) ...<Widget>[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isEstimating ? null : widget.onSnapFood,
+                          icon: const Icon(Icons.camera_alt_rounded, size: 18),
+                          label: const Text('Snap Food'),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 if (_lastEstimate != null) ...<Widget>[
                   const SizedBox(height: 8),
@@ -1004,6 +1036,58 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                     onChanged: (value) => setState(() => _saveToCatalog = value),
                   ),
                 ],
+              ],
+              if (widget.loggedToday.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                Material(
+                  color: colorScheme.surfaceContainerLow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Theme(
+                    data: theme.copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      dense: true,
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      title: Text(
+                        'Logged today (${widget.loggedToday.length} · '
+                        '${widget.loggedToday.fold<double>(0, (s, l) => s + l.kcal).round()} kcal)',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      children: widget.loggedToday.map((log) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  '${log.foodName} · ${log.mealType.label}',
+                                  style: theme.textTheme.bodySmall,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${log.kcal.round()} kcal',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
               ],
               const SizedBox(height: 14),
               Text(

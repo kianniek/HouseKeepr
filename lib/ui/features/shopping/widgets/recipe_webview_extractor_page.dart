@@ -32,7 +32,8 @@ class RecipeWebViewExtractorPage extends StatefulWidget {
 
 class _RecipeWebViewExtractorPageState
     extends State<RecipeWebViewExtractorPage> {
-  late final WebViewController _controller;
+  WebViewController? _controller;
+  late final bool _hasValidUrl;
   int _progress = 0;
   bool _isExtracting = false;
   bool _hasAutoExtracted = false;
@@ -40,6 +41,9 @@ class _RecipeWebViewExtractorPageState
   @override
   void initState() {
     super.initState();
+    _hasValidUrl = RecipeImportService.isRecipeUrl(widget.url);
+    if (!_hasValidUrl) return;
+
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
@@ -62,11 +66,14 @@ class _RecipeWebViewExtractorPageState
   }
 
   Future<void> _tryExtract({required bool manual}) async {
-    if (_isExtracting || !mounted) return;
+    final controller = _controller;
+    if (!_hasValidUrl || controller == null || _isExtracting || !mounted) {
+      return;
+    }
     setState(() => _isExtracting = true);
 
     try {
-      final rawResult = await _controller.runJavaScriptReturningResult(
+      final rawResult = await controller.runJavaScriptReturningResult(
         'document.documentElement.outerHTML',
       );
       final html = _decodeJsString(rawResult);
@@ -118,31 +125,61 @@ class _RecipeWebViewExtractorPageState
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(sourceName),
+        title: Text(_hasValidUrl ? sourceName : l10n.importRecipe),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton.icon(
-              onPressed: _isExtracting ? null : () => _tryExtract(manual: true),
-              icon: _isExtracting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.download_done, size: 18),
-              label: Text(l10n.extractRecipe),
+          if (_hasValidUrl)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton.icon(
+                onPressed: _isExtracting
+                    ? null
+                    : () => _tryExtract(manual: true),
+                icon: _isExtracting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_done, size: 18),
+                label: Text(l10n.extractRecipe),
+              ),
             ),
-          ),
         ],
-        bottom: _progress < 100
+        bottom: _hasValidUrl && _progress < 100
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(3),
                 child: LinearProgressIndicator(value: _progress / 100),
               )
             : null,
       ),
-      body: WebViewWidget(controller: _controller),
+      body: _hasValidUrl && _controller != null
+          ? WebViewWidget(controller: _controller!)
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.link_off,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Please enter a valid http(s) recipe URL.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(l10n.cancel),
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }

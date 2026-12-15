@@ -89,10 +89,30 @@ class _FakeHealthConnectGateway implements NutritionHealthConnectGateway {
   Future<bool> requestWriteNutritionPermission() async => false;
 
   @override
+  Future<bool> hasReadNutritionAndActivityPermissions() async => false;
+
+  @override
+  Future<bool> requestAllNutritionPermissions() async => false;
+
+  @override
   Future<void> openHealthConnectSettings() async {}
 
   @override
   Future<String?> writeNutritionRecord(MealLog log) async => null;
+
+  @override
+  Future<HealthConnectDailySyncData?> readNutritionAndActiveCalories(
+    DateTime start,
+    DateTime end,
+  ) async =>
+      null;
+
+  @override
+  Future<int> pruneOrphanedNutritionRecords({
+    required List<String> validLocalIds,
+    required List<String> validHcIds,
+  }) async =>
+      0;
 }
 
 class _FakeLlmRunner implements OnDeviceLlmRunner {

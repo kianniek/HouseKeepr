@@ -295,6 +295,7 @@ class MainActivity : FlutterFragmentActivity() {
                         ?.takeIf { it.isNotBlank() }
                         ?: shortLabel
                     val iconBytes = call.argument<ByteArray>("iconBytes")
+                    val iconKey = call.argument<String>("iconKey")
                     val iconColor = call.argument<Number>("iconColor")?.toInt()
                     val backgroundColor = call.argument<Number>("backgroundColor")?.toInt()
                     AppShortcutHelper.updateNextWorkoutShortcut(
@@ -304,6 +305,7 @@ class MainActivity : FlutterFragmentActivity() {
                         iconBytes = iconBytes,
                         iconColor = iconColor,
                         backgroundColor = backgroundColor,
+                        iconKey = iconKey,
                     )
                     result.success(true)
                 }

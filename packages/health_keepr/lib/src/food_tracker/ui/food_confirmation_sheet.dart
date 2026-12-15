@@ -29,6 +29,7 @@ class FoodConfirmationSheet extends StatefulWidget {
     this.isAiModelReady = false,
     this.onOpenAiModelManager,
     this.ocrResult,
+    this.onSaveCustomFood,
   });
 
   final List<MappedFoodPrediction> mappedPredictions;
@@ -41,19 +42,10 @@ class FoodConfirmationSheet extends StatefulWidget {
   final bool isAiModelReady;
   final VoidCallback? onOpenAiModelManager;
   final FoodOcrResult? ocrResult;
+  final ValueChanged<NutritionFood>? onSaveCustomFood;
 
   @override
   State<FoodConfirmationSheet> createState() => _FoodConfirmationSheetState();
-}
-
-enum _PortionHint {
-  small('Small', 0.75),
-  medium('Medium', 1.0),
-  large('Large', 1.5);
-
-  const _PortionHint(this.label, this.multiplier);
-  final String label;
-  final double multiplier;
 }
 
 class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
@@ -84,8 +76,9 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
   bool _isEstimating = false;
   NutritionEstimate? _lastEstimate;
   String? _validationError;
-  _PortionHint? _portionHint = _PortionHint.medium;
   bool _ocrPerServing = true;
+  bool _saveOcrToMyFoods = false;
+  double? _ocrBaseGrams;
   final List<MealLog> _plateItems = <MealLog>[];
   late final NutritionEstimator _estimator;
 
@@ -127,12 +120,32 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
     final effective = (_ocrPerServing && raw.servingsCount > 1)
         ? raw.scaledForServings(raw.servingsCount)
         : raw;
+    _ocrBaseGrams = effective.servingGrams > 0 ? effective.servingGrams : 100.0;
     _customNameController.text = effective.title;
     _gramsController.text = _formatNumber(effective.servingGrams);
     _customKcalController.text = _formatNumber(effective.kcal);
     _customProteinController.text = _formatNumber(effective.proteinGrams);
     _customCarbsController.text = _formatNumber(effective.carbsGrams);
     _customFatController.text = _formatNumber(effective.fatGrams);
+  }
+
+  void _scaleCurrentMacrosToGrams(double targetGrams) {
+    final baseGrams = _ocrBaseGrams;
+    if (baseGrams == null || baseGrams <= 0 || targetGrams <= 0) return;
+    final factor = targetGrams / baseGrams;
+    final currentKcal = _parseNonNegativeOrZero(_customKcalController.text);
+    final currentProtein =
+        _parseNonNegativeOrZero(_customProteinController.text);
+    final currentCarbs = _parseNonNegativeOrZero(_customCarbsController.text);
+    final currentFat = _parseNonNegativeOrZero(_customFatController.text);
+    setState(() {
+      _customKcalController.text = _formatNumber(currentKcal * factor);
+      _customProteinController.text = _formatNumber(currentProtein * factor);
+      _customCarbsController.text = _formatNumber(currentCarbs * factor);
+      _customFatController.text = _formatNumber(currentFat * factor);
+      _ocrBaseGrams = targetGrams;
+      _validationError = null;
+    });
   }
 
   NutritionFood _initialFood() {
@@ -178,8 +191,7 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
   }
 
   void _selectCatalogFood(NutritionFood food) {
-    final multiplier = _portionHint?.multiplier ?? 1.0;
-    final scaledGrams = food.defaultServingGrams * multiplier;
+    final scaledGrams = food.defaultServingGrams;
     final macros = food.macrosForGrams(scaledGrams);
     setState(() {
       _selectedFood = food;
@@ -192,15 +204,6 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
       _customProteinController.text = _formatNumber(macros.proteinGrams);
       _customCarbsController.text = _formatNumber(macros.carbsGrams);
       _customFatController.text = _formatNumber(macros.fatGrams);
-    });
-  }
-
-  void _applyPortionHint(_PortionHint hint) {
-    final grams = _selectedFood.defaultServingGrams * hint.multiplier;
-    setState(() {
-      _portionHint = hint;
-      _gramsController.text = _formatNumber(grams);
-      _validationError = null;
     });
   }
 
@@ -229,6 +232,7 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
       _customProteinController.clear();
       _customCarbsController.clear();
       _customFatController.clear();
+      _ocrBaseGrams = _parsePositiveDouble(_gramsController.text) ?? _ocrBaseGrams;
       _lastEstimate = null;
       _validationError = null;
     });
@@ -259,6 +263,10 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
       if (!mounted) return;
       setState(() {
         _lastEstimate = estimate;
+        if (estimate != null) {
+          _ocrBaseGrams =
+              _parsePositiveDouble(_gramsController.text) ?? estimate.servingGrams;
+        }
         _isEstimating = false;
       });
     } catch (_) {
@@ -349,9 +357,35 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
     });
   }
 
+  void _maybeSaveOcrCustomFood(MealLog current) {
+    if (widget.ocrResult == null || !_saveOcrToMyFoods) return;
+    final onSave = widget.onSaveCustomFood;
+    if (onSave == null || current.servingGrams <= 0) return;
+    final scale = 100.0 / current.servingGrams;
+    final slug = current.foodName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final id = 'custom_${slug.isEmpty ? 'ocr' : slug}_${DateTime.now().millisecondsSinceEpoch}';
+    onSave(
+      NutritionFood(
+        id: id,
+        name: current.foodName,
+        category: 'custom',
+        kcalPer100g: current.kcal * scale,
+        proteinPer100g: current.proteinGrams * scale,
+        carbsPer100g: current.carbsGrams * scale,
+        fatPer100g: current.fatGrams * scale,
+        defaultServingGrams: current.servingGrams,
+        servingLabel: '1 serving (${current.servingGrams.round()}g)',
+      ),
+    );
+  }
+
   void _confirm() {
     final current = _buildCurrentLog();
     if (current == null) return;
+    _maybeSaveOcrCustomFood(current);
 
     final onConfirmPlate = widget.onConfirmPlate;
     if (onConfirmPlate != null) {
@@ -416,7 +450,12 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'Confirm Food Snap',
+                          widget.ocrResult == null
+                              ? 'Confirm Snap'
+                              : widget.ocrResult!.type ==
+                                      FoodOcrResultType.nutritionLabel
+                                  ? 'Nutrition Label OCR'
+                                  : 'Recipe OCR',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -426,11 +465,11 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                           widget.ocrResult != null
                               ? (widget.ocrResult!.type ==
                                         FoodOcrResultType.nutritionLabel
-                                    ? 'Nutrition label scanned — review and confirm below.'
-                                    : 'Recipe scanned — review and confirm below.')
+                                    ? 'OCR · Nutrition label'
+                                    : 'Recipe · ${widget.ocrResult!.servingsCount} servings')
                               : topMapped.isNotEmpty
-                              ? 'Detected: ${topMapped.first.prediction.label} '
-                                    '(${topMapped.first.prediction.confidencePercent.round()}%)'
+                              ? 'On-device LiteRT · '
+                                    '${topMapped.first.prediction.confidencePercent.round()}%'
                               : 'No confident match found — review or search below.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
@@ -495,7 +534,7 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                         widget.ocrResult!.servingsCount > 1) ...<Widget>[
                       ChoiceChip(
                         label: Text(
-                          '1 serving (÷${widget.ocrResult!.servingsCount})',
+                          'Per serving (1/${widget.ocrResult!.servingsCount})',
                         ),
                         selected: _ocrPerServing,
                         onSelected: (_) {
@@ -518,6 +557,84 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                     ],
                   ],
                 ),
+                if (widget.ocrResult!.type ==
+                    FoodOcrResultType.nutritionLabel) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (context) {
+                      final raw = widget.ocrResult!;
+                      final baseGrams = _parsePositiveDouble(_gramsController.text) ??
+                          (raw.servingGrams > 0 ? raw.servingGrams : 100.0);
+                      final parsedKcal = double.tryParse(
+                        _customKcalController.text.trim().replaceAll(',', '.'),
+                      );
+                      final currentKcal = (parsedKcal != null &&
+                              parsedKcal.isFinite &&
+                              parsedKcal >= 0)
+                          ? parsedKcal
+                          : raw.kcal;
+                      final kcal100 =
+                          (currentKcal * (100.0 / baseGrams)).round();
+                      final kj100 = (kcal100 * 4.184).round();
+                      return Text(
+                        'Per 100 g: $kcal100 kcal ($kj100 kJ)',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+                if (widget.ocrResult!.type == FoodOcrResultType.recipe &&
+                    widget.ocrResult!.matchedIngredients.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            Text(
+                              'Detected ingredients (${widget.ocrResult!.matchedIngredients.length})',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (_ocrPerServing &&
+                                widget.ocrResult!.servingsCount > 1)
+                              Text(
+                                '÷ ${widget.ocrResult!.servingsCount} servings',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        ...widget.ocrResult!.matchedIngredients.map(
+                          (ingredient) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Text(
+                              '• $ingredient',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
               const SizedBox(height: 12),
               Row(
@@ -659,25 +776,6 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  'Portion size',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: _PortionHint.values.map((hint) {
-                    return ChoiceChip(
-                      label: Text(hint.label),
-                      selected: _portionHint == hint,
-                      onSelected: (_) => _applyPortionHint(hint),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
                 TextField(
                   controller: _gramsController,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -689,7 +787,6 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                     suffixText: 'g',
                   ),
                   onChanged: (_) => setState(() {
-                    _portionHint = null;
                     _validationError = null;
                   }),
                 ),
@@ -739,6 +836,38 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                     ),
                   ],
                 ),
+                if (widget.ocrResult?.type ==
+                    FoodOcrResultType.nutritionLabel) ...<Widget>[
+                  Builder(
+                    builder: (context) {
+                      final currentGrams =
+                          _parsePositiveDouble(_gramsController.text);
+                      final baseGrams = _ocrBaseGrams;
+                      if (currentGrams == null ||
+                          baseGrams == null ||
+                          (currentGrams - baseGrams).abs() < 0.05) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ActionChip(
+                            avatar: const Icon(
+                              Icons.calculate_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              'Scale macros to ${_formatNumber(currentGrams)} g',
+                            ),
+                            onPressed: () =>
+                                _scaleCurrentMacrosToGrams(currentGrams),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: <Widget>[
@@ -818,6 +947,24 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                     ),
                   ],
                 ),
+                if (widget.ocrResult != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Save to my foods'),
+                    subtitle: Text(
+                      widget.ocrResult!.type == FoodOcrResultType.recipe
+                          ? 'Reuse this serving in future searches'
+                          : 'Reuse this food in future searches',
+                    ),
+                    value: _saveOcrToMyFoods,
+                    onChanged: (value) {
+                      setState(() {
+                        _saveOcrToMyFoods = value;
+                      });
+                    },
+                  ),
+                ],
               ],
               const SizedBox(height: 14),
               Text(

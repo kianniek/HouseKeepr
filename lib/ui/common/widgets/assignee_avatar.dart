@@ -20,6 +20,25 @@ class AssigneeAvatar extends StatefulWidget {
     this.radius = 16,
   });
 
+  static void invalidateCache(String userId) {
+    _AssigneeAvatarState._cache.remove(userId);
+  }
+
+  static void updateCache(
+    String userId, {
+    String? displayName,
+    String? photoUrl,
+    Color? personalColor,
+  }) {
+    final existing = _AssigneeAvatarState._cache[userId] ?? <String, dynamic>{};
+    _AssigneeAvatarState._cache[userId] = {
+      ...existing,
+      'displayName': ?displayName,
+      'photoURL': ?photoUrl,
+      'personalColor': ?personalColor,
+    };
+  }
+
   @override
   State<AssigneeAvatar> createState() => _AssigneeAvatarState();
 }
@@ -92,6 +111,27 @@ class _AssigneeAvatarState extends State<AssigneeAvatar> {
             });
       } catch (e) {
         debugPrint('AssigneeAvatar: Firestore unavailable: $e');
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AssigneeAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.userId != oldWidget.userId ||
+        widget.displayName != oldWidget.displayName ||
+        widget.photoUrl != oldWidget.photoUrl) {
+      _displayName = widget.displayName;
+      if (widget.photoUrl != null) {
+        _photoUrl = widget.photoUrl;
+        _loadFailed = false;
+      }
+      if (widget.userId != null && _cache.containsKey(widget.userId)) {
+        final data = _cache[widget.userId]!;
+        _photoUrl = data['photoURL'] as String? ?? _photoUrl;
+        _personalColor = data['personalColor'] as Color?;
+        _displayName = data['displayName'] as String? ?? _displayName;
+        _loadFailed = data['loadFailed'] as bool? ?? false;
       }
     }
   }

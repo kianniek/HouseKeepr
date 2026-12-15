@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_keepr/health_keepr.dart';
+import 'package:health_keepr/src/food_tracker/ai/food_ocr_parser.dart';
 import 'package:health_keepr/src/food_tracker/ai/on_device_llm_storage_stub.dart';
 import 'package:health_keepr/src/food_tracker/ml/food_text_recognizer.dart';
 
@@ -105,8 +108,11 @@ class _FakeHealthConnectGateway implements NutritionHealthConnectGateway {
 
   NutritionHealthConnectStatus status;
   bool hasPermission;
+  bool hasReadPermission = false;
   bool grantOnRequest;
   final List<MealLog> writtenLogs = <MealLog>[];
+  HealthConnectDailySyncData? inboundSyncData;
+  Completer<HealthConnectDailySyncData?>? pendingInboundRead;
   bool openedSettings = false;
 
   @override
@@ -124,6 +130,19 @@ class _FakeHealthConnectGateway implements NutritionHealthConnectGateway {
   }
 
   @override
+  Future<bool> hasReadNutritionAndActivityPermissions() async =>
+      hasReadPermission;
+
+  @override
+  Future<bool> requestAllNutritionPermissions() async {
+    if (grantOnRequest) {
+      hasPermission = true;
+      hasReadPermission = true;
+    }
+    return hasPermission && hasReadPermission;
+  }
+
+  @override
   Future<void> openHealthConnectSettings() async {
     openedSettings = true;
   }
@@ -133,6 +152,24 @@ class _FakeHealthConnectGateway implements NutritionHealthConnectGateway {
     writtenLogs.add(log);
     return 'hc_${log.id}';
   }
+
+  @override
+  Future<HealthConnectDailySyncData?> readNutritionAndActiveCalories(
+    DateTime start,
+    DateTime end,
+  ) async {
+    if (pendingInboundRead != null) {
+      return pendingInboundRead!.future;
+    }
+    return inboundSyncData;
+  }
+
+  @override
+  Future<int> pruneOrphanedNutritionRecords({
+    required List<String> validLocalIds,
+    required List<String> validHcIds,
+  }) async =>
+      0;
 }
 
 class _FakeLlmRunner implements OnDeviceLlmRunner {
@@ -297,13 +334,12 @@ void main() {
 
         expect(find.text('300 / 2200 kcal'), findsOneWidget);
         expect(find.text('1900 kcal remaining'), findsOneWidget);
-        expect(find.byType(LinearProgressIndicator), findsOneWidget);
-        expect(find.text('Protein'), findsOneWidget);
-        expect(find.text('Carbs'), findsOneWidget);
-        expect(find.text('Fat'), findsOneWidget);
-        expect(find.text('10 g'), findsOneWidget);
-        expect(find.text('50 g'), findsOneWidget);
-        expect(find.text('6 g'), findsOneWidget);
+        expect(find.text('Under'), findsOneWidget);
+        expect(find.text('On target'), findsOneWidget);
+        expect(find.text('Over'), findsOneWidget);
+        expect(find.textContaining('Carbs · '), findsOneWidget);
+        expect(find.textContaining('Fat · '), findsOneWidget);
+        expect(find.textContaining('Protein · '), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.text('Breakfast'),
@@ -311,7 +347,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text('Breakfast'), findsOneWidget);
-        expect(find.text('Oatmeal'), findsNWidgets(2));
+        expect(find.text('Oatmeal'), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.text('Snack'),
@@ -414,6 +450,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('420 / 2000 kcal'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Grilled Chicken Salad'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Grilled Chicken Salad'), findsOneWidget);
 
       final logs = await FoodTrackerRepository(store).loadMealLogs();
@@ -462,7 +503,7 @@ void main() {
         expect(callOrder, <String>['picker:gallery']);
         expect(classifier.classifyCalls, 1);
         expect(classifier.lastBytes, _valid1x1Png);
-        expect(find.text('Confirm Food Snap'), findsOneWidget);
+        expect(find.text('Confirm Snap'), findsOneWidget);
 
         // Edit portion grams and select Dinner
         await tester.enterText(
@@ -509,19 +550,22 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(SwitchListTile), findsNothing);
+        expect(find.byType(Switch), findsNothing);
         await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
 
-        final disabledSwitch = tester.widget<SwitchListTile>(
-          find.byType(SwitchListTile),
+        expect(find.text('Settings & On-Device AI'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Health Connect Sync'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        final disabledSwitch = tester.widget<Switch>(
+          find.byType(Switch).last,
         );
         expect(disabledSwitch.onChanged, isNull);
         expect(disabledSwitch.value, isFalse);
-        expect(
-          find.textContaining('Health Connect is unavailable on this device'),
-          findsOneWidget,
-        );
+        expect(find.text('Unavailable'), findsOneWidget);
 
         // 2) Declined permission keeps toggle off and shows snackbar
         await tester.pumpWidget(const SizedBox.shrink());
@@ -544,11 +588,16 @@ void main() {
 
         await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(Switch));
+        await tester.scrollUntilVisible(
+          find.text('Health Connect Sync'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byType(Switch).last);
         await tester.pumpAndSettle();
 
         expect(
-          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+          tester.widget<Switch>(find.byType(Switch).last).value,
           isFalse,
         );
         expect(
@@ -578,14 +627,28 @@ void main() {
 
         await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(Switch));
+        await tester.scrollUntilVisible(
+          find.text('Health Connect Sync'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        final hcSyncSwitch = find.descendant(
+          of: find
+              .ancestor(
+                of: find.text('Health Connect Sync'),
+                matching: find.byType(Row),
+              )
+              .first,
+          matching: find.byType(Switch),
+        );
+        await tester.tap(hcSyncSwitch);
         await tester.pumpAndSettle();
         expect(
-          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+          tester.widget<Switch>(hcSyncSwitch).value,
           isTrue,
         );
 
-        await tester.tap(find.text('Close'));
+        await tester.pageBack();
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Manual Add'));
@@ -614,6 +677,99 @@ void main() {
         expect(grantedGateway.writtenLogs.first.foodName, 'Banana');
         final saved = await FoodTrackerRepository(syncStore).loadMealLogs();
         expect(saved.first.healthConnectId, isNotNull);
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+
+    testWidgets(
+      'backfills unsynced meals on enable, syncs edits, and refreshes permission on resume',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+        final store = _InMemoryHealthDataStore();
+        final repo = FoodTrackerRepository(store);
+        final existingLog = MealLog.create(
+          foodName: 'Oatmeal',
+          mealType: MealType.breakfast,
+          servingGrams: 150,
+          kcal: 180,
+          proteinGrams: 6,
+          carbsGrams: 30,
+          fatGrams: 3,
+        );
+        await repo.saveMealLog(existingLog);
+
+        final gateway = _FakeHealthConnectGateway(
+          status: NutritionHealthConnectStatus.available,
+          hasPermission: false,
+          grantOnRequest: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FoodTrackerScreen(
+              store: store,
+              catalog: _testCatalog(),
+              healthConnectGateway: gateway,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(gateway.writtenLogs, isEmpty);
+
+        // Enable Health Connect Sync in Settings -> should backfill existing unsynced meal.
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Health Connect Sync'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byType(Switch).last);
+        await tester.pumpAndSettle();
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        expect(gateway.writtenLogs, hasLength(1));
+        expect(gateway.writtenLogs.first.id, existingLog.id);
+        final afterEnable = await repo.loadMealLogs();
+        expect(afterEnable.first.healthConnectId, isNotNull);
+
+        // Edit the meal -> should push updated record to Health Connect.
+        await tester.tap(find.text('Oatmeal'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Calories (kcal)'),
+          '220',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(gateway.writtenLogs, hasLength(2));
+        expect(gateway.writtenLogs.last.kcal, 220);
+
+        // Simulate a meal logged while permission was revoked, then granted in system settings on resume.
+        gateway.hasPermission = false;
+        final pendingLog = MealLog.create(
+          foodName: 'Yogurt',
+          mealType: MealType.snack,
+          servingGrams: 100,
+          kcal: 90,
+          proteinGrams: 8,
+          carbsGrams: 6,
+          fatGrams: 3,
+        );
+        await repo.saveMealLog(pendingLog);
+
+        gateway.hasPermission = true;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+
+        expect(gateway.writtenLogs, hasLength(3));
+        expect(gateway.writtenLogs.last.foodName, 'Yogurt');
         debugDefaultTargetPlatformOverride = null;
       },
     );
@@ -717,9 +873,11 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      // Default Pizza serving is 150g; Large (1.5x) should set 225g
-      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Large'));
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Large'));
+      // Default Pizza serving is 150g; edit Serving size (g) to 225g
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Serving size (g)'),
+        '225',
+      );
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, '225'), findsOneWidget);
 
@@ -774,7 +932,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Oatmeal'), findsNWidgets(2));
+      expect(find.text('Oatmeal'), findsOneWidget);
       expect(find.text('150 / 2000 kcal'), findsOneWidget);
 
       // Edit meal
@@ -936,7 +1094,7 @@ void main() {
 
         await tester.tap(find.text('Download AI Model'));
         await tester.pumpAndSettle();
-        expect(find.text('On-Device AI Model'), findsOneWidget);
+        expect(find.text('Settings & On-Device AI'), findsOneWidget);
       },
     );
 
@@ -1000,6 +1158,240 @@ void main() {
       },
     );
 
+    testWidgets(
+      'Nutrition label OCR calories edit/delete does not recalculate or mutate other fields',
+      (tester) async {
+        final catalog = _testCatalog();
+        const ocrResult = FoodOcrResult(
+          type: FoodOcrResultType.nutritionLabel,
+          title: 'Protein Bar',
+          servingGrams: 100,
+          kcal: 350,
+          proteinGrams: 10,
+          carbsGrams: 40,
+          fatGrams: 12,
+          rawText: 'Nutrition Facts 350 kcal',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet<MealLog>(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (_) => FoodConfirmationSheet(
+                        mappedPredictions: const <MappedFoodPrediction>[],
+                        catalog: catalog,
+                        initialMealType: MealType.snack,
+                        ocrResult: ocrResult,
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        final kcalField = find.widgetWithText(TextField, 'Calories (kcal)');
+
+        for (final typed in <String>['35', '122.', '', '200']) {
+          await tester.enterText(kcalField, typed);
+          await tester.pump();
+          expect(
+            tester.widget<TextField>(kcalField).controller?.text,
+            typed,
+          );
+          expect(
+            tester
+                .widget<TextField>(
+                  find.widgetWithText(TextField, 'Serving (g)'),
+                )
+                .controller
+                ?.text,
+            '100',
+          );
+          expect(
+            tester
+                .widget<TextField>(
+                  find.widgetWithText(TextField, 'Protein (g)'),
+                )
+                .controller
+                ?.text,
+            '10',
+          );
+          expect(
+            tester
+                .widget<TextField>(
+                  find.widgetWithText(TextField, 'Carbs (g)'),
+                )
+                .controller
+                ?.text,
+            '40',
+          );
+          expect(
+            tester
+                .widget<TextField>(
+                  find.widgetWithText(TextField, 'Fat (g)'),
+                )
+                .controller
+                ?.text,
+            '12',
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'Nutrition label OCR serving change offers on-demand Scale macros chip using current edited values',
+      (tester) async {
+        final catalog = _testCatalog();
+        const ocrResult = FoodOcrResult(
+          type: FoodOcrResultType.nutritionLabel,
+          title: 'Granola',
+          servingGrams: 100,
+          kcal: 350,
+          proteinGrams: 10,
+          carbsGrams: 40,
+          fatGrams: 12,
+          rawText: 'Nutrition Facts 350 kcal',
+        );
+
+        MealLog? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    result = await showModalBottomSheet<MealLog>(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (_) => FoodConfirmationSheet(
+                        mappedPredictions: const <MappedFoodPrediction>[],
+                        catalog: catalog,
+                        initialMealType: MealType.breakfast,
+                        ocrResult: ocrResult,
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        // User corrects OCR kcal typo first (350 -> 300)
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Calories (kcal)'),
+          '300',
+        );
+        await tester.pump();
+
+        // User changes serving from 100 g -> 50 g; macros must NOT auto-overwrite
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Serving (g)'),
+          '50',
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<TextField>(
+                find.widgetWithText(TextField, 'Calories (kcal)'),
+              )
+              .controller
+              ?.text,
+          '300',
+        );
+        expect(
+          tester
+              .widget<TextField>(find.widgetWithText(TextField, 'Protein (g)'))
+              .controller
+              ?.text,
+          '10',
+        );
+        expect(
+          tester
+              .widget<TextField>(find.widgetWithText(TextField, 'Carbs (g)'))
+              .controller
+              ?.text,
+          '40',
+        );
+        expect(
+          tester
+              .widget<TextField>(find.widgetWithText(TextField, 'Fat (g)'))
+              .controller
+              ?.text,
+          '12',
+        );
+
+        final scaleChip = find.text('Scale macros to 50 g');
+        expect(scaleChip, findsOneWidget);
+
+        await tester.ensureVisible(scaleChip);
+        await tester.tap(scaleChip);
+        await tester.pumpAndSettle();
+
+        // Scaled from user-edited 300 kcal (not raw 350 kcal)
+        expect(
+          tester
+              .widget<TextField>(
+                find.widgetWithText(TextField, 'Calories (kcal)'),
+              )
+              .controller
+              ?.text,
+          '150',
+        );
+        expect(
+          tester
+              .widget<TextField>(find.widgetWithText(TextField, 'Protein (g)'))
+              .controller
+              ?.text,
+          '5',
+        );
+        expect(
+          tester
+              .widget<TextField>(find.widgetWithText(TextField, 'Carbs (g)'))
+              .controller
+              ?.text,
+          '20',
+        );
+        expect(
+          tester
+              .widget<TextField>(find.widgetWithText(TextField, 'Fat (g)'))
+              .controller
+              ?.text,
+          '6',
+        );
+        expect(find.text('Scale macros to 50 g'), findsNothing);
+
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.ensureVisible(find.text('Log Meal'));
+        await tester.tap(find.text('Log Meal'));
+        await tester.pumpAndSettle();
+
+        expect(result, isNotNull);
+        expect(result!.servingGrams, 50);
+        expect(result!.kcal, 150);
+        expect(result!.proteinGrams, 5);
+        expect(result!.carbsGrams, 20);
+        expect(result!.fatGrams, 6);
+      },
+    );
+
     testWidgets('On-Device AI Model dialog starts ready, supports delete and re-download', (
       tester,
     ) async {
@@ -1018,24 +1410,29 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('On-Device AI Model'));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
 
-      expect(find.text('On-Device AI Model'), findsOneWidget);
+      expect(find.text('Settings & On-Device AI'), findsOneWidget);
       expect(manager.isReady, isTrue);
-      expect(find.text('Delete'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Delete Model'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Delete Model'), findsOneWidget);
 
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('Delete Model'));
       await tester.pumpAndSettle();
 
       expect(manager.isReady, isFalse);
-      expect(find.text('Download'), findsOneWidget);
+      expect(find.text('Download Model'), findsOneWidget);
 
-      await tester.tap(find.text('Download'));
+      await tester.tap(find.text('Download Model'));
       await tester.pumpAndSettle();
 
       expect(manager.isReady, isTrue);
-      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Delete Model'), findsOneWidget);
     });
 
     test('HybridNutritionEstimator parses "40g muesli en 50g kwark" with title cleanup', () async {
@@ -1253,8 +1650,319 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Manual Add'));
         await tester.pumpAndSettle();
+        await tester.enterText(
+          find
+              .descendant(
+                of: find.byType(ManualFoodAddSheet),
+                matching: find.byType(TextField),
+              )
+              .first,
+          'Homemade',
+        );
+        await tester.pumpAndSettle();
         expect(find.text('Homemade Pizza'), findsWidgets);
       },
     );
+
+    testWidgets(
+      'ManualFoodAddSheet hides catalog until focused/searching, shows Recent & Favorites on focus, and shows collapsible Logged today',
+      (tester) async {
+        final store = _InMemoryHealthDataStore();
+        final repo = FoodTrackerRepository(store);
+        await repo.saveMealLog(
+          MealLog.create(
+            foodName: 'Pizza',
+            foodId: 'pizza',
+            mealType: MealType.breakfast,
+            servingGrams: 100,
+            kcal: 150,
+            proteinGrams: 5,
+            carbsGrams: 27,
+            fatGrams: 3,
+            loggedAt: DateTime.now(),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FoodTrackerScreen(
+              store: store,
+              catalog: _testCatalog(),
+              healthConnectGateway: _FakeHealthConnectGateway(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Manual Add'));
+        await tester.pumpAndSettle();
+
+        // No ActionChips above search, and catalog items (like Banana) are hidden initially
+        expect(
+          find.descendant(
+            of: find.byType(ManualFoodAddSheet),
+            matching: find.byType(ActionChip),
+          ),
+          findsNothing,
+        );
+        expect(find.text('Banana'), findsNothing);
+        expect(find.text('Logged today (1 · 150 kcal)'), findsOneWidget);
+
+        // Expand Logged today to verify today's meal is visible inside the sheet
+        await tester.ensureVisible(find.text('Logged today (1 · 150 kcal)'));
+        await tester.tap(find.text('Logged today (1 · 150 kcal)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pizza · Breakfast'), findsOneWidget);
+
+        // Focusing search box opens dropdown with Recent items (Oatmeal)
+        final searchField = find
+            .descendant(
+              of: find.byType(ManualFoodAddSheet),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.ensureVisible(searchField);
+        await tester.tap(searchField);
+        await tester.pumpAndSettle();
+        expect(find.text('Recent'), findsOneWidget);
+        expect(find.text('Banana'), findsNothing);
+
+        // Typing filters catalog to matching item (Banana)
+        await tester.enterText(searchField, 'Ban');
+        await tester.pumpAndSettle();
+        expect(find.text('Banana'), findsOneWidget);
+
+        // Tapping Banana selects it and collapses the dropdown
+        await tester.tap(find.text('Banana'));
+        await tester.pumpAndSettle();
+        expect(find.text('Recent'), findsNothing);
+        expect(find.text('Banana'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'FoodTrackerScreen shows one-time meal reminder prompt, syncs enabled schedules, and skips logged meal types',
+      (tester) async {
+        final store = _InMemoryHealthDataStore();
+        final repo = FoodTrackerRepository(store);
+        await repo.saveMealLog(
+          MealLog.create(
+            foodName: 'Oatmeal',
+            mealType: MealType.breakfast,
+            servingGrams: 100,
+            kcal: 150,
+            proteinGrams: 5,
+            carbsGrams: 27,
+            fatGrams: 3,
+            loggedAt: DateTime.now(),
+          ),
+        );
+
+        final scheduler = _FakeFoodReminderScheduler();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FoodTrackerScreen(
+              store: store,
+              catalog: _testCatalog(),
+              healthConnectGateway: _FakeHealthConnectGateway(),
+              reminderScheduler: scheduler,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Meal Log Reminders'), findsOneWidget);
+        await tester.tap(find.text('Enable'));
+        await tester.pumpAndSettle();
+
+        expect(scheduler.enabled, isTrue);
+        expect(scheduler.prompted, isTrue);
+        expect(scheduler.syncCount, greaterThanOrEqualTo(1));
+        expect(
+          scheduler.lastLoggedMealTypesToday,
+          contains(MealType.breakfast),
+        );
+
+        // Open Settings & On-Device AI -> Food Log Reminders card is visible and enabled
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Food Log Reminders'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Food Log Reminders'), findsOneWidget);
+        expect(find.text('Breakfast'), findsOneWidget);
+        expect(find.text('Lunch'), findsOneWidget);
+        expect(find.text('Dinner'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'bidirectional Health Connect sync imports external meals and shows Burned/Net calories',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        final fakeStore = _InMemoryHealthDataStore();
+        final repo = FoodTrackerRepository(fakeStore);
+        await repo.saveHealthConnectSyncEnabled(true);
+        await repo.saveDailyKcalGoal(2000);
+
+        final today = DateTime.now();
+        final gateway = _FakeHealthConnectGateway(
+          status: NutritionHealthConnectStatus.available,
+          hasPermission: true,
+        )
+          ..hasReadPermission = true
+          ..inboundSyncData = HealthConnectDailySyncData(
+            externalMeals: <MealLog>[
+              MealLog(
+                id: 'ext_meal_1',
+                foodName: 'Greek Yogurt',
+                mealType: MealType.breakfast,
+                servingGrams: 150,
+                kcal: 250,
+                proteinGrams: 18,
+                carbsGrams: 15,
+                fatGrams: 8,
+                loggedAt: DateTime(today.year, today.month, today.day, 8, 30)
+                    .toUtc()
+                    .toIso8601String(),
+                healthConnectId: 'hc_ext_yogurt',
+                sourcePackage: 'com.myfitnesspal.android',
+                updatedAt: DateTime.now().toUtc().toIso8601String(),
+                isSynced: true,
+              ),
+            ],
+            activeBurnedKcal: 300,
+          );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FoodTrackerScreen(
+              store: fakeStore,
+              catalog: _testCatalog(),
+              healthConnectGateway: gateway,
+              llmModelManager: OnDeviceLlmModelManager(
+                backend: _FakeLlmStorageBackend()..deleted = true,
+              ),
+              reminderScheduler: _FakeFoodReminderScheduler()..prompted = true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Greek Yogurt'), findsOneWidget);
+        expect(find.textContaining('Health Connect'), findsOneWidget);
+        expect(find.text('Burned: 300 kcal · Net: -50 kcal'), findsOneWidget);
+        // External meal must not be written back out to Health Connect.
+        expect(gateway.writtenLogs, isEmpty);
+
+        // Open Settings -> toggle "Add active calories to daily goal"
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        final adjustLabel = find.text('Add active calories to daily goal');
+        await tester.scrollUntilVisible(
+          adjustLabel,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(adjustLabel);
+        await tester.pumpAndSettle();
+        final adjustSwitch = find.descendant(
+          of: find.ancestor(
+            of: adjustLabel,
+            matching: find.byType(Row),
+          ).first,
+          matching: find.byType(Switch),
+        );
+        await tester.tap(adjustSwitch);
+        await tester.pumpAndSettle();
+        expect(await repo.loadAdjustGoalWithActiveCalories(), isTrue);
+        expect(find.text('Sync now'), findsNothing);
+
+        // Return to FoodTrackerScreen and pull down to sync with progress bar
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        final completer = Completer<HealthConnectDailySyncData?>();
+        gateway.pendingInboundRead = completer;
+        await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.text('Syncing Health Connect...'), findsOneWidget);
+        final progressFinder = find.byType(LinearProgressIndicator);
+        expect(progressFinder, findsOneWidget);
+        expect(
+          tester.widget<LinearProgressIndicator>(progressFinder).value,
+          isNotNull,
+        );
+
+        completer.complete(
+          HealthConnectDailySyncData(
+            externalMeals: gateway.inboundSyncData!.externalMeals,
+            activeBurnedKcal: 300,
+          ),
+        );
+        // Even after the gateway resolves, the 900 ms minimum delay keeps the bar visible.
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('Syncing Health Connect...'), findsOneWidget);
+        expect(progressFinder, findsOneWidget);
+        expect(
+          tester.widget<LinearProgressIndicator>(progressFinder).value,
+          isNotNull,
+        );
+
+        await tester.pumpAndSettle();
+        expect(find.text('Syncing Health Connect...'), findsNothing);
+        expect(find.textContaining('300 kcal burned'), findsOneWidget);
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
   });
+}
+
+class _FakeFoodReminderScheduler implements FoodReminderScheduler {
+  bool enabled = false;
+  bool prompted = false;
+  int syncCount = 0;
+  int cancelCount = 0;
+  FoodReminderSettings? lastSettings;
+  Set<MealType> lastLoggedMealTypesToday = <MealType>{};
+
+  @override
+  Future<bool> isFoodRemindersEnabled() async => enabled;
+
+  @override
+  Future<void> setFoodRemindersEnabled(bool value) async {
+    enabled = value;
+  }
+
+  @override
+  Future<bool> wasFoodRemindersPrompted() async => prompted;
+
+  @override
+  Future<void> markFoodRemindersPrompted() async {
+    prompted = true;
+  }
+
+  @override
+  Future<void> syncFoodReminders({
+    required FoodReminderSettings settings,
+    required Set<MealType> loggedMealTypesToday,
+  }) async {
+    syncCount++;
+    lastSettings = settings;
+    lastLoggedMealTypesToday = loggedMealTypesToday;
+  }
+
+  @override
+  Future<void> cancelAllFoodReminders() async {
+    cancelCount++;
+  }
 }

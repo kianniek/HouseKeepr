@@ -23,6 +23,9 @@ class SettingsRepository {
   static const _kTasksPileup = 'notif_tasks_pileup_nudge';
   static const _kMedications = 'notif_medications_enabled';
   static const _kHousehold = 'notif_household_activity';
+  static const _kFoodLogReminders = 'notif_food_log_reminders';
+  static const _kFoodLogRemindersPrompted =
+      'notif_food_log_reminders_prompted';
   static const _kFloatingNav = 'floating_nav_v1';
   static const _kHapticsEnabled = 'haptics_enabled_v1';
   final SharedPreferences prefs;
@@ -75,6 +78,17 @@ class SettingsRepository {
       (prefs.getBool(_kHousehold) ?? true);
   Future<void> setHouseholdNotificationsEnabled(bool v) =>
       prefs.setBool(_kHousehold, v);
+
+  bool foodLogRemindersEnabled({bool respectMaster = true}) =>
+      (!respectMaster || notificationsEnabled()) &&
+      (prefs.getBool(_kFoodLogReminders) ?? false);
+  Future<void> setFoodLogRemindersEnabled(bool v) =>
+      prefs.setBool(_kFoodLogReminders, v);
+
+  bool foodLogRemindersPrompted() =>
+      prefs.getBool(_kFoodLogRemindersPrompted) ?? false;
+  Future<void> setFoodLogRemindersPrompted(bool v) =>
+      prefs.setBool(_kFoodLogRemindersPrompted, v);
 
   bool notificationPermissionPrompted() {
     return prefs.getBool(_kNotificationsPermissionPrompted) ?? false;

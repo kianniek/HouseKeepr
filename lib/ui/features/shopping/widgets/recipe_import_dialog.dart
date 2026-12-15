@@ -140,9 +140,19 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
   }
 
   Future<void> _openWebViewFallback(String url) async {
+    final trimmed = url.trim();
+    if (!RecipeImportService.isRecipeUrl(trimmed)) {
+      setState(() {
+        _isLoading = false;
+        _error = 'Please enter a valid http(s) recipe URL.';
+      });
+      return;
+    }
+
     final extracted = await Navigator.of(context).push<ImportedRecipe>(
       MaterialPageRoute(
-        builder: (_) => RecipeWebViewExtractorPage(url: url, service: _service),
+        builder: (_) =>
+            RecipeWebViewExtractorPage(url: trimmed, service: _service),
       ),
     );
     if (!mounted) return;
@@ -151,7 +161,7 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
     } else {
       setState(() {
         _isLoading = false;
-        _error = 'Recipe page returned HTTP 403.';
+        _error ??= 'No recipe could be extracted from the page.';
       });
     }
   }
@@ -367,27 +377,39 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
                         color: scheme.error,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (RecipeWebViewExtractorPage.isSupported)
-                          OutlinedButton.icon(
-                            onPressed: () => _openWebViewFallback(
-                              _urlController.text.trim(),
-                            ),
-                            icon: const Icon(Icons.open_in_browser, size: 18),
-                            label: Text(l10n.openInWebView),
-                          ),
-                        OutlinedButton.icon(
-                          onPressed: _enterManualMode,
-                          icon: const Icon(Icons.content_paste, size: 18),
-                          label: Text(l10n.pasteIngredientsManually),
-                        ),
-                      ],
-                    ),
                   ],
+                  const SizedBox(height: 12),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _urlController,
+                    builder: (context, value, _) {
+                      final hasValidUrl = RecipeImportService.isRecipeUrl(
+                        value.text.trim(),
+                      );
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (RecipeWebViewExtractorPage.isSupported &&
+                              _error != null &&
+                              hasValidUrl)
+                            OutlinedButton.icon(
+                              onPressed: _isLoading
+                                  ? null
+                                  : () => _openWebViewFallback(
+                                      value.text.trim(),
+                                    ),
+                              icon: const Icon(Icons.open_in_browser, size: 18),
+                              label: Text(l10n.openInWebView),
+                            ),
+                          OutlinedButton.icon(
+                            onPressed: _isLoading ? null : _enterManualMode,
+                            icon: const Icon(Icons.content_paste, size: 18),
+                            label: Text(l10n.pasteIngredientsManually),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ],
               )
             : SingleChildScrollView(

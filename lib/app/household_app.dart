@@ -128,6 +128,9 @@ class _HouseholdAppState extends State<HouseholdApp> {
     OpenGymLauncher.registerDefaultNotificationScheduler(
       NotificationService.instance,
     );
+    FoodTrackerLauncher.registerDefaultReminderScheduler(
+      NotificationService.instance,
+    );
     await NotificationService.instance.init(
       prefs,
       scaffoldKey: scaffoldMessengerKey,
@@ -142,6 +145,18 @@ class _HouseholdAppState extends State<HouseholdApp> {
         if (ctx != null) {
           unawaited(
             AppActionHandler().launchOpenGym(ctx, openActiveWorkout: true),
+          );
+        }
+      },
+      onOpenFoodTracker: () {
+        final ctx = navigatorKey.currentContext;
+        if (ctx != null) {
+          unawaited(
+            Navigator.of(ctx).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const FoodTrackerScreen(),
+              ),
+            ),
           );
         }
       },

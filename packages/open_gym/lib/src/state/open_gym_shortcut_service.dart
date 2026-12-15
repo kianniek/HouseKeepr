@@ -29,10 +29,13 @@ class OpenGymShortcutService {
     final String longLabel;
     Uint8List? iconBytes;
 
+    String? iconKey;
+
     if (nextTemplate != null) {
       final name = nextTemplate.name.trim();
       shortLabel = name.isNotEmpty ? 'Next: $name' : 'Next Workout';
       longLabel = name.isNotEmpty ? 'Start $name' : 'Start Next Workout';
+      iconKey = nextTemplate.iconKey;
       iconBytes = await _renderRoutineIconBytes(
         nextTemplate.iconKey,
         iconColor: iconColor,
@@ -50,6 +53,7 @@ class OpenGymShortcutService {
           'longLabel': longLabel,
           'iconColor': iconColor.toARGB32(),
           'backgroundColor': backgroundColor.toARGB32(),
+          'iconKey': ?iconKey,
           'iconBytes': ?iconBytes,
         },
       );
@@ -66,7 +70,7 @@ class OpenGymShortcutService {
   }) async {
     try {
       final iconData = routineGlyphIconData(iconKey);
-      const size = 96.0;
+      const size = 384.0;
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
       final painter = TextPainter(textDirection: TextDirection.ltr)

@@ -103,8 +103,33 @@ class _AppRootState extends State<AppRoot> {
       'Saving user profile for user ${user.uid} (${user.email})',
     );
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'displayName': user.displayName,
+      final userDocRef =
+          FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final existingSnap = await userDocRef.get();
+      final existingData = existingSnap.data();
+      final storedDisplayName =
+          (existingData?['displayName'] as String?)?.trim();
+      final effectiveDisplayName =
+          (storedDisplayName != null && storedDisplayName.isNotEmpty)
+              ? storedDisplayName
+              : user.displayName;
+
+      if (storedDisplayName != null &&
+          storedDisplayName.isNotEmpty &&
+          user.displayName != storedDisplayName) {
+        await user.updateDisplayName(storedDisplayName);
+        await user.reload();
+        final refreshed = FirebaseAuth.instance.currentUser;
+        if (refreshed != null && mounted) {
+          this.user = refreshed;
+          try {
+            context.read<UserCubit?>()?.setUser(refreshed);
+          } catch (_) {}
+        }
+      }
+
+      await userDocRef.set({
+        'displayName': effectiveDisplayName,
         'email': user.email,
         'photoURL': user.photoURL,
       }, SetOptions(merge: true));

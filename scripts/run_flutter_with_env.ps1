@@ -1,9 +1,12 @@
 # Run Flutter with device/mode selection and env defines
-# Usage: .\run_flutter_with_env.ps1 [-stepbystep]
+# Usage: .\run_flutter_with_env.ps1 [-stepbystep] [-d <device>]
 
 Param(
     [Alias("h", "help", "s")]
-    [Switch]$stepbystep
+    [Switch]$stepbystep,
+
+    [Alias("d")]
+    [string]$Device = ""
 )
 
 $projectPath = (Get-Location).Path
@@ -21,7 +24,29 @@ try {
     $deviceId = ""
     $mode = "debug"
 
-    if ($stepbystep) {
+    if (-not [string]::IsNullOrWhiteSpace($Device)) {
+        $needle = $Device.Trim()
+        $matched = $devices | Where-Object {
+            $_.id -ieq $needle -or $_.name -ieq $needle
+        } | Select-Object -First 1
+
+        if (-not $matched) {
+            $matched = $devices | Where-Object {
+                $_.id -ilike "*$needle*" -or $_.name -ilike "*$needle*"
+            } | Select-Object -First 1
+        }
+
+        if (-not $matched) {
+            $available = ($devices | ForEach-Object { "$($_.name) ($($_.id))" }) -join ", "
+            Write-Error "Device '$needle' not found. Available devices: $available"
+            exit 1
+        }
+
+        $deviceId = $matched.id
+        Write-Host "Using specified device: $($matched.name) ($deviceId)" -ForegroundColor Green
+        Write-Host "Mode: $mode" -ForegroundColor Green
+    }
+    elseif ($stepbystep) {
         # --- INTERACTIVE MODE ---
         Write-Host "Available Flutter devices:" -ForegroundColor Cyan
         for ($i = 0; $i -lt $devices.Count; $i++) {

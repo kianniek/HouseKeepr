@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../cubits/task_cubit.dart';
+import '../../../../cubits/user_cubit.dart';
 import '../../../../home_screen.dart';
 import '../../../../models/task.dart';
 import '../../../../services/app_haptics.dart';
@@ -138,10 +139,18 @@ class _DashboardPageState extends State<DashboardPage>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-    final userName =
-        widget.currentUser?.displayName?.split(' ').first ??
-        widget.currentUser?.email?.split('@').first ??
-        'User';
+    fb.User? cubitUser;
+    try {
+      cubitUser = context.watch<UserCubit?>()?.state;
+    } catch (_) {}
+    final effectiveUser = cubitUser ?? widget.currentUser;
+    final rawDisplay = effectiveUser?.displayName?.trim();
+    final rawEmail = effectiveUser?.email?.trim();
+    final userName = (rawDisplay != null && rawDisplay.isNotEmpty)
+        ? rawDisplay.split(RegExp(r'\s+')).first
+        : (rawEmail != null && rawEmail.isNotEmpty)
+            ? rawEmail.split('@').first
+            : 'User';
 
     return PopScope(
       canPop: !_isEditing,

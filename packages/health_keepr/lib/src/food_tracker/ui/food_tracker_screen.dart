@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../contracts/food_reminder_scheduler.dart';
 import '../../contracts/health_data_store.dart';
 import '../../storage/local_health_data_store.dart';
 import '../food_tracker_launcher.dart';
@@ -15,13 +16,16 @@ import '../ml/food_text_recognizer.dart';
 import '../ml/nutrition_catalog.dart';
 import '../ml/nutrition_mapper.dart';
 import '../models/daily_nutrition_summary.dart';
+import '../models/food_reminder_settings.dart';
 import '../models/meal_log.dart';
 import '../models/meal_type.dart';
 import '../models/nutrition_food.dart';
+import '../models/nutrition_targets.dart';
 import '../storage/food_tracker_repository.dart';
 import '../sync/nutrition_health_connect_gateway.dart';
 import 'food_confirmation_sheet.dart';
-import 'food_note_card.dart';
+import 'food_settings_screen.dart';
+import 'food_snap_theme.dart';
 import 'manual_food_add_sheet.dart';
 
 /// Daily Food Snap & Calorie Tracker screen.
@@ -43,6 +47,7 @@ class FoodTrackerScreen extends StatefulWidget {
     this.llmModelManager,
     this.textRecognizer,
     this.imageBytesLoader,
+    this.reminderScheduler,
   });
 
   final HealthDataStore? store;
@@ -55,12 +60,14 @@ class FoodTrackerScreen extends StatefulWidget {
   final OnDeviceLlmModelManager? llmModelManager;
   final FoodTextRecognizer? textRecognizer;
   final Future<Uint8List> Function(String imagePath)? imageBytesLoader;
+  final FoodReminderScheduler? reminderScheduler;
 
   @override
   State<FoodTrackerScreen> createState() => _FoodTrackerScreenState();
 }
 
-class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
+class _FoodTrackerScreenState extends State<FoodTrackerScreen>
+    with WidgetsBindingObserver {
   late final HealthDataStore _store;
   late final bool _ownsStore;
   late final FoodTrackerRepository _repository;
@@ -69,11 +76,16 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
   late final bool _ownsLlmModelManager;
 
   FoodClassifier? _ownedClassifier;
+  FoodReminderScheduler? _reminderScheduler;
+  FoodReminderSettings _reminderSettings = const FoodReminderSettings();
+  bool _remindersEnabled = false;
+  bool _promptCheckScheduled = false;
   NutritionCatalog? _catalog;
   List<String> _favoriteFoodIds = const <String>[];
   List<String> _recentFoodIds = const <String>[];
 
   DateTime _selectedDate = _dateOnly(DateTime.now());
+  int _dateTransitionDirection = 1;
   DailyNutritionSummary? _summary;
   bool _isLoading = true;
   bool _isSnapping = false;
@@ -82,8 +94,25 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
   NutritionHealthConnectStatus _hcStatus =
       NutritionHealthConnectStatus.unavailable;
   bool _hcHasPermission = false;
+  bool _hcHasReadPermission = false;
   bool _hcSyncEnabled = false;
   bool _hcPermissionDeclined = false;
+  bool _isSyncingHealthConnect = false;
+  bool _isPullSyncing = false;
+  double _syncProgress = 0.0;
+  bool _adjustGoalWithActiveCalories = false;
+
+  bool get _canSyncToHealthConnect =>
+      _isAndroid &&
+      _hcStatus == NutritionHealthConnectStatus.available &&
+      _hcSyncEnabled &&
+      _hcHasPermission;
+
+  bool get _canReadFromHealthConnect =>
+      _isAndroid &&
+      _hcStatus == NutritionHealthConnectStatus.available &&
+      _hcSyncEnabled &&
+      _hcHasReadPermission;
 
   static DateTime _dateOnly(DateTime dt) {
     final local = dt.toLocal();
@@ -105,11 +134,22 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     _healthConnectGateway =
         widget.healthConnectGateway ??
         MethodChannelNutritionHealthConnectGateway();
+    _reminderScheduler =
+        widget.reminderScheduler ?? FoodTrackerLauncher.defaultReminderScheduler;
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadInitialData());
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshHealthConnectAndSync());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final ownedClassifier = _ownedClassifier;
     _ownedClassifier = null;
     if (ownedClassifier != null) {
@@ -133,22 +173,32 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
       final catalogFuture = _ensureCatalog();
       final summaryFuture = _repository.loadDailySummary(_selectedDate);
       final syncEnabledFuture = _repository.loadHealthConnectSyncEnabled();
+      final adjustGoalFuture = _repository.loadAdjustGoalWithActiveCalories();
       final hcStatusFuture = _healthConnectGateway.getSdkStatus();
       final favoritesFuture = _repository.loadFavoriteFoodIds();
       final recentsFuture = _repository.loadRecentFoodIds();
+      final reminderSettingsFuture = _repository.loadFoodReminderSettings();
+      final remindersEnabledFuture =
+          _reminderScheduler?.isFoodRemindersEnabled() ?? Future<bool>.value(false);
       unawaited(_llmModelManager.refreshStatus());
 
       final catalog = await catalogFuture;
       final summary = await summaryFuture;
       final syncEnabled = await syncEnabledFuture;
+      final adjustGoal = await adjustGoalFuture;
       final hcStatus = await hcStatusFuture;
       final favoriteIds = await favoritesFuture;
       final recentIds = await recentsFuture;
+      final reminderSettings = await reminderSettingsFuture;
+      final remindersEnabled = await remindersEnabledFuture;
 
       var hasPermission = false;
+      var hasReadPermission = false;
       if (_isAndroid && hcStatus == NutritionHealthConnectStatus.available) {
         hasPermission = await _healthConnectGateway
             .hasWriteNutritionPermission();
+        hasReadPermission = await _healthConnectGateway
+            .hasReadNutritionAndActivityPermissions();
       }
 
       if (!mounted) return;
@@ -156,12 +206,21 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
         _catalog = catalog;
         _summary = summary;
         _hcSyncEnabled = syncEnabled;
+        _adjustGoalWithActiveCalories = adjustGoal;
         _hcStatus = hcStatus;
         _hcHasPermission = hasPermission;
+        _hcHasReadPermission = hasReadPermission;
         _favoriteFoodIds = favoriteIds;
         _recentFoodIds = recentIds;
+        _reminderSettings = reminderSettings;
+        _remindersEnabled = remindersEnabled;
         _isLoading = false;
       });
+      unawaited(_syncFoodReminders());
+      _scheduleOneTimeReminderPrompt();
+      if (_canSyncToHealthConnect || _canReadFromHealthConnect) {
+        unawaited(_syncBidirectionalHealthConnect(date: _selectedDate));
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -184,28 +243,119 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
   Future<void> _reloadSummary() async {
     final summary = await _repository.loadDailySummary(_selectedDate);
     final recents = await _repository.loadRecentFoodIds();
+    final reminderSettings = await _repository.loadFoodReminderSettings();
+    final remindersEnabled =
+        await (_reminderScheduler?.isFoodRemindersEnabled() ??
+            Future<bool>.value(false));
     if (!mounted) return;
     setState(() {
       _summary = summary;
       _recentFoodIds = recents;
+      _reminderSettings = reminderSettings;
+      _remindersEnabled = remindersEnabled;
     });
+    unawaited(_syncFoodReminders());
+  }
+
+  Future<Set<MealType>> _loggedMealTypesToday() async {
+    final today = _dateOnly(DateTime.now());
+    if (_selectedDate == today && _summary != null) {
+      return MealType.values
+          .where((t) => _summary!.logsForMealType(t).isNotEmpty)
+          .toSet();
+    }
+    final logs = await _repository.loadMealLogsForDate(today);
+    return logs.map((l) => l.mealType).toSet();
+  }
+
+  Future<void> _syncFoodReminders() async {
+    final scheduler = _reminderScheduler;
+    if (scheduler == null) return;
+    final enabled = await scheduler.isFoodRemindersEnabled();
+    if (!enabled) return;
+    final loggedTypes = await _loggedMealTypesToday();
+    await scheduler.syncFoodReminders(
+      settings: _reminderSettings,
+      loggedMealTypesToday: loggedTypes,
+    );
+  }
+
+  void _scheduleOneTimeReminderPrompt() {
+    if (_promptCheckScheduled || _reminderScheduler == null) return;
+    _promptCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_maybePromptFoodReminders());
+    });
+  }
+
+  Future<void> _maybePromptFoodReminders() async {
+    final scheduler = _reminderScheduler;
+    if (scheduler == null || !mounted) return;
+    if (await scheduler.isFoodRemindersEnabled()) return;
+    if (await scheduler.wasFoodRemindersPrompted()) return;
+    await scheduler.markFoodRemindersPrompted();
+    if (!mounted) return;
+
+    final enable = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Meal Log Reminders'),
+        content: const Text(
+          'Want daily reminders for Breakfast, Lunch, and Dinner? '
+          'Reminders for meals you already logged today are skipped automatically.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Enable'),
+          ),
+        ],
+      ),
+    );
+    if (enable == true && mounted) {
+      await scheduler.setFoodRemindersEnabled(true);
+      setState(() {
+        _remindersEnabled = true;
+      });
+      await _syncFoodReminders();
+    }
   }
 
   Future<void> _changeDate(int deltaDays) async {
     final next = _dateOnly(_selectedDate.add(Duration(days: deltaDays)));
+    final direction = deltaDays >= 0 ? 1 : -1;
+    final summary = await _repository.loadDailySummary(next);
+    if (!mounted) return;
     setState(() {
+      _dateTransitionDirection = direction;
       _selectedDate = next;
+      _summary = summary;
     });
-    await _reloadSummary();
+    unawaited(_syncFoodReminders());
+    if (_canReadFromHealthConnect) {
+      unawaited(_syncInboundForDate(next));
+    }
   }
 
   Future<void> _jumpToToday() async {
     final today = _dateOnly(DateTime.now());
     if (_selectedDate == today) return;
+    final direction = today.isAfter(_selectedDate) ? 1 : -1;
+    final summary = await _repository.loadDailySummary(today);
+    if (!mounted) return;
     setState(() {
+      _dateTransitionDirection = direction;
       _selectedDate = today;
+      _summary = summary;
     });
-    await _reloadSummary();
+    unawaited(_syncFoodReminders());
+    if (_canReadFromHealthConnect) {
+      unawaited(_syncInboundForDate(today));
+    }
   }
 
   Future<void> _editDailyGoal() async {
@@ -275,34 +425,41 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     await _reloadSummary();
   }
 
-  Future<void> _onToggleHealthConnect(bool value) async {
+  Future<bool> _onToggleHealthConnect(bool value) async {
     if (!_isAndroid || _hcStatus != NutritionHealthConnectStatus.available) {
-      return;
+      return false;
     }
 
     if (!value) {
       await _repository.saveHealthConnectSyncEnabled(false);
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _hcSyncEnabled = false;
       });
-      return;
+      return false;
     }
 
-    var granted = await _healthConnectGateway.hasWriteNutritionPermission();
+    var granted =
+        await _healthConnectGateway.hasWriteNutritionPermission() &&
+        await _healthConnectGateway.hasReadNutritionAndActivityPermissions();
     if (!granted) {
-      granted = await _healthConnectGateway.requestWriteNutritionPermission();
+      granted = await _healthConnectGateway.requestAllNutritionPermissions();
     }
+    final hasWrite = granted ||
+        await _healthConnectGateway.hasWriteNutritionPermission();
+    final hasRead = granted ||
+        await _healthConnectGateway.hasReadNutritionAndActivityPermissions();
 
-    await _repository.saveHealthConnectSyncEnabled(granted);
-    if (!mounted) return;
+    await _repository.saveHealthConnectSyncEnabled(hasWrite);
+    if (!mounted) return hasWrite;
     setState(() {
-      _hcHasPermission = granted;
-      _hcSyncEnabled = granted;
-      _hcPermissionDeclined = !granted;
+      _hcHasPermission = hasWrite;
+      _hcHasReadPermission = hasRead;
+      _hcSyncEnabled = hasWrite;
+      _hcPermissionDeclined = !hasWrite;
     });
 
-    if (!granted) {
+    if (!hasWrite) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
@@ -317,7 +474,208 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
           ),
         ),
       );
+    } else {
+      unawaited(_syncBidirectionalHealthConnect(date: _selectedDate));
     }
+    return hasWrite;
+  }
+
+  Future<bool> _trySyncMealLog(MealLog log) async {
+    if (!_canSyncToHealthConnect || log.isExternal) return false;
+    try {
+      final hcId = await _healthConnectGateway.writeNutritionRecord(log);
+      if (hcId != null && hcId.isNotEmpty) {
+        await _repository.saveMealLog(log.copyWith(healthConnectId: hcId));
+        return true;
+      }
+    } catch (_) {
+      // Local save already succeeded; Health Connect errors are non-fatal.
+    }
+    return false;
+  }
+
+  Future<int> _syncPendingHealthConnectMeals() async {
+    if (_isSyncingHealthConnect || !_canSyncToHealthConnect) {
+      return 0;
+    }
+    _isSyncingHealthConnect = true;
+    var syncedCount = 0;
+    try {
+      final logs = await _repository.loadMealLogs();
+      for (final log in logs) {
+        if (log.isExternal) continue;
+        final hcId = log.healthConnectId;
+        if (hcId != null && hcId.trim().isNotEmpty) {
+          continue;
+        }
+        if (await _trySyncMealLog(log)) {
+          syncedCount++;
+        }
+      }
+      if (syncedCount > 0 && mounted) {
+        await _reloadSummary();
+      }
+      await _pruneOrphanedHealthConnectRecords();
+    } finally {
+      _isSyncingHealthConnect = false;
+    }
+    return syncedCount;
+  }
+
+  Future<void> _pruneOrphanedHealthConnectRecords() async {
+    if (!_canSyncToHealthConnect) return;
+    try {
+      final currentLogs = await _repository.loadMealLogs();
+      final ownLogs = currentLogs.where((l) => !l.isExternal).toList();
+      await _healthConnectGateway.pruneOrphanedNutritionRecords(
+        validLocalIds: ownLogs.map((l) => l.id).toList(),
+        validHcIds: ownLogs
+            .map((l) => l.healthConnectId)
+            .whereType<String>()
+            .where((id) => id.isNotEmpty)
+            .toList(),
+      );
+    } catch (_) {
+      // Non-fatal; local storage remains source of truth.
+    }
+  }
+
+  Future<({int importedMeals, double activeBurnedKcal})?>
+      _syncInboundForDate(DateTime date) async {
+    if (!_canReadFromHealthConnect) return null;
+    final dayStart = DateTime(date.year, date.month, date.day);
+    final dayEnd = dayStart.add(const Duration(days: 1));
+    final data = await _healthConnectGateway.readNutritionAndActiveCalories(
+      dayStart,
+      dayEnd,
+    );
+    if (data == null) return null;
+
+    final imported =
+        await _repository.importExternalMealLogs(data.externalMeals);
+    await _repository.saveActiveBurnedKcalForDate(date, data.activeBurnedKcal);
+    if (mounted && _selectedDate == _dateOnly(date)) {
+      await _reloadSummary();
+    }
+    return (
+      importedMeals: imported,
+      activeBurnedKcal: data.activeBurnedKcal,
+    );
+  }
+
+  Future<({int importedMeals, double activeBurnedKcal})?>
+      _syncBidirectionalHealthConnect({required DateTime date}) async {
+    if (mounted) {
+      setState(() => _isPullSyncing = true);
+    }
+    try {
+      await _syncPendingHealthConnectMeals();
+      return await _syncInboundForDate(date);
+    } finally {
+      if (mounted) {
+        setState(() => _isPullSyncing = false);
+      }
+    }
+  }
+
+  Future<void> _onPullToRefresh() async {
+    const minVisibleDuration = Duration(milliseconds: 900);
+    final startedAt = DateTime.now();
+    if (mounted) {
+      setState(() {
+        _isPullSyncing = true;
+        _syncProgress = 0.15;
+      });
+    }
+    try {
+      if (_isAndroid) {
+        final status = await _healthConnectGateway.getSdkStatus();
+        final syncEnabled = await _repository.loadHealthConnectSyncEnabled();
+        final adjustGoal = await _repository.loadAdjustGoalWithActiveCalories();
+        final hasPermission = status == NutritionHealthConnectStatus.available
+            ? await _healthConnectGateway.hasWriteNutritionPermission()
+            : false;
+        final hasReadPermission =
+            status == NutritionHealthConnectStatus.available
+                ? await _healthConnectGateway
+                    .hasReadNutritionAndActivityPermissions()
+                : false;
+        if (mounted) {
+          setState(() {
+            _hcStatus = status;
+            _hcSyncEnabled = syncEnabled;
+            _adjustGoalWithActiveCalories = adjustGoal;
+            _hcHasPermission = hasPermission;
+            _hcHasReadPermission = hasReadPermission;
+            _syncProgress = 0.35;
+            if (hasPermission) {
+              _hcPermissionDeclined = false;
+            }
+          });
+        }
+      }
+
+      await _syncPendingHealthConnectMeals();
+      if (mounted) {
+        setState(() => _syncProgress = 0.65);
+      }
+      final result = await _syncInboundForDate(_selectedDate);
+      if (mounted) {
+        setState(() => _syncProgress = 0.90);
+      }
+      await _reloadSummary();
+      if (mounted) {
+        setState(() => _syncProgress = 1.0);
+      }
+
+      final elapsed = DateTime.now().difference(startedAt);
+      if (elapsed < minVisibleDuration) {
+        await Future<void>.delayed(minVisibleDuration - elapsed);
+      }
+
+      if (mounted && result != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Synced ${result.importedMeals} external meal(s), '
+              '${result.activeBurnedKcal.round()} kcal burned.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPullSyncing = false;
+          _syncProgress = 0.0;
+        });
+      }
+    }
+  }
+
+  Future<void> _refreshHealthConnectAndSync() async {
+    if (!_isAndroid) return;
+    final status = await _healthConnectGateway.getSdkStatus();
+    final syncEnabled = await _repository.loadHealthConnectSyncEnabled();
+    final adjustGoal = await _repository.loadAdjustGoalWithActiveCalories();
+    final hasPermission = status == NutritionHealthConnectStatus.available
+        ? await _healthConnectGateway.hasWriteNutritionPermission()
+        : false;
+    final hasReadPermission = status == NutritionHealthConnectStatus.available
+        ? await _healthConnectGateway.hasReadNutritionAndActivityPermissions()
+        : false;
+    if (!mounted) return;
+    setState(() {
+      _hcStatus = status;
+      _hcSyncEnabled = syncEnabled;
+      _adjustGoalWithActiveCalories = adjustGoal;
+      _hcHasPermission = hasPermission;
+      _hcHasReadPermission = hasReadPermission;
+      if (hasPermission) {
+        _hcPermissionDeclined = false;
+      }
+    });
+    await _syncBidirectionalHealthConnect(date: _selectedDate);
   }
 
   Future<void> _persistAndMaybeSyncPlate(List<MealLog> logs) async {
@@ -330,17 +688,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     var syncedCount = 0;
     for (final log in logs) {
       await _repository.saveMealLog(log);
-      if (_isAndroid &&
-          _hcStatus == NutritionHealthConnectStatus.available &&
-          _hcSyncEnabled &&
-          _hcHasPermission) {
-        try {
-          final hcId = await _healthConnectGateway.writeNutritionRecord(log);
-          if (hcId != null && hcId.isNotEmpty) {
-            await _repository.saveMealLog(log.copyWith(healthConnectId: hcId));
-            syncedCount++;
-          }
-        } catch (_) {}
+      if (await _trySyncMealLog(log)) {
+        syncedCount++;
       }
     }
 
@@ -359,7 +708,13 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
   }
 
   Future<void> _deleteMealLog(MealLog log) async {
+    if (log.healthConnectId != null && log.healthConnectId!.isNotEmpty) {
+      await _repository.addDismissedHealthConnectId(log.healthConnectId!);
+    }
     await _repository.deleteMealLog(log.id);
+    if (!log.isExternal && _canSyncToHealthConnect) {
+      unawaited(_pruneOrphanedHealthConnectRecords());
+    }
     await _reloadSummary();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -370,6 +725,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
           onPressed: () {
             unawaited(() async {
               await _repository.saveMealLog(log);
+              if (!log.isExternal) {
+                await _trySyncMealLog(log);
+              }
               await _reloadSummary();
             }());
           },
@@ -503,27 +861,14 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
 
     if (updated == null) return;
     await _repository.saveMealLog(updated);
+    await _trySyncMealLog(updated);
     await _reloadSummary();
   }
 
   Future<void> _persistAndMaybeSyncMeal(MealLog log) async {
     await _repository.saveMealLog(log);
 
-    var syncedToHealthConnect = false;
-    if (_isAndroid &&
-        _hcStatus == NutritionHealthConnectStatus.available &&
-        _hcSyncEnabled &&
-        _hcHasPermission) {
-      try {
-        final hcId = await _healthConnectGateway.writeNutritionRecord(log);
-        if (hcId != null && hcId.isNotEmpty) {
-          await _repository.saveMealLog(log.copyWith(healthConnectId: hcId));
-          syncedToHealthConnect = true;
-        }
-      } catch (_) {
-        // Local save already succeeded; Health Connect errors are non-fatal.
-      }
-    }
+    final syncedToHealthConnect = await _trySyncMealLog(log);
 
     await _reloadSummary();
     if (!mounted) return;
@@ -636,10 +981,21 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
           isAiModelReady: _llmModelManager.isReady,
           onOpenAiModelManager: () {
             Navigator.of(context).pop();
-            unawaited(_openLlmModelDialog());
+            unawaited(_openSettingsScreen());
           },
           onConfirmPlate: (items) {
             confirmedPlate = items;
+          },
+          onSaveCustomFood: (customFood) {
+            unawaited(() async {
+              await _repository.saveCustomFood(customFood);
+              final current = _catalog;
+              if (current != null && mounted) {
+                setState(() {
+                  _catalog = current.mergeFoods(<NutritionFood>[customFood]);
+                });
+              }
+            }());
           },
         ),
       );
@@ -710,6 +1066,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
           targetDate: _selectedDate,
           favoriteFoodIds: _favoriteFoodIds,
           recentFoodIds: _recentFoodIds,
+          loggedToday: _summary?.mealsByType.values.expand((e) => e).toList() ??
+              const <MealLog>[],
           estimator:
               widget.estimator ??
               HybridNutritionEstimator(
@@ -719,7 +1077,11 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
           isAiModelReady: _llmModelManager.isReady,
           onOpenAiModelManager: () {
             Navigator.of(context).pop();
-            unawaited(_openLlmModelDialog());
+            unawaited(_openSettingsScreen());
+          },
+          onSnapFood: () {
+            Navigator.of(context).pop();
+            unawaited(_startSnapFlow());
           },
           onToggleFavorite: (foodId) {
             unawaited(() async {
@@ -753,120 +1115,6 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     }
   }
 
-  List<MealLog> _allDayLogs(DailyNutritionSummary summary) {
-    final all = summary.mealsByType.values.expand((e) => e).toList();
-    all.sort((a, b) {
-      final aTime = a.loggedAtLocal;
-      final bTime = b.loggedAtLocal;
-      if (aTime != null && bTime != null) return aTime.compareTo(bTime);
-      if (aTime != null) return -1;
-      if (bTime != null) return 1;
-      return a.loggedAt.compareTo(b.loggedAt);
-    });
-    return all;
-  }
-
-  Future<MealLog> _upsertNoteMealLog(
-    MealLog log, {
-    required bool isUpdate,
-  }) async {
-    await _repository.saveMealLog(log);
-    var saved = log;
-    if (!isUpdate &&
-        _isAndroid &&
-        _hcStatus == NutritionHealthConnectStatus.available &&
-        _hcSyncEnabled &&
-        _hcHasPermission) {
-      try {
-        final hcId = await _healthConnectGateway.writeNutritionRecord(log);
-        if (hcId != null && hcId.isNotEmpty) {
-          saved = log.copyWith(healthConnectId: hcId);
-          await _repository.saveMealLog(saved);
-        }
-      } catch (_) {}
-    }
-    await _reloadSummary();
-    return saved;
-  }
-
-  Future<void> _deleteNoteMealLog(String mealLogId) async {
-    await _repository.deleteMealLog(mealLogId);
-    await _reloadSummary();
-  }
-
-  Future<void> _inspectNoteMealLog(
-    MealLog log,
-    NutritionEstimate? estimate,
-  ) async {
-    try {
-      final catalog = await _ensureCatalog();
-      if (!mounted) return;
-      final updated = await showModalBottomSheet<MealLog>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => ManualFoodAddSheet(
-          catalog: catalog,
-          initialMealType: log.mealType,
-          targetDate: _selectedDate,
-          initialLog: log,
-          initialEstimate: estimate,
-          estimator:
-              widget.estimator ??
-              HybridNutritionEstimator(
-                catalog: catalog,
-                isBuiltInAiEnabled: _llmModelManager.isReady,
-              ),
-          isAiModelReady: _llmModelManager.isReady,
-          onOpenAiModelManager: () {
-            Navigator.of(context).pop();
-            unawaited(_openLlmModelDialog());
-          },
-        ),
-      );
-      if (updated != null && mounted) {
-        await _repository.saveMealLog(updated);
-        await _reloadSummary();
-      }
-    } catch (_) {}
-  }
-
-  Future<MealLog?> _refineUnrecognizedNoteLine(
-    String rawText,
-    MealType mealType,
-  ) async {
-    try {
-      final catalog = await _ensureCatalog();
-      if (!mounted) return null;
-      final created = await showModalBottomSheet<MealLog>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => ManualFoodAddSheet(
-          catalog: catalog,
-          initialMealType: mealType,
-          targetDate: _selectedDate,
-          initialCustomQuery: rawText,
-          estimator:
-              widget.estimator ??
-              HybridNutritionEstimator(
-                catalog: catalog,
-                isBuiltInAiEnabled: _llmModelManager.isReady,
-              ),
-          isAiModelReady: _llmModelManager.isReady,
-          onOpenAiModelManager: () {
-            Navigator.of(context).pop();
-            unawaited(_openLlmModelDialog());
-          },
-        ),
-      );
-      if (created != null && mounted) {
-        return await _upsertNoteMealLog(created, isUpdate: false);
-      }
-    } catch (_) {}
-    return null;
-  }
-
   String _formatDateLabel(DateTime date) {
     final today = _dateOnly(DateTime.now());
     final yesterday = _dateOnly(today.subtract(const Duration(days: 1)));
@@ -891,99 +1139,34 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 
-  Future<void> _openLlmModelDialog() {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => ListenableBuilder(
-        listenable: _llmModelManager,
-        builder: (context, _) {
-          final info = _llmModelManager.modelInfo;
-          final state = _llmModelManager.state;
-          final progress = _llmModelManager.progress;
-          final error = _llmModelManager.errorMessage;
-          final statusText = switch (state) {
-            LlmModelState.notDownloaded =>
-              'Model deleted. Auto-fill uses basic catalog lookup only.',
-            LlmModelState.downloading =>
-              'Downloading (${(progress * 100).round()}%)...',
-            LlmModelState.ready =>
-              'Built-in (${(_llmModelManager.downloadedBytes / (1024 * 1024)).toStringAsFixed(1)} MB). Ready offline.',
-            LlmModelState.error => error ?? 'Could not manage model.',
-          };
-
-          return AlertDialog(
-            title: const Text('On-Device AI Model'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '${info.displayName} (~${info.approxSizeMb} MB)',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                Text(statusText),
-                if (state == LlmModelState.downloading) ...<Widget>[
-                  const SizedBox(height: 12),
-                  LinearProgressIndicator(
-                    value: progress > 0 ? progress : null,
-                  ),
-                ],
-              ],
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Close'),
-              ),
-              if (state == LlmModelState.ready)
-                TextButton(
-                  onPressed: () => unawaited(_llmModelManager.deleteModel()),
-                  child: const Text('Delete'),
-                )
-              else if (state != LlmModelState.downloading)
-                FilledButton(
-                  onPressed: () => unawaited(_llmModelManager.downloadModel()),
-                  child: const Text('Download'),
-                ),
-            ],
-          );
-        },
+  Future<void> _openSettingsScreen() async {
+    final targets = _summary?.targets ?? const NutritionTargets();
+    final loggedToday = await _loggedMealTypesToday();
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => FoodSettingsScreen(
+          repository: _repository,
+          initialTargets: targets,
+          llmModelManager: _llmModelManager,
+          healthConnectGateway: _healthConnectGateway,
+          isAndroid: _isAndroid,
+          hcStatus: _hcStatus,
+          hcSyncEnabled: _hcSyncEnabled,
+          hcHasPermission: _hcHasPermission,
+          hcPermissionDeclined: _hcPermissionDeclined,
+          onToggleHealthConnect: _onToggleHealthConnect,
+          initialAdjustGoalWithActiveCalories: _adjustGoalWithActiveCalories,
+          reminderScheduler: _reminderScheduler,
+          initialReminderSettings: _reminderSettings,
+          initialRemindersEnabled: _remindersEnabled,
+          loggedMealTypesToday: loggedToday,
+        ),
       ),
     );
-  }
-
-  Future<void> _openSettingsDialog() {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final theme = Theme.of(context);
-          final colorScheme = theme.colorScheme;
-          return AlertDialog(
-            title: const Text('Settings'),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: _buildHealthConnectContent(
-                theme,
-                colorScheme,
-                onAfterToggle: () {
-                  if (dialogContext.mounted) {
-                    setDialogState(() {});
-                  }
-                },
-              ),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Close'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+    if (!mounted) return;
+    await _reloadSummary();
+    await _refreshHealthConnectAndSync();
   }
 
   @override
@@ -995,16 +1178,11 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Food Snap & Tracker'),
+        title: const Text('Food Tracker'),
         actions: <Widget>[
           IconButton(
-            tooltip: 'On-Device AI Model',
-            onPressed: _openLlmModelDialog,
-            icon: const Icon(Icons.auto_awesome_rounded),
-          ),
-          IconButton(
             tooltip: 'Settings',
-            onPressed: _openSettingsDialog,
+            onPressed: _openSettingsScreen,
             icon: const Icon(Icons.settings_outlined),
           ),
           if (_selectedDate != today)
@@ -1030,57 +1208,134 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                 ),
               ),
             )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                24 + MediaQuery.paddingOf(context).bottom,
-              ),
+          : Column(
               children: <Widget>[
-                _buildDateHeader(theme, colorScheme),
-                const SizedBox(height: 12),
-                if (summary != null)
-                  _buildSummaryCard(theme, colorScheme, summary),
-                const SizedBox(height: 12),
-                _buildQuickActionsRow(),
-                if (summary != null && _catalog != null) ...<Widget>[
-                  const SizedBox(height: 12),
-                  ListenableBuilder(
-                    listenable: _llmModelManager,
-                    builder: (context, _) => FoodNoteCard(
-                      selectedDate: _selectedDate,
-                      dayLogs: _allDayLogs(summary),
-                      catalog: _catalog!,
-                      estimator:
-                          widget.estimator ??
-                          HybridNutritionEstimator(
-                            catalog: _catalog!,
-                            isBuiltInAiEnabled: _llmModelManager.isReady,
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.hardEdge,
+                  child: (_isPullSyncing || _isSyncingHealthConnect)
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Syncing Health Connect...',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              TweenAnimationBuilder<double>(
+                                tween: Tween<double>(
+                                  begin: 0.0,
+                                  end: _isPullSyncing ? _syncProgress : 0.5,
+                                ),
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, value, _) {
+                                  return ClipRRect(
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: LinearProgressIndicator(
+                                      value: value.clamp(0.0, 1.0),
+                                      minHeight: 4,
+                                      backgroundColor:
+                                          colorScheme.surfaceContainerHighest,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
-                      isAiModelReady: _llmModelManager.isReady,
-                      recentFoodIds: _recentFoodIds,
-                      onUpsertMealLog: _upsertNoteMealLog,
-                      onDeleteMealLog: _deleteNoteMealLog,
-                      onInspectMealLog: _inspectNoteMealLog,
-                      onRefineUnrecognizedLine: _refineUnrecognizedNoteLine,
-                      onOpenAiModelManager: _openLlmModelDialog,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                if (summary != null)
-                  ...MealType.values.map(
-                    (mealType) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildMealGroupCard(
-                        theme,
-                        colorScheme,
-                        mealType,
-                        summary,
+                        )
+                      : const SizedBox(width: double.infinity, height: 0),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragEnd: (details) {
+                      final velocity = details.primaryVelocity;
+                      if (velocity == null) return;
+                      if (velocity > 250) {
+                        unawaited(_changeDate(-1));
+                      } else if (velocity < -250) {
+                        unawaited(_changeDate(1));
+                      }
+                    },
+                    child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 420),
+                    reverseDuration: const Duration(milliseconds: 420),
+                    switchInCurve: Curves.easeInOutCubic,
+                    switchOutCurve: Curves.easeInOutCubic,
+                    transitionBuilder: (child, animation) {
+                      final isIncoming =
+                          child.key == ValueKey<DateTime>(_selectedDate);
+                      final dir = _dateTransitionDirection.toDouble();
+                      final slide = Tween<Offset>(
+                        begin: isIncoming ? Offset(dir, 0.0) : Offset(-dir, 0.0),
+                        end: Offset.zero,
+                      ).animate(animation);
+                      return ClipRect(
+                        child: SlideTransition(
+                          position: slide,
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: RefreshIndicator(
+                      key: ValueKey<DateTime>(_selectedDate),
+                      onRefresh: _onPullToRefresh,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          12,
+                          16,
+                          24 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        children: <Widget>[
+                          _buildDateHeader(theme, colorScheme),
+                          const SizedBox(height: 12),
+                          if (summary != null)
+                            _buildSummaryCard(theme, colorScheme, summary),
+                          const SizedBox(height: 12),
+                          _buildQuickActionsRow(),
+                          const SizedBox(height: 16),
+                          if (summary != null)
+                            ...MealType.values.map(
+                              (mealType) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _buildMealGroupCard(
+                                  theme,
+                                  colorScheme,
+                                  mealType,
+                                  summary,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
+                ),
+                ),
               ],
             ),
     );
@@ -1116,28 +1371,33 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     DailyNutritionSummary summary,
   ) {
     final consumed = summary.totalKcal.round();
-    final goal = summary.dailyKcalGoal.round();
+    final goal = summary.effectiveDailyKcalGoal.round();
     final remaining = summary.remainingKcal.round();
     final overage = summary.overageKcal.round();
+    final burned = summary.activeBurnedKcal.round();
+    final net = summary.netKcal.round();
 
-    return Card(
-      elevation: 0,
-      color: colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Column(
+    return Container(
+      decoration: FoodSnapTheme.cardDecoration(colorScheme, elevated: true),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
                       '$consumed / $goal kcal',
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1151,136 +1411,86 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                             : colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (burned > 0) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        summary.adjustGoalWithActiveCalories
+                            ? 'Burned: $burned kcal · Net: $net kcal (Goal ${summary.dailyKcalGoal.round()} + $burned)'
+                            : 'Burned: $burned kcal · Net: $net kcal',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-                ActionChip(
-                  avatar: const Icon(Icons.flag_outlined, size: 18),
-                  label: const Text('Edit goal'),
-                  onPressed: _editDailyGoal,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: summary.goalProgress,
-                minHeight: 10,
-                color: summary.isOverGoal ? colorScheme.error : null,
-                backgroundColor: colorScheme.surface,
               ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _MacroMetric(
-                    label: 'Protein',
-                    grams: summary.totalProteinGrams,
-                  ),
-                ),
-                Expanded(
-                  child: _MacroMetric(
-                    label: 'Carbs',
-                    grams: summary.totalCarbsGrams,
-                  ),
-                ),
-                Expanded(
-                  child: _MacroMetric(
-                    label: 'Fat',
-                    grams: summary.totalFatGrams,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ActionChip(
+                avatar: const Icon(Icons.flag_outlined, size: 18),
+                label: const Text('Edit goal'),
+                onPressed: _editDailyGoal,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _CalorieZoneBar(summary: summary),
+          const SizedBox(height: 16),
+          _MacroProgressRow(
+            label: 'Carbs',
+            grams: summary.totalCarbsGrams,
+            goalGrams: summary.carbsGoalGrams,
+            amdrProgress: summary.dailyKcalGoal > 0
+                ? ((summary.totalCarbsGrams * 4.0) / summary.dailyKcalGoal)
+                    .clamp(0.0, 1.0)
+                : 0.0,
+            zoneStart: 0.45,
+            zoneEnd: 0.65,
+            color: FoodSnapTheme.macroCarb,
+          ),
+          const SizedBox(height: 12),
+          _MacroProgressRow(
+            label: 'Fat',
+            grams: summary.totalFatGrams,
+            goalGrams: summary.fatGoalGrams,
+            amdrProgress: summary.dailyKcalGoal > 0
+                ? ((summary.totalFatGrams * 9.0) / summary.dailyKcalGoal)
+                    .clamp(0.0, 1.0)
+                : 0.0,
+            zoneStart: 0.20,
+            zoneEnd: 0.35,
+            color: FoodSnapTheme.macroFat,
+          ),
+          const SizedBox(height: 12),
+          _MacroProgressRow(
+            label: 'Protein',
+            grams: summary.totalProteinGrams,
+            goalGrams: summary.proteinGoalGrams,
+            amdrProgress: summary.dailyKcalGoal > 0
+                ? ((summary.totalProteinGrams * 4.0) / summary.dailyKcalGoal)
+                    .clamp(0.0, 1.0)
+                : 0.0,
+            zoneStart: 0.10,
+            zoneEnd: 0.35,
+            color: FoodSnapTheme.macroProtein,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildHealthConnectContent(
-    ThemeData theme,
-    ColorScheme colorScheme, {
-    VoidCallback? onAfterToggle,
-  }) {
-    final canEnable =
-        _isAndroid && _hcStatus == NutritionHealthConnectStatus.available;
-    final switchValue = canEnable && _hcSyncEnabled && _hcHasPermission;
-
-    final String subtitle;
-    final bool showSettingsAction;
-    if (!_isAndroid) {
-      subtitle =
-          'Health Connect sync is available on Android only. Meals are saved locally.';
-      showSettingsAction = false;
-    } else if (_hcStatus == NutritionHealthConnectStatus.unavailable) {
-      subtitle =
-          'Health Connect is unavailable on this device. Meals are saved locally.';
-      showSettingsAction = false;
-    } else if (_hcStatus ==
-        NutritionHealthConnectStatus.providerUpdateRequired) {
-      subtitle =
-          'Health Connect needs an update before syncing. Local logging works normally.';
-      showSettingsAction = true;
-    } else if (_hcPermissionDeclined && !switchValue) {
-      subtitle =
-          'Nutrition write permission was declined. Grant access in settings or continue logging locally.';
-      showSettingsAction = true;
-    } else if (switchValue) {
-      subtitle =
-          'New meals sync calories and macros to Android Health Connect.';
-      showSettingsAction = false;
-    } else {
-      subtitle =
-          'Optional: sync logged meals (kcal, protein, carbs, fat) to Health Connect.';
-      showSettingsAction = false;
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          secondary: Icon(
-            Icons.sync_rounded,
-            color: switchValue
-                ? colorScheme.primary
-                : colorScheme.onSurfaceVariant,
-          ),
-          title: const Text('Health Connect sync'),
-          subtitle: Text(subtitle),
-          value: switchValue,
-          onChanged: canEnable
-              ? (value) async {
-                  await _onToggleHealthConnect(value);
-                  onAfterToggle?.call();
-                }
-              : null,
-        ),
-        if (showSettingsAction)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () {
-                unawaited(
-                  _healthConnectGateway.openHealthConnectSettings(),
-                );
-              },
-              icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: const Text('Open Health Connect'),
-            ),
-          ),
-      ],
-    );
-  }
-
   Widget _buildQuickActionsRow() {
+    final pillShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(999),
+    );
     return Row(
       children: <Widget>[
         Expanded(
           child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              shape: pillShape,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
             onPressed: _isSnapping ? null : _startSnapFlow,
             icon: const Icon(Icons.camera_alt_rounded),
             label: const Text('Snap Food'),
@@ -1289,6 +1499,10 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              shape: pillShape,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
             onPressed: _isSnapping ? null : _openManualAdd,
             icon: const Icon(Icons.add_rounded),
             label: const Text('Manual Add'),
@@ -1307,10 +1521,10 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     final logs = summary.logsForMealType(mealType);
     final subtotal = summary.kcalForMealType(mealType).round();
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
+    return Container(
+      decoration: FoodSnapTheme.cardDecoration(colorScheme, elevated: false),
+      padding: const EdgeInsets.all(14),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Row(
@@ -1365,10 +1579,16 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${log.servingGrams.round()} g · '
-                                    'P ${log.proteinGrams.toStringAsFixed(0)}g · '
-                                    'C ${log.carbsGrams.toStringAsFixed(0)}g · '
-                                    'F ${log.fatGrams.toStringAsFixed(0)}g',
+                                    log.isExternal
+                                        ? '${log.servingGrams.round()} g · '
+                                            'P ${log.proteinGrams.toStringAsFixed(0)}g · '
+                                            'C ${log.carbsGrams.toStringAsFixed(0)}g · '
+                                            'F ${log.fatGrams.toStringAsFixed(0)}g · '
+                                            'Health Connect'
+                                        : '${log.servingGrams.round()} g · '
+                                            'P ${log.proteinGrams.toStringAsFixed(0)}g · '
+                                            'C ${log.carbsGrams.toStringAsFixed(0)}g · '
+                                            'F ${log.fatGrams.toStringAsFixed(0)}g',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: colorScheme.onSurfaceVariant,
                                     ),
@@ -1410,38 +1630,349 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
               }),
           ],
         ),
-      ),
     );
   }
 }
 
-class _MacroMetric extends StatelessWidget {
-  const _MacroMetric({required this.label, required this.grams});
+class _CalorieZoneBar extends StatelessWidget {
+  const _CalorieZoneBar({required this.summary});
 
-  final String label;
-  final double grams;
+  final DailyNutritionSummary summary;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final brightness = theme.brightness;
+    final zoneMin = summary.kcalZoneMin;
+    final zoneMax = summary.kcalZoneMax;
+    final total = summary.totalKcal;
+
+    final isUnder = summary.isUnderTarget;
+    final isOnTarget = summary.isOnTarget;
+    final isOver = summary.isOverTarget;
+
+    final onTargetColor =
+        FoodSnapTheme.statusColorForDark(FoodSnapTheme.success, brightness);
+    final activeBarColor = isOver
+        ? colorScheme.error
+        : isOnTarget
+            ? onTargetColor
+            : colorScheme.primary;
+
+    final double underFill =
+        zoneMin > 0 ? (total / zoneMin).clamp(0.0, 1.0) : 0.0;
+    final double onTargetFill = total <= zoneMin
+        ? 0.0
+        : (zoneMax > zoneMin
+            ? ((total - zoneMin) / (zoneMax - zoneMin)).clamp(0.0, 1.0)
+            : 1.0);
+    final double overRange = (zoneMax * 0.25).clamp(100.0, 500.0);
+    final double overFill =
+        total <= zoneMax ? 0.0 : ((total - zoneMax) / overRange).clamp(0.0, 1.0);
+
+    final trackBg = colorScheme.surfaceContainerHighest;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return SizedBox(
+              height: 18,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  Positioned(
+                    left: (width / 3) - 24,
+                    width: 48,
+                    child: Text(
+                      '${zoneMin.round()}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: (width * 2 / 3) - 24,
+                    width: 48,
+                    child: Text(
+                      '${zoneMax.round()}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 4),
+        SizedBox(
+          height: 18,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: _SegmentBar(
+                  fill: underFill,
+                  fillColor: activeBarColor,
+                  trackColor: trackBg,
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(999),
+                    right: Radius.circular(3),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+              Expanded(
+                child: _SegmentBar(
+                  fill: onTargetFill,
+                  fillColor: activeBarColor,
+                  trackColor: trackBg,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 3),
+              Expanded(
+                child: _SegmentBar(
+                  fill: overFill,
+                  fillColor: activeBarColor,
+                  trackColor: trackBg,
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(3),
+                    right: Radius.circular(999),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            _ZoneLabel(
+              text: 'Under',
+              isActive: isUnder,
+              activeColor: colorScheme.primary,
+            ),
+            _ZoneLabel(
+              text: 'On target',
+              isActive: isOnTarget,
+              activeColor: onTargetColor,
+            ),
+            _ZoneLabel(
+              text: 'Over',
+              isActive: isOver,
+              activeColor: colorScheme.error,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SegmentBar extends StatelessWidget {
+  const _SegmentBar({
+    required this.fill,
+    required this.fillColor,
+    required this.trackColor,
+    required this.borderRadius,
+  });
+
+  final double fill;
+  final Color fillColor;
+  final Color trackColor;
+  final BorderRadius borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          ColoredBox(color: trackColor),
+          if (fill > 0)
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: fill,
+              child: ColoredBox(color: fillColor),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ZoneLabel extends StatelessWidget {
+  const _ZoneLabel({
+    required this.text,
+    required this.isActive,
+    required this.activeColor,
+  });
+
+  final String text;
+  final bool isActive;
+  final Color activeColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Text(
+      text,
+      style: theme.textTheme.labelSmall?.copyWith(
+        color: isActive ? activeColor : colorScheme.onSurfaceVariant,
+        fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+  }
+}
+
+class _MacroProgressRow extends StatelessWidget {
+  const _MacroProgressRow({
+    required this.label,
+    required this.grams,
+    required this.goalGrams,
+    required this.amdrProgress,
+    required this.zoneStart,
+    required this.zoneEnd,
+    required this.color,
+  });
+
+  final String label;
+  final double grams;
+  final double goalGrams;
+  final double amdrProgress;
+  final double zoneStart;
+  final double zoneEnd;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final pct = goalGrams > 0 ? ((grams / goalGrams) * 100).round() : 0;
+    final effectiveColor =
+        FoodSnapTheme.statusColorForDark(color, theme.brightness);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+          '$label · $pct% · ${grams.round()} of ${goalGrams.round()} g',
+          style: theme.textTheme.labelMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          '${grams.toStringAsFixed(0)} g',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 20,
+          width: double.infinity,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: CustomPaint(
+              painter: _MacroZoneBarPainter(
+                progress: amdrProgress,
+                zoneStart: zoneStart,
+                zoneEnd: zoneEnd,
+                fillColor: effectiveColor,
+                trackColor: colorScheme.surfaceContainerHighest,
+                outlineColor: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+            ),
           ),
         ),
       ],
     );
+  }
+}
+
+class _MacroZoneBarPainter extends CustomPainter {
+  _MacroZoneBarPainter({
+    required this.progress,
+    required this.zoneStart,
+    required this.zoneEnd,
+    required this.fillColor,
+    required this.trackColor,
+    required this.outlineColor,
+  });
+
+  final double progress;
+  final double zoneStart;
+  final double zoneEnd;
+  final Color fillColor;
+  final Color trackColor;
+  final Color outlineColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final trackRRect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height / 2),
+    );
+    canvas.drawRRect(trackRRect, Paint()..color = trackColor);
+
+    if (progress > 0) {
+      final fillWidth = (size.width * progress.clamp(0.0, 1.0));
+      final fillRRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, fillWidth, size.height),
+        Radius.circular(size.height / 2),
+      );
+      canvas.drawRRect(fillRRect, Paint()..color = fillColor);
+    }
+
+    final left = size.width * zoneStart.clamp(0.0, 1.0);
+    final right = size.width * zoneEnd.clamp(0.0, 1.0);
+    if (right > left) {
+      final zoneRect = Rect.fromLTRB(left, 1, right, size.height - 1);
+      final zoneRRect = RRect.fromRectAndRadius(
+        zoneRect,
+        Radius.circular(zoneRect.height / 2),
+      );
+      canvas.drawRRect(
+        zoneRRect,
+        Paint()..color = fillColor.withValues(alpha: 0.16),
+      );
+
+      final path = Path()..addRRect(zoneRRect);
+      final dashPaint = Paint()
+        ..color = outlineColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4;
+      const dashLen = 4.0;
+      const gapLen = 3.0;
+      for (final metric in path.computeMetrics()) {
+        var distance = 0.0;
+        while (distance < metric.length) {
+          final next = (distance + dashLen).clamp(0.0, metric.length);
+          canvas.drawPath(metric.extractPath(distance, next), dashPaint);
+          distance += dashLen + gapLen;
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MacroZoneBarPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.zoneStart != zoneStart ||
+        oldDelegate.zoneEnd != zoneEnd ||
+        oldDelegate.fillColor != fillColor ||
+        oldDelegate.trackColor != trackColor ||
+        oldDelegate.outlineColor != outlineColor;
   }
 }

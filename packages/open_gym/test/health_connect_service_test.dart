@@ -80,6 +80,22 @@ class _FakeHealthConnectGateway implements HealthConnectGateway {
   }) async =>
       rawDataToReturn;
 
+  final List<Map<String, dynamic>> pruneCalls = <Map<String, dynamic>>[];
+
+  @override
+  Future<int> pruneOrphanedRecords({
+    required String recordType,
+    required List<String> validIds,
+    required List<String> validHcIds,
+  }) async {
+    pruneCalls.add(<String, dynamic>{
+      'recordType': recordType,
+      'validIds': validIds,
+      'validHcIds': validHcIds,
+    });
+    return 0;
+  }
+
   @override
   Future<bool> requestPermissions(List<String> permissions) async =>
       permissionsGranted;

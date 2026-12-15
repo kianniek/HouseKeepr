@@ -15,6 +15,7 @@ class SettingsNotificationsSection extends StatelessWidget {
   final bool tasksPileup;
   final bool medications;
   final bool household;
+  final bool foodLogReminders;
   final TimeOfDay start;
   final TimeOfDay end;
   final ValueChanged<bool> onEnabledChanged;
@@ -25,6 +26,7 @@ class SettingsNotificationsSection extends StatelessWidget {
   final ValueChanged<bool> onTasksPileupChanged;
   final ValueChanged<bool> onMedicationsChanged;
   final ValueChanged<bool> onHouseholdChanged;
+  final ValueChanged<bool>? onFoodLogRemindersChanged;
 
   const SettingsNotificationsSection({
     super.key,
@@ -34,6 +36,7 @@ class SettingsNotificationsSection extends StatelessWidget {
     required this.tasksPileup,
     required this.medications,
     required this.household,
+    this.foodLogReminders = false,
     required this.start,
     required this.end,
     required this.onEnabledChanged,
@@ -44,6 +47,7 @@ class SettingsNotificationsSection extends StatelessWidget {
     required this.onTasksPileupChanged,
     required this.onMedicationsChanged,
     required this.onHouseholdChanged,
+    this.onFoodLogRemindersChanged,
   });
 
   @override
@@ -120,6 +124,16 @@ class SettingsNotificationsSection extends StatelessWidget {
               subtitle: Text(l10n.notifHouseholdSubtitle),
               value: household,
               onChanged: enabled ? onHouseholdChanged : null,
+            ),
+            const Divider(height: 1, indent: 56),
+            SwitchListTile(
+              secondary: const Icon(Icons.restaurant_outlined),
+              title: const Text('Food log reminders'),
+              subtitle: const Text(
+                'Daily meal-time reminders in Food Tracker',
+              ),
+              value: foodLogReminders,
+              onChanged: enabled ? onFoodLogRemindersChanged : null,
             ),
           ],
         ),

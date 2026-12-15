@@ -112,10 +112,10 @@ class ThemeController extends ChangeNotifier {
     try {
       await _shortcutsChannel.invokeMethod<bool>('updateShortcutTheme', {
         'themeMode': _themeMode.name,
-        'lightPrimary': lightScheme.primary.toARGB32(),
-        'lightBackground': lightScheme.surface.toARGB32(),
-        'darkPrimary': darkScheme.primary.toARGB32(),
-        'darkBackground': darkScheme.surface.toARGB32(),
+        'lightPrimary': lightScheme.onPrimaryContainer.toARGB32(),
+        'lightBackground': lightScheme.primaryContainer.toARGB32(),
+        'darkPrimary': darkScheme.onPrimaryContainer.toARGB32(),
+        'darkBackground': darkScheme.primaryContainer.toARGB32(),
       });
     } on MissingPluginException {
       // Ignored on platforms/tests without the Android shortcut bridge.
