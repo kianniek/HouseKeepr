@@ -12,7 +12,7 @@ exports.joinHouseholdByInviteCode = functions.https.onCall(async (data, context)
     );
   }
 
-  const { inviteCode } = data;
+  const { inviteCode } = data || {};
   if (!inviteCode || typeof inviteCode !== "string") {
     throw new functions.https.HttpsError(
       "invalid-argument",
@@ -34,8 +34,7 @@ exports.joinHouseholdByInviteCode = functions.https.onCall(async (data, context)
   const uid = context.auth.uid;
 
   try {
-    await firestore.runTransaction(async (transaction) =>
-    {
+    await firestore.runTransaction(async (transaction) => {
       const householdRef = households.doc(householdId);
       const userRef = firestore.collection("users").doc(uid);
 
@@ -44,19 +43,87 @@ exports.joinHouseholdByInviteCode = functions.https.onCall(async (data, context)
         throw new functions.https.HttpsError("not-found", "Household does not exist.");
       }
 
-      const householdData = householdSnapshot.data();
-      const members = householdData.members || [];
-
-      if (!members.includes(uid)) {
-        transaction.update(householdRef, { members: admin.firestore.FieldValue.arrayUnion(uid) });
-        transaction.set(userRef, { householdId }, { merge: true });
+      const householdData = householdSnapshot.data() || {};
+      if (householdData.inviteCode !== inviteCode) {
+        throw new functions.https.HttpsError("not-found", "Invite code is no longer valid.");
       }
+
+      const userSnapshot = await transaction.get(userRef);
+      const previousHouseholdId = userSnapshot.exists ? userSnapshot.data()?.householdId : null;
+      let prevHouseholdRef = null;
+      let prevHouseholdExists = false;
+      if (typeof previousHouseholdId === "string" && previousHouseholdId && previousHouseholdId !== householdId) {
+        prevHouseholdRef = households.doc(previousHouseholdId);
+        const prevSnap = await transaction.get(prevHouseholdRef);
+        prevHouseholdExists = prevSnap.exists;
+      }
+
+      const members = Array.isArray(householdData.members) ? householdData.members : [];
+      if (prevHouseholdRef && prevHouseholdExists) {
+        transaction.update(prevHouseholdRef, {
+          members: admin.firestore.FieldValue.arrayRemove(uid),
+        });
+      }
+      if (!members.includes(uid)) {
+        transaction.update(householdRef, {
+          members: admin.firestore.FieldValue.arrayUnion(uid),
+        });
+      }
+      transaction.set(userRef, { householdId }, { merge: true });
     });
 
     return { householdId };
   } catch (error) {
-    console.error("Transaction failed: ", error);
-    throw new functions.https.HttpsError("internal", "Failed to join household.", error);
+    if (error instanceof functions.https.HttpsError) {
+      throw error;
+    }
+    console.error("Transaction failed:", error);
+    throw new functions.https.HttpsError("internal", "Failed to join household.");
+  }
+});
+
+exports.deleteUserAccount = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "The function must be called while authenticated."
+    );
+  }
+
+  const uid = context.auth.uid;
+  const firestore = admin.firestore();
+
+  try {
+    const memberHouseholds = await firestore
+      .collection("households")
+      .where("members", "array-contains", uid)
+      .get();
+
+    const batch = firestore.batch();
+    for (const doc of memberHouseholds.docs) {
+      batch.update(doc.ref, {
+        members: admin.firestore.FieldValue.arrayRemove(uid),
+      });
+    }
+    batch.delete(firestore.collection("users").doc(uid));
+    await batch.commit();
+
+    try {
+      await admin.storage().bucket().file(`users/${uid}/profile.jpg`).delete();
+    } catch (storageErr) {
+      if (storageErr?.code !== 404) {
+        console.warn("Best-effort avatar delete failed:", storageErr);
+      }
+    }
+
+    await admin.auth().deleteUser(uid);
+    return { deleted: true };
+  } catch (error) {
+    if (error instanceof functions.https.HttpsError) {
+      throw error;
+    }
+    console.error("Account deletion failed:", error);
+    throw new functions.https.HttpsError("internal", "Failed to delete account.");
   }
 });
 
