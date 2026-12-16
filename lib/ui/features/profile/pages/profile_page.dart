@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, kDebugMode;
@@ -271,12 +272,12 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     try {
-      final uid = widget.user.uid;
-      // Delete user document from database
-      await widget.apis.firestore.collection('users').doc(uid).delete();
-
-      // Delete user from Firebase Auth
-      await widget.user.delete();
+      await FirebaseFunctions.instance
+          .httpsCallable('deleteUserAccount')
+          .call<void>();
+      try {
+        await fb.FirebaseAuth.instance.signOut();
+      } catch (_) {}
 
       if (mounted) {
         navigator.popUntil((route) => route.isFirst);

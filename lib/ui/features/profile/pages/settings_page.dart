@@ -74,10 +74,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _rescheduleNotifications() async {
     final s = _settings;
-    if (s == null) return;
+    if (s == null || !mounted) return;
+    final taskCubit = context.read<TaskCubit?>();
     final tasks =
-        context.read<TaskCubit?>()?.state.tasks ??
-        TaskRepository(s.prefs).loadTasks();
+        taskCubit?.state.tasks ?? TaskRepository(s.prefs).loadTasks();
     await NotificationService.instance.syncTaskNotifications(
       tasks: tasks,
       settings: s,
@@ -98,7 +98,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _pickStart() async {
     final t = await showTimePicker(context: context, initialTime: _start);
-    if (t == null) return;
+    if (!mounted || t == null) return;
     setState(() => _start = t);
     await _settings?.setNotificationStart(t);
     await _rescheduleNotifications();
@@ -106,7 +106,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _pickEnd() async {
     final t = await showTimePicker(context: context, initialTime: _end);
-    if (t == null) return;
+    if (!mounted || t == null) return;
     setState(() => _end = t);
     await _settings?.setNotificationEnd(t);
     await _rescheduleNotifications();
@@ -227,11 +227,12 @@ class _SettingsPageState extends State<SettingsPage> {
 
     try {
       final navigator = Navigator.of(context);
-      navigator.popUntil((route) => route.isFirst);
       await fb.FirebaseAuth.instance.signOut();
       try {
         await GoogleSignIn().signOut();
       } catch (_) {}
+      if (!mounted) return;
+      navigator.popUntil((route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(
