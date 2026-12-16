@@ -114,18 +114,23 @@ class TaskCubit extends Cubit<TaskState> {
     }
   }
 
+  List<Task> _allLocalOr(List<Task> fallback) {
+    final all = repo.loadTasks();
+    return all.isEmpty ? fallback : all;
+  }
+
   Future<void> addTask(Task task) async {
     // If we are re-adding a task (e.g. undoing a delete), clear the pending delete flag
     _pendingDeletes.remove(task.id);
 
     final pending = task.copyWith(syncStatus: SyncStatus.pending);
     final list = List<Task>.from(state.tasks)..add(pending);
-    await repo.saveTasks(list);
+    await repo.upsertTask(pending);
 
     try {
       NotificationService.instance.show('Task created', task.title);
     } catch (_) {}
-    await _syncNotifications(list);
+    await _syncNotifications(_allLocalOr(list));
 
     _dispatchRemote(() {
       final payload = pending.toMap();
@@ -139,15 +144,31 @@ class TaskCubit extends Cubit<TaskState> {
       );
     }, () => remoteRepo!.saveTask(task));
 
-    emit(state.copyWith(tasks: list));
+    if (!isClosed) emit(state.copyWith(tasks: list));
+  }
+
+  Future<void> addTasksBatch(List<Task> tasks) async {
+    if (tasks.isEmpty) return;
+    final pendingTasks = <Task>[];
+    for (final task in tasks) {
+      _pendingDeletes.remove(task.id);
+      pendingTasks.add(task.copyWith(syncStatus: SyncStatus.pending));
+    }
+
+    final list = List<Task>.from(state.tasks)..addAll(pendingTasks);
+    await repo.upsertTasks(pendingTasks);
+    await _syncNotifications(_allLocalOr(list));
+
+    _dispatchBatchSave(pendingTasks, const {});
+    if (!isClosed) emit(state.copyWith(tasks: list));
   }
 
   Future<void> removeLocalTask(String id) async {
     try {
       final list = List<Task>.from(state.tasks)..removeWhere((t) => t.id == id);
-      await repo.saveTasks(list);
-      await _syncNotifications(list);
-      emit(state.copyWith(tasks: list));
+      await repo.deleteTask(id);
+      await _syncNotifications(_allLocalOr(list));
+      if (!isClosed) emit(state.copyWith(tasks: list));
     } catch (_) {}
   }
 
@@ -161,19 +182,19 @@ class TaskCubit extends Cubit<TaskState> {
 
     // Optimistic UI update: emit immediately so the item moves in the UI
     // as soon as the user toggles the checkbox.
-    emit(state.copyWith(tasks: list));
+    if (!isClosed) emit(state.copyWith(tasks: list));
 
     // Persist in background; if persistence fails we'll still have shown the
     // optimistic update. Persisting errors are swallowed to avoid crashing
     // the UI flow here.
     try {
-      await repo.saveTasks(list);
+      await repo.upsertTask(pending);
     } catch (_) {}
 
     try {
       NotificationService.instance.show('Task updated', task.title);
     } catch (_) {}
-    await _syncNotifications(list);
+    await _syncNotifications(_allLocalOr(list));
 
     _dispatchRemote(() {
       final payload = pending.toMap();
@@ -222,16 +243,15 @@ class TaskCubit extends Cubit<TaskState> {
     // Mark as pending delete so sync service ignores it if it comes back
     _pendingDeletes.add(id);
 
-    final prev = state.tasks.firstWhere(
-      (t) => t.id == id,
-      orElse: () => throw StateError('task'),
-    );
-    final list = List<Task>.from(state.tasks)..removeWhere((t) => t.id == id);
-    await repo.saveTasks(list);
+    final idx = state.tasks.indexWhere((t) => t.id == id);
+    if (idx == -1) return;
+    final prev = state.tasks[idx];
+    final list = List<Task>.from(state.tasks)..removeAt(idx);
+    await repo.deleteTask(id);
     try {
       NotificationService.instance.show('Task deleted', id);
     } catch (_) {}
-    await _syncNotifications(list);
+    await _syncNotifications(_allLocalOr(list));
     final mode = settings?.getSyncMode() ?? SyncMode.sync;
     if (mode != SyncMode.localOnly) {
       if (remoteRepo != null) {
@@ -244,12 +264,11 @@ class TaskCubit extends Cubit<TaskState> {
             QueueOp(type: QueueOpType.deleteTask, id: id, payload: payload),
           );
         } else {
-          Future<void> op() => remoteRepo!.deleteTask(id);
-          unawaited(op());
+          unawaited(remoteRepo!.deleteTask(id).catchError((_) {}));
         }
       }
     }
-    emit(state.copyWith(tasks: list));
+    if (!isClosed) emit(state.copyWith(tasks: list));
   }
 
   Future<void> restoreTaskFromMap(Map<String, dynamic> m) async {
@@ -265,91 +284,92 @@ class TaskCubit extends Cubit<TaskState> {
       } else {
         list.add(t);
       }
-      await repo.saveTasks(list);
-      await _syncNotifications(list);
-      emit(state.copyWith(tasks: list));
+      await repo.upsertTask(t);
+      await _syncNotifications(_allLocalOr(list));
+      if (!isClosed) emit(state.copyWith(tasks: list));
     } catch (_) {}
   }
 
   Future<void> archiveTask(String id) async {
-    final t = state.tasks.firstWhere((t) => t.id == id);
+    final idx = state.tasks.indexWhere((t) => t.id == id);
+    if (idx == -1) return;
+    final t = state.tasks[idx];
     final updated = t.copyWith(archived: true, syncStatus: SyncStatus.pending);
     final list = state.tasks.map((x) => x.id == id ? updated : x).toList();
-    await repo.saveTasks(list);
-    await _syncNotifications(list);
-    if (writeQueue != null) {
+    await repo.upsertTask(updated);
+    await _syncNotifications(_allLocalOr(list));
+    _dispatchRemote(() {
       final payload = updated.toMap();
       try {
         payload['_previous'] = t.toMap();
       } catch (_) {}
-      writeQueue!.enqueueOp(
-        QueueOp(type: QueueOpType.saveTask, id: id, payload: payload),
-      );
-    } else if (remoteRepo != null) {
-      unawaited(remoteRepo!.saveTask(updated));
-    }
-    emit(state.copyWith(tasks: list));
+      return QueueOp(type: QueueOpType.saveTask, id: id, payload: payload);
+    }, () => remoteRepo!.saveTask(updated));
+    if (!isClosed) emit(state.copyWith(tasks: list));
   }
 
   Future<void> bulkDelete(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final idSet = ids.toSet();
     // Add all to pending deletes
-    _pendingDeletes.addAll(ids);
+    _pendingDeletes.addAll(idSet);
 
-    final prevs = state.tasks.where((t) => ids.contains(t.id)).toList();
+    final prevs = state.tasks.where((t) => idSet.contains(t.id)).toList();
     final list = List<Task>.from(state.tasks)
-      ..removeWhere((t) => ids.contains(t.id));
-    await repo.saveTasks(list);
-    await _syncNotifications(list);
-    if (writeQueue != null) {
-      for (final p in prevs) {
-        final payload = <String, dynamic>{};
-        try {
-          payload['_previous'] = p.toMap();
-        } catch (_) {}
+      ..removeWhere((t) => idSet.contains(t.id));
+    await repo.deleteTasks(idSet);
+    await _syncNotifications(_allLocalOr(list));
+
+    final mode = settings?.getSyncMode() ?? SyncMode.sync;
+    if (mode != SyncMode.localOnly && remoteRepo != null) {
+      if (writeQueue != null) {
+        final householdIds = <String>[];
+        final personalIds = <String>[];
+        for (final id in idSet) {
+          final prev = prevs.where((p) => p.id == id).firstOrNull;
+          if (prev?.householdId != null) {
+            householdIds.add(id);
+          } else {
+            personalIds.add(id);
+          }
+        }
         writeQueue!.enqueueOp(
-          QueueOp(type: QueueOpType.deleteTask, id: p.id, payload: payload),
+          QueueOp(
+            type: QueueOpType.deleteTasksBatch,
+            id: 'batch_del_${DateTime.now().millisecondsSinceEpoch}',
+            payload: <String, dynamic>{
+              'householdIds': householdIds,
+              'personalIds': personalIds,
+            },
+          ),
+        );
+      } else {
+        unawaited(
+          remoteRepo!.deleteTasksBatch(idSet.toList()).catchError((_) {}),
         );
       }
-    } else if (remoteRepo != null) {
-      for (final id in ids) {
-        unawaited(remoteRepo!.deleteTask(id));
-      }
     }
-    emit(state.copyWith(tasks: list));
+    if (!isClosed) emit(state.copyWith(tasks: list));
   }
 
   Future<void> bulkArchive(List<String> ids) async {
-    final prevs = state.tasks.where((t) => ids.contains(t.id)).toList();
-    final list = state.tasks
-        .map(
-          (t) => ids.contains(t.id)
-              ? t.copyWith(archived: true, syncStatus: SyncStatus.pending)
-              : t,
-        )
-        .toList();
-    await repo.saveTasks(list);
-    await _syncNotifications(list);
-    if (writeQueue != null) {
-      for (final p in prevs) {
-        final updated = p.copyWith(
-          archived: true,
-          syncStatus: SyncStatus.pending,
-        );
-        final payload = updated.toMap();
-        try {
-          payload['_previous'] = p.toMap();
-        } catch (_) {}
-        writeQueue!.enqueueOp(
-          QueueOp(type: QueueOpType.saveTask, id: updated.id, payload: payload),
-        );
-      }
-    } else if (remoteRepo != null) {
-      for (final id in ids) {
-        final t = list.firstWhere((x) => x.id == id);
-        unawaited(remoteRepo!.saveTask(t));
-      }
-    }
-    emit(state.copyWith(tasks: list));
+    if (ids.isEmpty) return;
+    final idSet = ids.toSet();
+    final prevById = <String, Task>{};
+    final updatedTasks = <Task>[];
+    final list = state.tasks.map((t) {
+      if (!idSet.contains(t.id)) return t;
+      prevById[t.id] = t;
+      final updated = t.copyWith(archived: true, syncStatus: SyncStatus.pending);
+      updatedTasks.add(updated);
+      return updated;
+    }).toList();
+    if (updatedTasks.isEmpty) return;
+
+    await repo.upsertTasks(updatedTasks);
+    await _syncNotifications(_allLocalOr(list));
+    _dispatchBatchSave(updatedTasks, prevById);
+    if (!isClosed) emit(state.copyWith(tasks: list));
   }
 
   /// Batch-reschedules multiple tasks in a single persistence & emit cycle.
@@ -382,13 +402,13 @@ class TaskCubit extends Cubit<TaskState> {
     if (modifiedTasks.isEmpty) return const [];
 
     // Optimistic UI update.
-    emit(state.copyWith(tasks: nextList));
+    if (!isClosed) emit(state.copyWith(tasks: nextList));
 
     try {
-      await repo.saveTasks(nextList);
+      await repo.upsertTasks(modifiedTasks);
     } catch (_) {}
 
-    await _syncNotifications(nextList);
+    await _syncNotifications(_allLocalOr(nextList));
 
     final prevById = {for (final p in previousSnapshots) p.id: p};
     _dispatchBatchSave(modifiedTasks, prevById);
@@ -414,13 +434,13 @@ class TaskCubit extends Cubit<TaskState> {
 
     if (restoredTasks.isEmpty) return;
 
-    emit(state.copyWith(tasks: nextList));
+    if (!isClosed) emit(state.copyWith(tasks: nextList));
 
     try {
-      await repo.saveTasks(nextList);
+      await repo.upsertTasks(restoredTasks);
     } catch (_) {}
 
-    await _syncNotifications(nextList);
+    await _syncNotifications(_allLocalOr(nextList));
 
     _dispatchBatchSave(restoredTasks, currentById);
   }
@@ -506,6 +526,10 @@ class TaskCubit extends Cubit<TaskState> {
     String date, {
     String? completedBy,
   }) async {
+    final idx = state.tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+    final t = state.tasks[idx];
+
     if (historyRepo != null) {
       final rec = CompletionRecord(
         taskId: taskId,
@@ -526,10 +550,6 @@ class TaskCubit extends Cubit<TaskState> {
         }
       }
     }
-    final t = state.tasks.firstWhere(
-      (t) => t.id == taskId,
-      orElse: () => throw StateError('task'),
-    );
     final current = List<String>.from(t.completedDates ?? <String>[]);
     if (!current.contains(date)) current.add(date);
 
@@ -539,26 +559,43 @@ class TaskCubit extends Cubit<TaskState> {
       if (!task.isRepeating) return null;
       final (:interval, :unit) = parseRepeatRule(task.repeatRule);
       final now = DateTime.now();
-      final deadline = task.deadline ?? now;
-      final hour = deadline.toLocal().hour;
-      final minute = deadline.toLocal().minute;
+      final localDeadline = (task.deadline ?? now).toLocal();
+      final hour = localDeadline.hour;
+      final minute = localDeadline.minute;
       final startDate = DateTime(
-        deadline.year,
-        deadline.month,
-        deadline.day,
+        localDeadline.year,
+        localDeadline.month,
+        localDeadline.day,
         hour,
         minute,
       );
       final today = DateTime(now.year, now.month, now.day, hour, minute);
+      final nextDayStart = DateTime(now.year, now.month, now.day + 1);
 
       if (unit == 'day') {
-        final diffDays = today.difference(startDate).inDays;
+        final diffDays = DateTime.utc(
+          today.year,
+          today.month,
+          today.day,
+        ).difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays;
         if (diffDays < 0) return startDate.toUtc();
         final remainder = diffDays % interval;
         final offset = remainder == 0 ? 0 : interval - remainder;
-        final candidate = today.add(Duration(days: offset));
-        if (candidate.isBefore(now)) {
-          return candidate.add(Duration(days: interval)).toUtc();
+        var candidate = DateTime(
+          today.year,
+          today.month,
+          today.day + offset,
+          hour,
+          minute,
+        );
+        if (candidate.isBefore(nextDayStart)) {
+          candidate = DateTime(
+            candidate.year,
+            candidate.month,
+            candidate.day + interval,
+            hour,
+            minute,
+          );
         }
         return candidate.toUtc();
       }
@@ -567,10 +604,14 @@ class TaskCubit extends Cubit<TaskState> {
         final days = task.repeatDays?.isNotEmpty ?? false
             ? task.repeatDays!
             : <int>[startDate.weekday];
-        for (int offset = 0; offset <= 366; offset++) {
-          final check = now.add(Duration(days: offset));
+        for (int offset = 1; offset <= 366; offset++) {
+          final check = DateTime(now.year, now.month, now.day + offset);
           if (!days.contains(check.weekday)) continue;
-          final diff = check.difference(startDate).inDays;
+          final diff = DateTime.utc(
+            check.year,
+            check.month,
+            check.day,
+          ).difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays;
           if (diff < 0) continue;
           final weekIndex = diff ~/ 7;
           if (weekIndex % interval != 0) continue;
@@ -595,17 +636,21 @@ class TaskCubit extends Cubit<TaskState> {
               (monthCandidate.year - startDate.year) * 12 +
               (monthCandidate.month - startDate.month);
           if (monthDiff < 0 || monthDiff % interval != 0) continue;
+          final daysInMonth = DateTime(
+            monthCandidate.year,
+            monthCandidate.month + 1,
+            0,
+          ).day;
           for (final d in days) {
-            try {
-              final candidate = DateTime(
-                monthCandidate.year,
-                monthCandidate.month,
-                d,
-                hour,
-                minute,
-              );
-              if (!candidate.isBefore(now)) return candidate.toUtc();
-            } catch (_) {}
+            if (d < 1 || d > daysInMonth) continue;
+            final candidate = DateTime(
+              monthCandidate.year,
+              monthCandidate.month,
+              d,
+              hour,
+              minute,
+            );
+            if (!candidate.isBefore(nextDayStart)) return candidate.toUtc();
           }
         }
       }
@@ -621,6 +666,10 @@ class TaskCubit extends Cubit<TaskState> {
   }
 
   Future<void> uncompleteOccurrence(String taskId, String date) async {
+    final idx = state.tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+    final t = state.tasks[idx];
+
     if (historyRepo != null) {
       final recs = historyRepo!.forTaskOnDate(taskId, date);
       for (final r in recs) {
@@ -635,10 +684,6 @@ class TaskCubit extends Cubit<TaskState> {
         }
       }
     }
-    final t = state.tasks.firstWhere(
-      (t) => t.id == taskId,
-      orElse: () => throw StateError('task'),
-    );
     final current = List<String>.from(t.completedDates ?? <String>[]);
     current.remove(date);
     await updateTask(t.copyWith(completedDates: current));
@@ -668,6 +713,10 @@ class TaskCubit extends Cubit<TaskState> {
 
   Future<bool> retryTask(String taskId) async {
     try {
+      final mode = settings?.getSyncMode() ?? SyncMode.sync;
+      if (mode == SyncMode.localOnly) return false;
+      if (writeQueue == null && remoteRepo == null) return false;
+
       final t = state.tasks.firstWhere((t) => t.id == taskId);
       final updating = t.copyWith(
         syncStatus: SyncStatus.syncing,
@@ -678,10 +727,7 @@ class TaskCubit extends Cubit<TaskState> {
       final list = state.tasks
           .map((x) => x.id == taskId ? updating : x)
           .toList();
-      emit(state.copyWith(tasks: list));
-
-      final mode = settings?.getSyncMode() ?? SyncMode.sync;
-      if (mode == SyncMode.localOnly) return false;
+      if (!isClosed) emit(state.copyWith(tasks: list));
 
       if (writeQueue != null) {
         writeQueue!.enqueueOp(
@@ -699,17 +745,20 @@ class TaskCubit extends Cubit<TaskState> {
         final list2 = state.tasks
             .map((x) => x.id == taskId ? pending : x)
             .toList();
-        emit(state.copyWith(tasks: list2));
+        if (!isClosed) emit(state.copyWith(tasks: list2));
         return true;
       } else if (remoteRepo != null) {
         try {
           await remoteRepo!.saveTask(updating);
-          final done = updating.copyWith(isRetrying: false);
+          final done = updating.copyWith(
+            syncStatus: SyncStatus.synced,
+            isRetrying: false,
+          );
           await repo.updateTask(done);
           final list3 = state.tasks
               .map((x) => x.id == taskId ? done : x)
               .toList();
-          emit(state.copyWith(tasks: list3));
+          if (!isClosed) emit(state.copyWith(tasks: list3));
           return true;
         } catch (e) {
           await markTaskSyncFailed(taskId, e.toString());
@@ -754,18 +803,17 @@ class TaskCubit extends Cubit<TaskState> {
       }
     }).toList();
 
-    try {
-      await repo.saveTasks(updatedTasks);
-    } catch (_) {}
-
     final prevIds = prevs.map((t) => t.id).toSet();
     final modified = updatedTasks.where((t) => prevIds.contains(t.id)).toList();
+
+    try {
+      await repo.upsertTasks(modified);
+    } catch (_) {}
+
     final prevById = {for (final p in prevs) p.id: p};
     _dispatchBatchSave(modified, prevById);
 
-    emit(state.copyWith(tasks: updatedTasks));
-    await _syncNotifications(updatedTasks);
+    if (!isClosed) emit(state.copyWith(tasks: updatedTasks));
+    await _syncNotifications(_allLocalOr(updatedTasks));
   }
 }
-
-void unawaited(Future<void> f) {}

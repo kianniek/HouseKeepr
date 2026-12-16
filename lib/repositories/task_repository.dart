@@ -165,12 +165,60 @@ class TaskRepository {
     }
   }
 
+  /// Inserts or updates [task] without removing unrelated/unpaginated/archived
+  /// tasks from Hive. Appends [task.id] to `tasks_meta['order']` if absent.
+  Future<void> upsertTask(Task task) async {
+    await _box.put(task.id, task.toMap());
+    final order =
+        (_meta.get('order') as List<dynamic>?)?.whereType<String>().toList() ??
+        <String>[];
+    if (!order.contains(task.id)) {
+      order.add(task.id);
+      await _meta.put('order', order);
+    }
+  }
+
+  /// Inserts or updates [tasks] in batch without removing unrelated/unpaginated/
+  /// archived tasks from Hive.
+  Future<void> upsertTasks(List<Task> tasks) async {
+    if (tasks.isEmpty) return;
+    final entries = <String, Map<String, dynamic>>{
+      for (final t in tasks) t.id: t.toMap(),
+    };
+    await _box.putAll(entries);
+    final order =
+        (_meta.get('order') as List<dynamic>?)?.whereType<String>().toList() ??
+        <String>[];
+    final seen = order.toSet();
+    var orderChanged = false;
+    for (final t in tasks) {
+      if (seen.add(t.id)) {
+        order.add(t.id);
+        orderChanged = true;
+      }
+    }
+    if (orderChanged) {
+      await _meta.put('order', order);
+    }
+  }
+
   Future<void> deleteTask(String id) async {
     await _box.delete(id);
     final order =
         (_meta.get('order') as List<dynamic>?)?.whereType<String>().toList() ??
         <String>[];
     order.removeWhere((s) => s == id);
+    await _meta.put('order', order);
+  }
+
+  Future<void> deleteTasks(Iterable<String> ids) async {
+    final idSet = ids.toSet();
+    if (idSet.isEmpty) return;
+    await _box.deleteAll(idSet);
+    final order =
+        (_meta.get('order') as List<dynamic>?)?.whereType<String>().toList() ??
+        <String>[];
+    order.removeWhere(idSet.contains);
     await _meta.put('order', order);
   }
 }

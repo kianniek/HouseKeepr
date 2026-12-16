@@ -36,6 +36,7 @@ class _BulkImportConfirmationPageState
     setState(() => _isFinalizing = true);
     try {
       const uuid = Uuid();
+      final prepared = <Task>[];
 
       for (int i = 0; i < widget.tasks.length; i++) {
         var task = widget.tasks[i];
@@ -73,8 +74,10 @@ class _BulkImportConfirmationPageState
           );
         }
 
-        await widget.taskCubit.addTask(task);
+        prepared.add(task);
       }
+
+      await widget.taskCubit.addTasksBatch(prepared);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

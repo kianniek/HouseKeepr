@@ -8,6 +8,7 @@ abstract class RemoteTaskRepository {
   Future<void> saveTask(Task task);
   Future<void> saveTasksBatch(List<Task> tasks);
   Future<void> deleteTask(String id);
+  Future<void> deleteTasksBatch(List<String> ids);
 }
 
 /// Shared Firestore implementation for [RemoteTaskRepository] backed by a
@@ -74,6 +75,29 @@ abstract class BaseFirestoreTaskRepository implements RemoteTaskRepository {
       await tasksCollection.doc(id).delete();
     } catch (e) {
       debugPrint('$runtimeType.deleteTask failed: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> deleteTasksBatch(List<String> ids) async {
+    if (ids.isEmpty) return;
+    const chunkSize = 500;
+    try {
+      for (var i = 0; i < ids.length; i += chunkSize) {
+        final end = (i + chunkSize < ids.length) ? i + chunkSize : ids.length;
+        final chunk = ids.sublist(i, end);
+        final batch = tasksCollection.firestore.batch();
+        for (final id in chunk) {
+          batch.delete(tasksCollection.doc(id));
+        }
+        debugPrint(
+          '$runtimeType.deleteTasksBatch: $collectionLabel (${chunk.length} tasks)',
+        );
+        await batch.commit();
+      }
+    } catch (e) {
+      debugPrint('$runtimeType.deleteTasksBatch failed: $e');
       rethrow;
     }
   }

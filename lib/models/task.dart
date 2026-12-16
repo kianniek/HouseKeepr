@@ -241,7 +241,7 @@ class Task extends Equatable {
         ? (map['subTasks'] as List<dynamic>)
               .map((e) {
                 try {
-                  if (e is Map<String, dynamic>) {
+                  if (e is Map) {
                     return SubTask.fromMap(Map<String, dynamic>.from(e));
                   }
                   if (e is String) {

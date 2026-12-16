@@ -17,6 +17,7 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(<Task>[]);
+      registerFallbackValue(Task(id: 'fallback', title: 'Fallback'));
     });
 
     setUp(() {
@@ -39,6 +40,10 @@ void main() {
         ),
       ).thenAnswer((_) async {});
       when(() => mockRepo.saveTasks(any())).thenAnswer((_) async {});
+      when(() => mockRepo.upsertTask(any())).thenAnswer((_) async {});
+      when(() => mockRepo.upsertTasks(any())).thenAnswer((_) async {});
+      when(() => mockRepo.deleteTask(any())).thenAnswer((_) async {});
+      when(() => mockRepo.deleteTasks(any())).thenAnswer((_) async {});
     });
 
     test('initial state is correct', () {
@@ -54,7 +59,7 @@ void main() {
       cubit.close();
     });
 
-    test('adds a task and emits updated state', () async {
+    test('adds a task via upsertTask without wiping unpaginated tasks', () async {
       final cubit = TaskCubit(mockRepo, settings: mockSettings);
       await cubit.initializationFuture;
 
@@ -62,7 +67,23 @@ void main() {
 
       expect(cubit.state.tasks.length, 1);
       expect(cubit.state.tasks.first.title, 'Test Task');
-      verify(() => mockRepo.saveTasks(any())).called(1);
+      verify(() => mockRepo.upsertTask(any())).called(1);
+      verifyNever(() => mockRepo.saveTasks(any()));
+      cubit.close();
+    });
+
+    test('addTasksBatch upserts all tasks in a single batch', () async {
+      final cubit = TaskCubit(mockRepo, settings: mockSettings);
+      await cubit.initializationFuture;
+
+      await cubit.addTasksBatch([
+        Task(id: '1', title: 'A'),
+        Task(id: '2', title: 'B'),
+      ]);
+
+      expect(cubit.state.tasks.length, 2);
+      verify(() => mockRepo.upsertTasks(any())).called(1);
+      verifyNever(() => mockRepo.saveTasks(any()));
       cubit.close();
     });
   });

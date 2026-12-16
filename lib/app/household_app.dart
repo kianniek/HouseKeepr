@@ -242,6 +242,21 @@ class _HouseholdAppState extends State<HouseholdApp> {
                 ? await remoteHouseholdTask.deleteTask(op.id)
                 : await remoteTask.deleteTask(op.id);
             break;
+          case QueueOpType.deleteTasksBatch:
+            final hhIds = ((op.payload?['householdIds'] as List?) ?? const [])
+                .whereType<String>()
+                .toList();
+            final personalIds =
+                ((op.payload?['personalIds'] as List?) ?? const [])
+                    .whereType<String>()
+                    .toList();
+            if (hhIds.isNotEmpty) {
+              await remoteHouseholdTask.deleteTasksBatch(hhIds);
+            }
+            if (personalIds.isNotEmpty) {
+              await remoteTask.deleteTasksBatch(personalIds);
+            }
+            break;
           case QueueOpType.saveShopping:
           case QueueOpType.deleteShopping:
             debugPrint('Dropping legacy shopping op: ${op.type}');

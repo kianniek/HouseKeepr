@@ -15,6 +15,7 @@ enum QueueOpType {
   saveGrocery,
   deleteGrocery,
   saveTasksBatch,
+  deleteTasksBatch,
 }
 
 class QueueOp {
