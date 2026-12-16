@@ -245,8 +245,8 @@ internal fun updateAppWidget(
 
     // Build sub-views configurations explicitly to support runtime transitions flawlessly
     val views1x1 = RemoteViews(context.packageName, R.layout.widget_1x1).apply {
-        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface)
-        setTextColor(R.id.item_count, palette.primary)
+        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface, palette.surfaceRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.item_count, palette.primary, palette.primaryRes)
         setTextViewText(R.id.item_count, itemsCount.toString())
         setViewVisibility(
             R.id.item_count,
@@ -255,8 +255,8 @@ internal fun updateAppWidget(
     }
 
     val views1xn = RemoteViews(context.packageName, R.layout.widget_1xn).apply {
-        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface)
-        setTextColor(R.id.item_count, palette.primary)
+        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface, palette.surfaceRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.item_count, palette.primary, palette.primaryRes)
         setTextViewText(R.id.item_count, itemsCount.toString())
         setViewVisibility(
             R.id.item_count,
@@ -265,11 +265,11 @@ internal fun updateAppWidget(
     }
 
     val viewsNx1 = RemoteViews(context.packageName, R.layout.widget_nx1).apply {
-        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container_1, palette.surface)
+        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container_1, palette.surface, palette.surfaceRes)
         setInt(R.id.widget_container_2, "setBackgroundColor", Color.TRANSPARENT)
-        setTextColor(R.id.next_item_text, palette.onSurface)
-        setTextColor(R.id.amount_items_left, palette.primary)
-        setTextColor(R.id.widget_empty_text, palette.onSurfaceVariant)
+        WidgetThemeHelper.applyTextColor(this, R.id.next_item_text, palette.onSurface, palette.onSurfaceRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.amount_items_left, palette.primary, palette.primaryRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.widget_empty_text, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
         setTextViewText(R.id.widget_empty_text, context.getString(R.string.no_items))
         setTextViewText(R.id.next_item_text, nextUncheckedItemName)
 
@@ -328,10 +328,10 @@ internal fun updateAppWidget(
     }
 
     val viewsNormal = RemoteViews(context.packageName, R.layout.shopping_list_widget).apply {
-        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface)
-        setTextColor(R.id.widget_title, palette.onSurface)
+        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface, palette.surfaceRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.widget_title, palette.onSurface, palette.onSurfaceRes)
         setTextViewText(R.id.widget_title, context.getString(R.string.shopping_list))
-        setTextColor(R.id.widget_empty_text, palette.onSurfaceVariant)
+        WidgetThemeHelper.applyTextColor(this, R.id.widget_empty_text, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
         setTextViewText(R.id.widget_empty_text, context.getString(R.string.empty_widget_text))
         val serviceIntent = Intent(context, ShoppingListRemoteViewsService::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

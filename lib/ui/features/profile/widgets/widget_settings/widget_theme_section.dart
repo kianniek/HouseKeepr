@@ -5,9 +5,13 @@ import '../../../../../core/widget_settings.dart';
 import '../../../../../services/theme_controller.dart';
 import '../../../../../services/widget_service.dart';
 import '../../../../common/app_theme.dart';
+import '../../../../common/widgets/color_picker.dart';
 
 class WidgetThemeSection extends StatefulWidget {
-  const WidgetThemeSection({super.key});
+  final WidgetSettings? settings;
+  final Future<void> Function(WidgetSettings next)? onChanged;
+
+  const WidgetThemeSection({super.key, this.settings, this.onChanged});
 
   @override
   State<WidgetThemeSection> createState() => _WidgetThemeSectionState();
@@ -17,10 +21,14 @@ class _WidgetThemeSectionState extends State<WidgetThemeSection> {
   WidgetSettingsRepository? _repo;
   WidgetSettings _settings = const WidgetSettings();
 
+  WidgetSettings get _effectiveSettings => widget.settings ?? _settings;
+
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.settings == null) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -34,6 +42,10 @@ class _WidgetThemeSectionState extends State<WidgetThemeSection> {
   }
 
   Future<void> _update(WidgetSettings next) async {
+    if (widget.onChanged != null) {
+      await widget.onChanged!(next);
+      return;
+    }
     setState(() => _settings = next);
     await _repo?.save(next);
     await WidgetService.instance.applyWidgetSettings(next);
@@ -42,6 +54,7 @@ class _WidgetThemeSectionState extends State<WidgetThemeSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final current = _effectiveSettings;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -61,11 +74,10 @@ class _WidgetThemeSectionState extends State<WidgetThemeSection> {
           subtitle: const Text(
             'Use the same color palette and light/dark mode as the app',
           ),
-          value: _settings.widgetFollowAppTheme,
-          onChanged: (v) =>
-              _update(_settings.copyWith(widgetFollowAppTheme: v)),
+          value: current.widgetFollowAppTheme,
+          onChanged: (v) => _update(current.copyWith(widgetFollowAppTheme: v)),
         ),
-        if (!_settings.widgetFollowAppTheme) ...[
+        if (!current.widgetFollowAppTheme) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Wrap(
@@ -78,12 +90,35 @@ class _WidgetThemeSectionState extends State<WidgetThemeSection> {
                         ThemeController.instance.isDynamicSupported,
                   )
                   .map((t) {
-                    final selected = _settings.widgetThemeType == t.name;
+                    final selected = current.widgetThemeType == t.name;
                     return ChoiceChip(
+                      avatar: t == AppThemeType.custom
+                          ? CircleAvatar(
+                              backgroundColor: Color(current.widgetCustomColor),
+                            )
+                          : null,
                       label: Text(t.label),
                       selected: selected,
-                      onSelected: (_) =>
-                          _update(_settings.copyWith(widgetThemeType: t.name)),
+                      onSelected: (_) async {
+                        if (t == AppThemeType.custom) {
+                          final picked = await showColorPicker(
+                            context,
+                            color: Color(current.widgetCustomColor),
+                          );
+                          if (picked != null) {
+                            await _update(
+                              current.copyWith(
+                                widgetThemeType: t.name,
+                                widgetCustomColor: picked.toARGB32(),
+                              ),
+                            );
+                          }
+                          return;
+                        }
+                        await _update(
+                          current.copyWith(widgetThemeType: t.name),
+                        );
+                      },
                     );
                   })
                   .toList(),
@@ -99,10 +134,10 @@ class _WidgetThemeSectionState extends State<WidgetThemeSection> {
                   ButtonSegment(value: 'light', label: Text('Light')),
                   ButtonSegment(value: 'dark', label: Text('Dark')),
                 ],
-                selected: {_settings.widgetThemeMode},
+                selected: {current.widgetThemeMode},
                 onSelectionChanged: (sel) {
                   if (sel.isNotEmpty) {
-                    _update(_settings.copyWith(widgetThemeMode: sel.first));
+                    _update(current.copyWith(widgetThemeMode: sel.first));
                   }
                 },
               ),

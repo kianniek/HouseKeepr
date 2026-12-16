@@ -148,11 +148,11 @@ class CoffeeWidget : AppWidgetProvider() {
 
             if (compact) {
                 return RemoteViews(context.packageName, R.layout.coffee_widget_compact).apply {
-                    WidgetThemeHelper.applyRoundedBackground(this, R.id.coffee_root, palette.surface)
-                    setTextColor(R.id.coffee_recipe_title, palette.onSurface)
-                    setTextColor(R.id.coffee_recipe_subtitle, palette.onSurfaceVariant)
-                    WidgetThemeHelper.applyRoundedBackground(this, R.id.coffee_spin_status, palette.primary)
-                    setTextColor(R.id.coffee_spin_status, palette.onPrimary)
+                    WidgetThemeHelper.applyRoundedBackground(this, R.id.coffee_root, palette.surface, palette.surfaceRes)
+                    WidgetThemeHelper.applyTextColor(this, R.id.coffee_recipe_title, palette.onSurface, palette.onSurfaceRes)
+                    WidgetThemeHelper.applyTextColor(this, R.id.coffee_recipe_subtitle, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
+                    WidgetThemeHelper.applyRoundedBackground(this, R.id.coffee_spin_status, palette.primary, palette.primaryRes)
+                    WidgetThemeHelper.applyTextColor(this, R.id.coffee_spin_status, palette.onPrimary, palette.onPrimaryRes)
 
                     val recipeName = data.optString(
                         "displayName",
@@ -188,14 +188,15 @@ class CoffeeWidget : AppWidgetProvider() {
             }
 
             return RemoteViews(context.packageName, R.layout.coffee_widget).apply {
-                WidgetThemeHelper.applyRoundedBackground(this, R.id.coffee_root, palette.surface)
-                setTextColor(R.id.coffee_title, palette.onSurfaceVariant)
+                WidgetThemeHelper.applyRoundedBackground(this, R.id.coffee_root, palette.surface, palette.surfaceRes)
+                WidgetThemeHelper.applyTextColor(this, R.id.coffee_title, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
                 setTextViewText(R.id.coffee_title, context.getString(R.string.coffee_what_to_brew))
-                setTextColor(R.id.coffee_arrow, palette.primary)
-                WidgetThemeHelper.applyRoundedBackground(this, R.id.coffee_spin_status, palette.primary)
-                setTextColor(R.id.coffee_spin_status, palette.onPrimary)
-                setTextColor(R.id.coffee_recipe_title, palette.onSurface)
-                setTextColor(R.id.coffee_recipe_subtitle, palette.onSurfaceVariant)
+                WidgetThemeHelper.applyTextColor(this, R.id.coffee_arrow, palette.primary, palette.primaryRes)
+                WidgetThemeHelper.applyRoundedBackground(this, R.id.coffee_spin_status, palette.primary, palette.primaryRes)
+                WidgetThemeHelper.applyTextColor(this, R.id.coffee_spin_status, palette.onPrimary, palette.onPrimaryRes)
+                WidgetThemeHelper.applyTextColor(this, R.id.coffee_recipe_title, palette.onSurface, palette.onSurfaceRes)
+                WidgetThemeHelper.applyTextColor(this, R.id.coffee_recipe_subtitle, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
+                WidgetThemeHelper.applyTextColor(this, R.id.coffee_reset, palette.primary, palette.primaryRes)
                 setTextViewText(R.id.coffee_reset, context.getString(R.string.spin_again))
                 setViewVisibility(
                     R.id.coffee_idle_state,

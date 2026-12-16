@@ -28,6 +28,10 @@ void main() {
       expect(initial.shoppingShowItemCount, isTrue);
       expect(initial.coffeeIncludeCustomRecipes, isTrue);
       expect(initial.coffeeShowSubtitle, isTrue);
+      expect(initial.widgetFollowAppTheme, isTrue);
+      expect(initial.widgetThemeType, 'orange');
+      expect(initial.widgetThemeMode, 'system');
+      expect(initial.widgetCustomColor, WidgetSettings.defaultCustomColor);
 
       final updated = initial.copyWith(
         pillHideUnusedToggles: true,
@@ -37,6 +41,10 @@ void main() {
         shoppingShowItemCount: false,
         coffeeIncludeCustomRecipes: false,
         coffeeShowSubtitle: false,
+        widgetFollowAppTheme: false,
+        widgetThemeType: 'custom',
+        widgetThemeMode: 'dark',
+        widgetCustomColor: 0xFF123456,
       );
       await repo.save(updated);
 
@@ -48,6 +56,10 @@ void main() {
       expect(reloaded.shoppingShowItemCount, isFalse);
       expect(reloaded.coffeeIncludeCustomRecipes, isFalse);
       expect(reloaded.coffeeShowSubtitle, isFalse);
+      expect(reloaded.widgetFollowAppTheme, isFalse);
+      expect(reloaded.widgetThemeType, 'custom');
+      expect(reloaded.widgetThemeMode, 'dark');
+      expect(reloaded.widgetCustomColor, 0xFF123456);
     });
   });
 

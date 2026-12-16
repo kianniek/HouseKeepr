@@ -130,11 +130,13 @@ class ShoppingListRemoteViewsFactory(
         views.setTextViewText(R.id.item_name, item.name)
 
         // Apply checked styling: lighter text + strikethrough
+        val palette = WidgetThemeHelper.resolve(context)
         if (item.checked) {
             views.setImageViewResource(
                 R.id.item_tick,
                 R.drawable.ic_checkbox_checked
             )
+            WidgetThemeHelper.applyImageTint(views, R.id.item_tick, palette.primary, palette.primaryRes)
             // Lighter text color for checked items
             views.setTextColor(R.id.item_name, checkedTextColor)
             // Strikethrough via paint flags
@@ -147,8 +149,9 @@ class ShoppingListRemoteViewsFactory(
                 R.id.item_tick,
                 R.drawable.ic_checkbox_unchecked
             )
+            WidgetThemeHelper.applyImageTint(views, R.id.item_tick, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
             // Normal text color
-            views.setTextColor(R.id.item_name, normalTextColor)
+            WidgetThemeHelper.applyTextColor(views, R.id.item_name, normalTextColor, palette.onSurfaceRes)
             // Clear strikethrough
             views.setInt(
                 R.id.item_name, "setPaintFlags",
@@ -158,7 +161,6 @@ class ShoppingListRemoteViewsFactory(
 
         // Quantity badge: hidden when qty <= 1, shown otherwise
         if (item.quantity > 1.0) {
-            val palette = WidgetThemeHelper.resolve(context)
             val qtyText = if (item.quantity % 1.0 == 0.0) {
                 item.quantity.toInt().toString()
             } else {
@@ -166,14 +168,8 @@ class ShoppingListRemoteViewsFactory(
             }
             views.setViewVisibility(R.id.item_quantity_badge, View.VISIBLE)
             views.setTextViewText(R.id.item_quantity_badge, qtyText)
-            views.setTextColor(R.id.item_quantity_badge, palette.onPrimary)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                views.setColorStateList(
-                    R.id.item_quantity_badge,
-                    "setBackgroundTintList",
-                    ColorStateList.valueOf(palette.primary)
-                )
-            }
+            WidgetThemeHelper.applyTextColor(views, R.id.item_quantity_badge, palette.onPrimary, palette.onPrimaryRes)
+            WidgetThemeHelper.applyRoundedBackground(views, R.id.item_quantity_badge, palette.primary, palette.primaryRes)
         } else {
             views.setViewVisibility(R.id.item_quantity_badge, View.GONE)
         }

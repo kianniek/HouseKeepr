@@ -77,4 +77,27 @@ void main() {
     expect(controller.lightScheme.primary, equals(lightDyn.primary));
     expect(controller.darkScheme.primary, equals(darkDyn.primary));
   });
+
+  test('ThemeController persists custom seed color per user', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = ThemeController.instance;
+    await controller.load(userId: 'userCustom');
+
+    const teal = Color(0xFF008080);
+    await controller.setCustomColor(teal);
+
+    expect(controller.currentTheme, AppThemeType.custom);
+    expect(controller.customColor.toARGB32(), teal.toARGB32());
+    expect(
+      controller.lightScheme.primary.toARGB32(),
+      AppThemePalette.schemeFromSeed(teal, Brightness.light).primary.toARGB32(),
+    );
+
+    await controller.setUserId('otherUser');
+    expect(controller.currentTheme, AppThemeType.orange);
+
+    await controller.setUserId('userCustom');
+    expect(controller.currentTheme, AppThemeType.custom);
+    expect(controller.customColor.toARGB32(), teal.toARGB32());
+  });
 }

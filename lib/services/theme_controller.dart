@@ -14,6 +14,8 @@ import 'widget_service.dart';
 class ThemeController extends ChangeNotifier {
   static const String _prefsKey = 'app_theme_type';
   static const String _modePrefsKey = 'app_theme_mode';
+  static const String _customColorPrefsKey = 'app_custom_color';
+  static const int defaultCustomColorValue = 0xFFF68801;
   static const MethodChannel _shortcutsChannel = MethodChannel(
     'housekeepr/shortcuts',
   );
@@ -25,6 +27,7 @@ class ThemeController extends ChangeNotifier {
   String? _userId;
   AppThemeType _current = AppThemeType.orange;
   ThemeMode _themeMode = ThemeMode.system;
+  Color _customColor = const Color(defaultCustomColorValue);
   ColorScheme? _rawDynamicLight;
   ColorScheme? _rawDynamicDark;
   ColorScheme? _dynamicLightScheme;
@@ -32,6 +35,7 @@ class ThemeController extends ChangeNotifier {
 
   AppThemeType get currentTheme => _current;
   ThemeMode get themeMode => _themeMode;
+  Color get customColor => _customColor;
   String? get userId => _userId;
   bool get isDynamicSupported =>
       _dynamicLightScheme != null && _dynamicDarkScheme != null;
@@ -42,6 +46,9 @@ class ThemeController extends ChangeNotifier {
       _userId == null ? _prefsKey : '${_prefsKey}_$_userId';
   String get _scopedModeKey =>
       _userId == null ? _modePrefsKey : '${_modePrefsKey}_$_userId';
+  String get _scopedCustomColorKey => _userId == null
+      ? _customColorPrefsKey
+      : '${_customColorPrefsKey}_$_userId';
 
   Future<void> load({String? userId}) async {
     _userId = userId;
@@ -73,6 +80,11 @@ class ThemeController extends ChangeNotifier {
             orElse: () => ThemeMode.system,
           )
         : ThemeMode.system;
+
+    final customVal = _prefs?.getInt(_scopedCustomColorKey);
+    _customColor = customVal != null
+        ? Color(customVal)
+        : const Color(defaultCustomColorValue);
   }
 
   Future<void> setTheme(AppThemeType type) async {
@@ -80,6 +92,18 @@ class ThemeController extends ChangeNotifier {
     _current = type;
     _prefs ??= await SharedPreferences.getInstance();
     await _prefs?.setString(_scopedThemeKey, type.name);
+    notifyListeners();
+    _syncToWidgets();
+  }
+
+  Future<void> setCustomColor(Color color) async {
+    _customColor = color;
+    _current = AppThemeType.custom;
+    _prefs ??= await SharedPreferences.getInstance();
+    await Future.wait([
+      _prefs!.setInt(_scopedCustomColorKey, color.toARGB32()),
+      _prefs!.setString(_scopedThemeKey, AppThemeType.custom.name),
+    ]);
     notifyListeners();
     _syncToWidgets();
   }
@@ -131,17 +155,20 @@ class ThemeController extends ChangeNotifier {
     _rawDynamicDark = dark;
     _dynamicLightScheme = light?.harmonizedWithPrimary();
     _dynamicDarkScheme = dark?.harmonizedWithPrimary();
-    if (_current == AppThemeType.dynamic) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_current == AppThemeType.dynamic) {
         notifyListeners();
-        _syncToWidgets();
-      });
-    }
+      }
+      _syncToWidgets();
+    });
   }
 
   ColorScheme get lightScheme {
     if (_current == AppThemeType.dynamic && _dynamicLightScheme != null) {
       return _dynamicLightScheme!;
+    }
+    if (_current == AppThemeType.custom) {
+      return AppThemePalette.schemeFromSeed(_customColor, Brightness.light);
     }
     return AppThemePalette.forType(
       _current,
@@ -151,6 +178,9 @@ class ThemeController extends ChangeNotifier {
   ColorScheme get darkScheme {
     if (_current == AppThemeType.dynamic && _dynamicDarkScheme != null) {
       return _dynamicDarkScheme!;
+    }
+    if (_current == AppThemeType.custom) {
+      return AppThemePalette.schemeFromSeed(_customColor, Brightness.dark);
     }
     return AppThemePalette.forType(
       _current,

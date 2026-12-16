@@ -126,9 +126,11 @@ class PillWidget : AppWidgetProvider() {
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.pill_widget)
             val palette = WidgetThemeHelper.resolve(context)
-            WidgetThemeHelper.applyRoundedBackground(views, R.id.pill_widget_root, palette.surface)
-            views.setTextColor(R.id.pill_widget_title, palette.onSurface)
-            views.setTextColor(R.id.pill_empty_text, palette.onSurfaceVariant)
+            WidgetThemeHelper.applyRoundedBackground(views, R.id.pill_widget_root, palette.surface, palette.surfaceRes)
+            WidgetThemeHelper.applyTextColor(views, R.id.pill_widget_title, palette.onSurface, palette.onSurfaceRes)
+            WidgetThemeHelper.applyTextColor(views, R.id.pill_empty_text, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
+            WidgetThemeHelper.applySwitchTint(views, R.id.switch_morning, palette)
+            WidgetThemeHelper.applySwitchTint(views, R.id.switch_evening, palette)
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val widgetData = PillWidgetScheduler.resolveTodayData(context)
 

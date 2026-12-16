@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Brightness, ThemeMode;
+import 'package:flutter/material.dart' show Brightness, Color, ThemeMode;
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/widget_settings.dart';
@@ -153,6 +153,7 @@ class WidgetService {
       final useDynamic =
           resolvedThemeName == AppThemeType.dynamic.name &&
           controller.isDynamicSupported;
+      final useCustom = resolvedThemeName == AppThemeType.custom.name;
       final Map<String, int> lightColors;
       final Map<String, int> darkColors;
       if (useDynamic) {
@@ -162,6 +163,16 @@ class WidgetService {
         darkColors = AppThemePalette.widgetColorsMapFromScheme(
           controller.dynamicDarkScheme!,
         );
+      } else if (useCustom) {
+        final seed = settings.widgetFollowAppTheme
+            ? controller.customColor
+            : Color(settings.widgetCustomColor);
+        lightColors = AppThemePalette.widgetColorsMapFromScheme(
+          AppThemePalette.schemeFromSeed(seed, Brightness.light),
+        );
+        darkColors = AppThemePalette.widgetColorsMapFromScheme(
+          AppThemePalette.schemeFromSeed(seed, Brightness.dark),
+        );
       } else {
         final palette = AppThemePalette.forName(resolvedThemeName);
         lightColors = palette.toWidgetColorsMap(Brightness.light);
@@ -169,6 +180,10 @@ class WidgetService {
       }
 
       await Future.wait([
+        HomeWidget.saveWidgetData<String>(
+          'widget_theme_type',
+          resolvedThemeName,
+        ),
         HomeWidget.saveWidgetData<String>(
           'widget_theme_mode',
           resolvedModeName,

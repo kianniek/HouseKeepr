@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../generated/app_localizations.dart';
 import '../../../services/theme_controller.dart';
 import '../app_theme.dart';
+import 'color_picker.dart';
 
 Future<void> showThemePickerSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -81,6 +82,11 @@ class ThemePickerSheet extends StatelessWidget {
                         scheme = Theme.of(context).brightness == Brightness.dark
                             ? controller.dynamicDarkScheme!
                             : controller.dynamicLightScheme!;
+                      } else if (t == AppThemeType.custom) {
+                        scheme = AppThemePalette.schemeFromSeed(
+                          controller.customColor,
+                          Theme.of(context).brightness,
+                        );
                       } else {
                         final palette = AppThemePalette.forType(t);
                         scheme = Theme.of(context).brightness == Brightness.dark
@@ -93,8 +99,40 @@ class ThemePickerSheet extends StatelessWidget {
                       return ListTile(
                         leading: ThemePreviewRow(scheme: scheme),
                         title: Text(label),
-                        trailing: selected ? const Icon(Icons.check) : null,
+                        trailing: t == AppThemeType.custom
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.colorize_outlined),
+                                    tooltip: 'Pick custom color',
+                                    onPressed: () async {
+                                      final picked = await showColorPicker(
+                                        context,
+                                        color: controller.customColor,
+                                      );
+                                      if (picked != null) {
+                                        await controller.setCustomColor(picked);
+                                      }
+                                    },
+                                  ),
+                                  if (selected) const Icon(Icons.check),
+                                ],
+                              )
+                            : (selected ? const Icon(Icons.check) : null),
                         onTap: () async {
+                          if (t == AppThemeType.custom) {
+                            final navigator = Navigator.of(context);
+                            final picked = await showColorPicker(
+                              context,
+                              color: controller.customColor,
+                            );
+                            if (picked != null) {
+                              await controller.setCustomColor(picked);
+                              navigator.maybePop();
+                            }
+                            return;
+                          }
                           final navigator = Navigator.of(context);
                           await controller.setTheme(t);
                           navigator.maybePop();

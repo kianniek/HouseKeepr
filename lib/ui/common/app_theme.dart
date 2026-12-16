@@ -1,7 +1,15 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 
-enum AppThemeType { orange, strawberry, blueberry, lime, grape, dynamic }
+enum AppThemeType {
+  orange,
+  strawberry,
+  blueberry,
+  lime,
+  grape,
+  dynamic,
+  custom,
+}
 
 /// Harmonizes semantic error tokens on Flutter's [ColorScheme] toward [primary].
 extension FlutterColorSchemeHarmonization on ColorScheme {
@@ -86,6 +94,8 @@ extension AppThemeTypeX on AppThemeType {
         return 'Grape';
       case AppThemeType.dynamic:
         return 'Wallpaper';
+      case AppThemeType.custom:
+        return 'Custom';
     }
   }
 }
@@ -310,11 +320,19 @@ class AppThemePalette {
   /// Lookup palette by enum name, falling back to [AppThemeType.orange].
   static AppThemePalette forName(String? name) => forType(typeFromName(name));
 
+  /// Generates a harmonized Material 3 [ColorScheme] from an arbitrary [seed].
+  static ColorScheme schemeFromSeed(Color seed, Brightness brightness) {
+    return ColorScheme.fromSeed(
+      seedColor: seed,
+      brightness: brightness,
+    ).harmonizedWithPrimary();
+  }
+
   /// Exports ARGB color integers from an arbitrary [ColorScheme] for Android widgets.
   static Map<String, int> widgetColorsMapFromScheme(ColorScheme scheme) {
     return {
-      'surface': scheme.surface.toARGB32(),
-      'surfaceContainer': scheme.surfaceContainerHighest.toARGB32(),
+      'surface': scheme.surfaceContainer.toARGB32(),
+      'surfaceContainer': scheme.surfaceContainerHigh.toARGB32(),
       'onSurface': scheme.onSurface.toARGB32(),
       'onSurfaceVariant': scheme.onSurfaceVariant.toARGB32(),
       'primary': scheme.primary.toARGB32(),

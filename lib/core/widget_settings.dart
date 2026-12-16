@@ -12,6 +12,9 @@ class WidgetSettings {
   final bool widgetFollowAppTheme;
   final String widgetThemeType;
   final String widgetThemeMode;
+  final int widgetCustomColor;
+
+  static const int defaultCustomColor = 0xFFF68801;
 
   const WidgetSettings({
     this.pillHideUnusedToggles = false,
@@ -24,6 +27,7 @@ class WidgetSettings {
     this.widgetFollowAppTheme = true,
     this.widgetThemeType = 'orange',
     this.widgetThemeMode = 'system',
+    this.widgetCustomColor = defaultCustomColor,
   });
 
   WidgetSettings copyWith({
@@ -37,6 +41,7 @@ class WidgetSettings {
     bool? widgetFollowAppTheme,
     String? widgetThemeType,
     String? widgetThemeMode,
+    int? widgetCustomColor,
   }) {
     return WidgetSettings(
       pillHideUnusedToggles:
@@ -52,6 +57,7 @@ class WidgetSettings {
       widgetFollowAppTheme: widgetFollowAppTheme ?? this.widgetFollowAppTheme,
       widgetThemeType: widgetThemeType ?? this.widgetThemeType,
       widgetThemeMode: widgetThemeMode ?? this.widgetThemeMode,
+      widgetCustomColor: widgetCustomColor ?? this.widgetCustomColor,
     );
   }
 }
@@ -69,6 +75,7 @@ class WidgetSettingsRepository {
   static const String widgetFollowAppThemeKey = 'widget_follow_app_theme_v1';
   static const String widgetThemeTypeKey = 'widget_theme_type_v1';
   static const String widgetThemeModeKey = 'widget_theme_mode_v1';
+  static const String widgetCustomColorKey = 'widget_custom_color_v1';
 
   final SharedPreferences prefs;
 
@@ -87,6 +94,9 @@ class WidgetSettingsRepository {
       widgetFollowAppTheme: prefs.getBool(widgetFollowAppThemeKey) ?? true,
       widgetThemeType: prefs.getString(widgetThemeTypeKey) ?? 'orange',
       widgetThemeMode: prefs.getString(widgetThemeModeKey) ?? 'system',
+      widgetCustomColor:
+          prefs.getInt(widgetCustomColorKey) ??
+          WidgetSettings.defaultCustomColor,
     );
   }
 
@@ -105,6 +115,7 @@ class WidgetSettingsRepository {
       prefs.setBool(widgetFollowAppThemeKey, settings.widgetFollowAppTheme),
       prefs.setString(widgetThemeTypeKey, settings.widgetThemeType),
       prefs.setString(widgetThemeModeKey, settings.widgetThemeMode),
+      prefs.setInt(widgetCustomColorKey, settings.widgetCustomColor),
     ]);
   }
 }

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../../core/widget_settings.dart';
 import '../../../../../services/widget_service.dart';
+import 'widget_theme_section.dart';
 
 typedef WidgetSettingsBuilder =
     List<Widget> Function(
@@ -105,7 +106,14 @@ class _SingleWidgetSettingsScaffoldState
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              children: widget.builder(context, _settings, _updateSettings),
+              children: [
+                ...widget.builder(context, _settings, _updateSettings),
+                const Divider(height: 1),
+                WidgetThemeSection(
+                  settings: _settings,
+                  onChanged: _updateSettings,
+                ),
+              ],
             ),
       bottomNavigationBar: isWidgetConfig && !_loading
           ? SafeArea(
