@@ -636,4 +636,151 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refresh => 'Refresh';
+
+  @override
+  String get deleteMedicationTitle => 'Delete Medication?';
+
+  @override
+  String deleteMedicationConfirm(String name) {
+    return 'Are you sure you want to delete \"$name\"? This will cancel all upcoming reminders.';
+  }
+
+  @override
+  String get widgetSettings => 'Widget Settings';
+
+  @override
+  String get syncWidget => 'Sync Widget';
+
+  @override
+  String get widgetRefreshed => 'Widget refreshed!';
+
+  @override
+  String get testNotificationAction => 'Test Notification';
+
+  @override
+  String get addMedication => 'Add Medication';
+
+  @override
+  String get editMedication => 'Edit Medication';
+
+  @override
+  String get todaysSchedule => 'Today\'s Schedule';
+
+  @override
+  String get medicationsTab => 'Medications';
+
+  @override
+  String get medicationNameLabel => 'Medication Name *';
+
+  @override
+  String get medicationNameHint => 'e.g. Vitamin D, Metformin';
+
+  @override
+  String get medicationNameRequired => 'Name is required';
+
+  @override
+  String get dosageOptionalLabel => 'Dosage (optional)';
+
+  @override
+  String get dosageHint => 'e.g. 1 pill, 500mg, 2 drops';
+
+  @override
+  String get scheduleAndRecurrence => 'Schedule & Recurrence';
+
+  @override
+  String get recurrenceDaily => 'Daily';
+
+  @override
+  String get recurrenceDaysOfWeek => 'Days of Week';
+
+  @override
+  String get recurrenceInterval => 'Interval';
+
+  @override
+  String get notificationTimes => 'Notification Times';
+
+  @override
+  String get addTime => 'Add Time';
+
+  @override
+  String get testButton => 'Test';
+
+  @override
+  String get testNotificationSent => 'Test notification sent';
+
+  @override
+  String get saveChanges => 'Save Changes';
+
+  @override
+  String get addNotificationTimeError =>
+      'Please add at least one notification time.';
+
+  @override
+  String get pillWidgetTitleLabel => 'Pill Widget Title';
+
+  @override
+  String get titleLabel => 'Title';
+
+  @override
+  String get pillWidgetTitleHint => 'Leave empty to hide header';
+
+  @override
+  String get hideUnusedToggles => 'Hide unused toggles';
+
+  @override
+  String get hideUnusedTogglesSubtitle =>
+      'Only show Daytime or Evening when doses are scheduled for that slot';
+
+  @override
+  String get widgetTitleSetting => 'Widget title';
+
+  @override
+  String get hiddenLabel => 'Hidden';
+
+  @override
+  String get showDoseCount => 'Show dose count';
+
+  @override
+  String get showDoseCountSubtitle =>
+      'Display scheduled dose count next to each switch';
+
+  @override
+  String get bulkImportMode => 'Bulk Import Mode';
+
+  @override
+  String get bulkImportTasksHint => 'Paste a JSON array of task objects.';
+
+  @override
+  String get copyTemplate => 'Copy Template';
+
+  @override
+  String get templateCopied => 'Template copied to clipboard';
+
+  @override
+  String get taskJsonArrayLabel => 'Task JSON array';
+
+  @override
+  String get confirmAndPreview => 'Confirm & Preview';
+
+  @override
+  String get searchForCity => 'Search for a city';
+
+  @override
+  String get useCurrentLocation => 'Use Current Location';
+
+  @override
+  String get forecastTimes => 'Forecast times';
+
+  @override
+  String get showMultipleUpcomingTimes => 'Show multiple upcoming times';
+
+  @override
+  String get showMultipleUpcomingTimesSubtitle =>
+      'Display up to three forecasts on the card';
+
+  @override
+  String get noTargetTimesSelected => 'No target times selected.';
+
+  @override
+  String get apply => 'Apply';
 }

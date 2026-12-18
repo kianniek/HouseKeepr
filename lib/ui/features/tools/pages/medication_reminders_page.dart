@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:housekeepr/generated/app_localizations.dart';
 import 'package:housekeepr/models/medication.dart';
 import 'package:housekeepr/repositories/local_medication_repository.dart';
 import 'package:housekeepr/services/app_haptics.dart';
@@ -181,25 +182,26 @@ class _MedicationRemindersPageState extends State<MedicationRemindersPage>
   Future<void> _onDeleteMedication(Medication med) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Medication?'),
-        content: Text(
-          'Are you sure you want to delete "${med.name}"? This will cancel all upcoming reminders.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+      builder: (ctx) {
+        final l10n = AppLocalizations.of(ctx);
+        return AlertDialog(
+          title: Text(l10n.deleteMedicationTitle),
+          content: Text(l10n.deleteMedicationConfirm(med.name)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel),
             ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+              ),
+              child: Text(l10n.delete),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed == true) {
@@ -288,7 +290,7 @@ class _MedicationRemindersPageState extends State<MedicationRemindersPage>
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.tune),
-              title: const Text('Widget Settings'),
+              title: Text(AppLocalizations.of(ctx).widgetSettings),
               subtitle: const Text(
                 'Hide unused toggles, customize title & dose counts',
               ),
@@ -335,12 +337,16 @@ class _MedicationRemindersPageState extends State<MedicationRemindersPage>
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Sync Widget'),
+                    label: Text(AppLocalizations.of(ctx).syncWidget),
                     onPressed: () {
                       Navigator.pop(ctx);
                       _syncWidget();
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Widget refreshed!')),
+                        SnackBar(
+                          content: Text(
+                            AppLocalizations.of(context).widgetRefreshed,
+                          ),
+                        ),
                       );
                     },
                   ),
@@ -349,7 +355,9 @@ class _MedicationRemindersPageState extends State<MedicationRemindersPage>
                 Expanded(
                   child: FilledButton.icon(
                     icon: const Icon(Icons.notifications_active),
-                    label: const Text('Test Notification'),
+                    label: Text(
+                      AppLocalizations.of(ctx).testNotificationAction,
+                    ),
                     onPressed: () async {
                       Navigator.pop(ctx);
                       await NotificationService.instance
@@ -385,9 +393,10 @@ class _MedicationRemindersPageState extends State<MedicationRemindersPage>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Medication Reminders'),
+        title: Text(l10n.medicationReminders),
         actions: [
           IconButton(
             icon: const Icon(Icons.widgets_outlined),
@@ -397,16 +406,16 @@ class _MedicationRemindersPageState extends State<MedicationRemindersPage>
         ],
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [
-            Tab(text: "Today's Schedule", icon: Icon(Icons.today)),
-            Tab(text: 'Medications', icon: Icon(Icons.medication)),
+          tabs: [
+            Tab(text: l10n.todaysSchedule, icon: const Icon(Icons.today)),
+            Tab(text: l10n.medicationsTab, icon: const Icon(Icons.medication)),
           ],
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openMedicationForm(),
         icon: const Icon(Icons.add),
-        label: const Text('Add Medication'),
+        label: Text(l10n.addMedication),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())

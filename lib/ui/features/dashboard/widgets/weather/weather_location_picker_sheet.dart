@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../../../../core/extensions.dart';
+import '../../../../../../generated/app_localizations.dart';
 import '../../../../../../services/weather_service.dart';
 import '../../../../common/widgets/keyboard_inset_padding.dart';
 import '../weather_card.dart' show WeatherSelection;
@@ -182,10 +183,10 @@ class _WeatherLocationPickerSheetState
                 TextField(
                   controller: _searchController,
                   onChanged: _search,
-                  decoration: const InputDecoration(
-                    labelText: 'Search for a city',
-                    prefixIcon: Icon(Icons.search),
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context).searchForCity,
+                    prefixIcon: const Icon(Icons.search),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 if (_searching)
@@ -208,18 +209,22 @@ class _WeatherLocationPickerSheetState
                 OutlinedButton.icon(
                   onPressed: _useCurrentLocation,
                   icon: const Icon(Icons.my_location),
-                  label: const Text('Use Current Location'),
+                  label: Text(AppLocalizations.of(context).useCurrentLocation),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Forecast times',
+                  AppLocalizations.of(context).forecastTimes,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Show multiple upcoming times'),
-                  subtitle: const Text(
-                    'Display up to three forecasts on the card',
+                  title: Text(
+                    AppLocalizations.of(context).showMultipleUpcomingTimes,
+                  ),
+                  subtitle: Text(
+                    AppLocalizations.of(
+                      context,
+                    ).showMultipleUpcomingTimesSubtitle,
                   ),
                   value: _showMultipleForecasts,
                   onChanged: (value) =>
@@ -227,7 +232,7 @@ class _WeatherLocationPickerSheetState
                 ),
                 const SizedBox(height: 4),
                 if (_times.isEmpty)
-                  const Text('No target times selected.')
+                  Text(AppLocalizations.of(context).noTargetTimesSelected)
                 else
                   Wrap(
                     spacing: 8,
@@ -264,7 +269,7 @@ class _WeatherLocationPickerSheetState
                 TextButton.icon(
                   onPressed: _addTime,
                   icon: const Icon(Icons.add),
-                  label: const Text('Add time'),
+                  label: Text(AppLocalizations.of(context).addTime),
                 ),
                 if (_error != null)
                   Padding(
@@ -288,7 +293,7 @@ class _WeatherLocationPickerSheetState
                         showMultipleForecasts: _showMultipleForecasts,
                       ),
                     ),
-                    child: const Text('Apply'),
+                    child: Text(AppLocalizations.of(context).apply),
                   ),
                 ),
               ],

@@ -1225,6 +1225,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh'**
   String get refresh;
+
+  /// Confirmation dialog title when deleting a medication
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Medication?'**
+  String get deleteMedicationTitle;
+
+  /// Confirmation dialog message when deleting a medication
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete \"{name}\"? This will cancel all upcoming reminders.'**
+  String deleteMedicationConfirm(String name);
+
+  /// List tile title opening home-screen widget settings
+  ///
+  /// In en, this message translates to:
+  /// **'Widget Settings'**
+  String get widgetSettings;
+
+  /// Button label to refresh the home-screen widget
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Widget'**
+  String get syncWidget;
+
+  /// Snackbar after syncing the home-screen widget
+  ///
+  /// In en, this message translates to:
+  /// **'Widget refreshed!'**
+  String get widgetRefreshed;
+
+  /// Button label to send a test notification
+  ///
+  /// In en, this message translates to:
+  /// **'Test Notification'**
+  String get testNotificationAction;
+
+  /// Button/sheet title to add a medication
+  ///
+  /// In en, this message translates to:
+  /// **'Add Medication'**
+  String get addMedication;
+
+  /// Sheet title to edit an existing medication
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Medication'**
+  String get editMedication;
+
+  /// Tab title showing today's medication schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Schedule'**
+  String get todaysSchedule;
+
+  /// Tab title listing all medications
+  ///
+  /// In en, this message translates to:
+  /// **'Medications'**
+  String get medicationsTab;
+
+  /// Input label for medication name
+  ///
+  /// In en, this message translates to:
+  /// **'Medication Name *'**
+  String get medicationNameLabel;
+
+  /// Input hint for medication name
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Vitamin D, Metformin'**
+  String get medicationNameHint;
+
+  /// Validation message when medication name is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Name is required'**
+  String get medicationNameRequired;
+
+  /// Input label for optional dosage
+  ///
+  /// In en, this message translates to:
+  /// **'Dosage (optional)'**
+  String get dosageOptionalLabel;
+
+  /// Input hint for dosage
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 1 pill, 500mg, 2 drops'**
+  String get dosageHint;
+
+  /// Section title in medication form
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule & Recurrence'**
+  String get scheduleAndRecurrence;
+
+  /// Daily recurrence option
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get recurrenceDaily;
+
+  /// Specific days of week recurrence option
+  ///
+  /// In en, this message translates to:
+  /// **'Days of Week'**
+  String get recurrenceDaysOfWeek;
+
+  /// Interval days recurrence option
+  ///
+  /// In en, this message translates to:
+  /// **'Interval'**
+  String get recurrenceInterval;
+
+  /// Section title for notification times
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Times'**
+  String get notificationTimes;
+
+  /// Button/chip to add a reminder time
+  ///
+  /// In en, this message translates to:
+  /// **'Add Time'**
+  String get addTime;
+
+  /// Short button label to test notification
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get testButton;
+
+  /// Snackbar after sending a test notification
+  ///
+  /// In en, this message translates to:
+  /// **'Test notification sent'**
+  String get testNotificationSent;
+
+  /// Submit button label when editing an item
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes'**
+  String get saveChanges;
+
+  /// Validation snackbar when no notification time is set
+  ///
+  /// In en, this message translates to:
+  /// **'Please add at least one notification time.'**
+  String get addNotificationTimeError;
+
+  /// Dialog title for editing pill widget header
+  ///
+  /// In en, this message translates to:
+  /// **'Pill Widget Title'**
+  String get pillWidgetTitleLabel;
+
+  /// Generic title input label
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get titleLabel;
+
+  /// Hint for pill widget title input
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to hide header'**
+  String get pillWidgetTitleHint;
+
+  /// Setting title to hide empty pill widget slots
+  ///
+  /// In en, this message translates to:
+  /// **'Hide unused toggles'**
+  String get hideUnusedToggles;
+
+  /// Setting subtitle for hiding unused pill widget toggles
+  ///
+  /// In en, this message translates to:
+  /// **'Only show Daytime or Evening when doses are scheduled for that slot'**
+  String get hideUnusedTogglesSubtitle;
+
+  /// List tile title for widget title setting
+  ///
+  /// In en, this message translates to:
+  /// **'Widget title'**
+  String get widgetTitleSetting;
+
+  /// Label shown when an optional title is hidden
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get hiddenLabel;
+
+  /// Setting title to display dose count on pill widget
+  ///
+  /// In en, this message translates to:
+  /// **'Show dose count'**
+  String get showDoseCount;
+
+  /// Setting subtitle for showing dose count
+  ///
+  /// In en, this message translates to:
+  /// **'Display scheduled dose count next to each switch'**
+  String get showDoseCountSubtitle;
+
+  /// Sheet title for JSON task bulk import
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk Import Mode'**
+  String get bulkImportMode;
+
+  /// Instruction text for JSON task bulk import
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a JSON array of task objects.'**
+  String get bulkImportTasksHint;
+
+  /// Button to copy JSON task template
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Template'**
+  String get copyTemplate;
+
+  /// Snackbar after copying template
+  ///
+  /// In en, this message translates to:
+  /// **'Template copied to clipboard'**
+  String get templateCopied;
+
+  /// Label for task JSON text field
+  ///
+  /// In en, this message translates to:
+  /// **'Task JSON array'**
+  String get taskJsonArrayLabel;
+
+  /// Button to parse and preview bulk imported tasks
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm & Preview'**
+  String get confirmAndPreview;
+
+  /// Input label for weather city search
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a city'**
+  String get searchForCity;
+
+  /// Button to use GPS location for weather
+  ///
+  /// In en, this message translates to:
+  /// **'Use Current Location'**
+  String get useCurrentLocation;
+
+  /// Section title in weather picker sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Forecast times'**
+  String get forecastTimes;
+
+  /// Switch title in weather picker sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Show multiple upcoming times'**
+  String get showMultipleUpcomingTimes;
+
+  /// Switch subtitle in weather picker sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Display up to three forecasts on the card'**
+  String get showMultipleUpcomingTimesSubtitle;
+
+  /// Empty state text when no weather times are selected
+  ///
+  /// In en, this message translates to:
+  /// **'No target times selected.'**
+  String get noTargetTimesSelected;
+
+  /// Generic apply button label
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get apply;
 }
 
 class _AppLocalizationsDelegate

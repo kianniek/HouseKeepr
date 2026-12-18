@@ -636,4 +636,150 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get refresh => 'Vernieuwen';
+
+  @override
+  String get deleteMedicationTitle => 'Medicatie verwijderen?';
+
+  @override
+  String deleteMedicationConfirm(String name) {
+    return 'Weet je zeker dat je \"$name\" wilt verwijderen? Alle aankomende herinneringen worden geannuleerd.';
+  }
+
+  @override
+  String get widgetSettings => 'Widgetinstellingen';
+
+  @override
+  String get syncWidget => 'Widget synchroniseren';
+
+  @override
+  String get widgetRefreshed => 'Widget vernieuwd!';
+
+  @override
+  String get testNotificationAction => 'Testmelding';
+
+  @override
+  String get addMedication => 'Medicatie toevoegen';
+
+  @override
+  String get editMedication => 'Medicatie bewerken';
+
+  @override
+  String get todaysSchedule => 'Planning van vandaag';
+
+  @override
+  String get medicationsTab => 'Medicijnen';
+
+  @override
+  String get medicationNameLabel => 'Naam van medicatie *';
+
+  @override
+  String get medicationNameHint => 'bijv. Vitamine D, Metformine';
+
+  @override
+  String get medicationNameRequired => 'Naam is verplicht';
+
+  @override
+  String get dosageOptionalLabel => 'Dosering (optioneel)';
+
+  @override
+  String get dosageHint => 'bijv. 1 pil, 500mg, 2 druppels';
+
+  @override
+  String get scheduleAndRecurrence => 'Schema & herhaling';
+
+  @override
+  String get recurrenceDaily => 'Dagelijks';
+
+  @override
+  String get recurrenceDaysOfWeek => 'Dagen van de week';
+
+  @override
+  String get recurrenceInterval => 'Interval';
+
+  @override
+  String get notificationTimes => 'Meldingstijden';
+
+  @override
+  String get addTime => 'Tijd toevoegen';
+
+  @override
+  String get testButton => 'Testen';
+
+  @override
+  String get testNotificationSent => 'Testmelding verzonden';
+
+  @override
+  String get saveChanges => 'Wijzigingen opslaan';
+
+  @override
+  String get addNotificationTimeError => 'Voeg minimaal één meldingstijd toe.';
+
+  @override
+  String get pillWidgetTitleLabel => 'Titel pillenwidget';
+
+  @override
+  String get titleLabel => 'Titel';
+
+  @override
+  String get pillWidgetTitleHint => 'Laat leeg om koptekst te verbergen';
+
+  @override
+  String get hideUnusedToggles => 'Ongebruikte schakelaars verbergen';
+
+  @override
+  String get hideUnusedTogglesSubtitle =>
+      'Toon alleen Overdag of Avond als er doses gepland staan';
+
+  @override
+  String get widgetTitleSetting => 'Widgettitel';
+
+  @override
+  String get hiddenLabel => 'Verborgen';
+
+  @override
+  String get showDoseCount => 'Aantal doses tonen';
+
+  @override
+  String get showDoseCountSubtitle =>
+      'Toon het geplande aantal doses naast elke schakelaar';
+
+  @override
+  String get bulkImportMode => 'Bulk importmodus';
+
+  @override
+  String get bulkImportTasksHint => 'Plak een JSON-array met taakobjecten.';
+
+  @override
+  String get copyTemplate => 'Sjabloon kopiëren';
+
+  @override
+  String get templateCopied => 'Sjabloon gekopieerd naar klembord';
+
+  @override
+  String get taskJsonArrayLabel => 'Taak JSON-array';
+
+  @override
+  String get confirmAndPreview => 'Bevestigen & voorbeeld';
+
+  @override
+  String get searchForCity => 'Zoek een stad';
+
+  @override
+  String get useCurrentLocation => 'Huidige locatie gebruiken';
+
+  @override
+  String get forecastTimes => 'Voorspellingstijden';
+
+  @override
+  String get showMultipleUpcomingTimes => 'Meerdere aankomende tijden tonen';
+
+  @override
+  String get showMultipleUpcomingTimesSubtitle =>
+      'Toon tot drie voorspellingen op de kaart';
+
+  @override
+  String get noTargetTimesSelected => 'Geen doeltijden geselecteerd.';
+
+  @override
+  String get apply => 'Toepassen';
 }

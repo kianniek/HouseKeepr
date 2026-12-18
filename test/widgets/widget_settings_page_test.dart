@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:housekeepr/core/widget_settings.dart';
+import 'package:housekeepr/generated/app_localizations.dart';
 import 'package:housekeepr/ui/features/profile/pages/coffee_widget_settings_page.dart';
 import 'package:housekeepr/ui/features/profile/pages/pill_widget_settings_page.dart';
 import 'package:housekeepr/ui/features/profile/pages/shopping_widget_settings_page.dart';
@@ -67,7 +68,13 @@ void main() {
     testWidgets('hub navigates to each dedicated widget settings screen', (
       tester,
     ) async {
-      await tester.pumpWidget(const MaterialApp(home: WidgetSettingsPage()));
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: WidgetSettingsPage(),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Pill Reminder Widget'), findsOneWidget);
@@ -86,7 +93,11 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        const MaterialApp(home: PillWidgetSettingsPage()),
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PillWidgetSettingsPage(),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -174,7 +185,11 @@ void main() {
         );
 
         await tester.pumpWidget(
-          const MaterialApp(home: PillWidgetSettingsPage(appWidgetId: 42)),
+          const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PillWidgetSettingsPage(appWidgetId: 42),
+          ),
         );
         await tester.pumpAndSettle();
 

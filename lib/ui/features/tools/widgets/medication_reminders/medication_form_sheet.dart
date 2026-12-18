@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:housekeepr/generated/app_localizations.dart';
 import 'package:housekeepr/models/medication.dart';
 import 'package:housekeepr/services/notification_service.dart';
 import 'package:housekeepr/ui/common/widgets/keyboard_inset_padding.dart';
@@ -71,8 +72,8 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
     if (!_formKey.currentState!.validate()) return;
     if (_notificationTimes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please add at least one notification time.'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).addNotificationTimeError),
         ),
       );
       return;
@@ -100,6 +101,7 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final isEditing = widget.medication != null;
 
     return KeyboardInsetPadding(
@@ -123,7 +125,7 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
               ),
               const SizedBox(height: 16),
               Text(
-                isEditing ? 'Edit Medication' : 'Add Medication',
+                isEditing ? l10n.editMedication : l10n.addMedication,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -131,47 +133,47 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Medication Name *',
-                  hintText: 'e.g. Vitamin D, Metformin',
-                  prefixIcon: Icon(Icons.medication),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.medicationNameLabel,
+                  hintText: l10n.medicationNameHint,
+                  prefixIcon: const Icon(Icons.medication),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) => val == null || val.trim().isEmpty
-                    ? 'Name is required'
+                    ? l10n.medicationNameRequired
                     : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _dosageController,
-                decoration: const InputDecoration(
-                  labelText: 'Dosage (optional)',
-                  hintText: 'e.g. 1 pill, 500mg, 2 drops',
-                  prefixIcon: Icon(Icons.fitness_center),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.dosageOptionalLabel,
+                  hintText: l10n.dosageHint,
+                  prefixIcon: const Icon(Icons.fitness_center),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 20),
               Text(
-                'Schedule & Recurrence',
+                l10n.scheduleAndRecurrence,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 8),
               SegmentedButton<MedicationRecurrenceType>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: MedicationRecurrenceType.daily,
-                    label: Text('Daily'),
+                    label: Text(l10n.recurrenceDaily),
                   ),
                   ButtonSegment(
                     value: MedicationRecurrenceType.specificDaysOfWeek,
-                    label: Text('Days of Week'),
+                    label: Text(l10n.recurrenceDaysOfWeek),
                   ),
                   ButtonSegment(
                     value: MedicationRecurrenceType.intervalDays,
-                    label: Text('Interval'),
+                    label: Text(l10n.recurrenceInterval),
                   ),
                 ],
                 selected: {_recurrenceType},
@@ -235,7 +237,7 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
               ],
               const SizedBox(height: 12),
               Text(
-                'Notification Times',
+                l10n.notificationTimes,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -269,7 +271,7 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
                   }),
                   ActionChip(
                     avatar: const Icon(Icons.add, size: 16),
-                    label: const Text('Add Time'),
+                    label: Text(l10n.addTime),
                     onPressed: _addNotificationTime,
                   ),
                 ],
@@ -282,7 +284,7 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
                       Icons.notifications_active_outlined,
                       size: 18,
                     ),
-                    label: const Text('Test'),
+                    label: Text(l10n.testButton),
                     onPressed: () {
                       final name = _nameController.text.trim();
                       final dosage = _dosageController.text.trim();
@@ -294,19 +296,21 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
                             dosage: dosage.isNotEmpty ? dosage : '1000 IU',
                           );
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Test notification sent')),
+                        SnackBar(content: Text(l10n.testNotificationSent)),
                       );
                     },
                   ),
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
+                    child: Text(l10n.cancel),
                   ),
                   const SizedBox(width: 12),
                   FilledButton(
                     onPressed: _onSave,
-                    child: Text(isEditing ? 'Save Changes' : 'Add Medication'),
+                    child: Text(
+                      isEditing ? l10n.saveChanges : l10n.addMedication,
+                    ),
                   ),
                 ],
               ),

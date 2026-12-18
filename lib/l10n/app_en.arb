@@ -639,5 +639,149 @@
   "@noInviteCodeAvailable": { "description": "Fallback text when household has no invite code" },
 
   "refresh": "Refresh",
-  "@refresh": { "description": "Button label to reload data" }
+  "@refresh": { "description": "Button label to reload data" },
+
+  "deleteMedicationTitle": "Delete Medication?",
+  "@deleteMedicationTitle": { "description": "Confirmation dialog title when deleting a medication" },
+
+  "deleteMedicationConfirm": "Are you sure you want to delete \"{name}\"? This will cancel all upcoming reminders.",
+  "@deleteMedicationConfirm": {
+    "description": "Confirmation dialog message when deleting a medication",
+    "placeholders": { "name": { "type": "String" } }
+  },
+
+  "widgetSettings": "Widget Settings",
+  "@widgetSettings": { "description": "List tile title opening home-screen widget settings" },
+
+  "syncWidget": "Sync Widget",
+  "@syncWidget": { "description": "Button label to refresh the home-screen widget" },
+
+  "widgetRefreshed": "Widget refreshed!",
+  "@widgetRefreshed": { "description": "Snackbar after syncing the home-screen widget" },
+
+  "testNotificationAction": "Test Notification",
+  "@testNotificationAction": { "description": "Button label to send a test notification" },
+
+  "addMedication": "Add Medication",
+  "@addMedication": { "description": "Button/sheet title to add a medication" },
+
+  "editMedication": "Edit Medication",
+  "@editMedication": { "description": "Sheet title to edit an existing medication" },
+
+  "todaysSchedule": "Today's Schedule",
+  "@todaysSchedule": { "description": "Tab title showing today's medication schedule" },
+
+  "medicationsTab": "Medications",
+  "@medicationsTab": { "description": "Tab title listing all medications" },
+
+  "medicationNameLabel": "Medication Name *",
+  "@medicationNameLabel": { "description": "Input label for medication name" },
+
+  "medicationNameHint": "e.g. Vitamin D, Metformin",
+  "@medicationNameHint": { "description": "Input hint for medication name" },
+
+  "medicationNameRequired": "Name is required",
+  "@medicationNameRequired": { "description": "Validation message when medication name is empty" },
+
+  "dosageOptionalLabel": "Dosage (optional)",
+  "@dosageOptionalLabel": { "description": "Input label for optional dosage" },
+
+  "dosageHint": "e.g. 1 pill, 500mg, 2 drops",
+  "@dosageHint": { "description": "Input hint for dosage" },
+
+  "scheduleAndRecurrence": "Schedule & Recurrence",
+  "@scheduleAndRecurrence": { "description": "Section title in medication form" },
+
+  "recurrenceDaily": "Daily",
+  "@recurrenceDaily": { "description": "Daily recurrence option" },
+
+  "recurrenceDaysOfWeek": "Days of Week",
+  "@recurrenceDaysOfWeek": { "description": "Specific days of week recurrence option" },
+
+  "recurrenceInterval": "Interval",
+  "@recurrenceInterval": { "description": "Interval days recurrence option" },
+
+  "notificationTimes": "Notification Times",
+  "@notificationTimes": { "description": "Section title for notification times" },
+
+  "addTime": "Add Time",
+  "@addTime": { "description": "Button/chip to add a reminder time" },
+
+  "testButton": "Test",
+  "@testButton": { "description": "Short button label to test notification" },
+
+  "testNotificationSent": "Test notification sent",
+  "@testNotificationSent": { "description": "Snackbar after sending a test notification" },
+
+  "saveChanges": "Save Changes",
+  "@saveChanges": { "description": "Submit button label when editing an item" },
+
+  "addNotificationTimeError": "Please add at least one notification time.",
+  "@addNotificationTimeError": { "description": "Validation snackbar when no notification time is set" },
+
+  "pillWidgetTitleLabel": "Pill Widget Title",
+  "@pillWidgetTitleLabel": { "description": "Dialog title for editing pill widget header" },
+
+  "titleLabel": "Title",
+  "@titleLabel": { "description": "Generic title input label" },
+
+  "pillWidgetTitleHint": "Leave empty to hide header",
+  "@pillWidgetTitleHint": { "description": "Hint for pill widget title input" },
+
+  "hideUnusedToggles": "Hide unused toggles",
+  "@hideUnusedToggles": { "description": "Setting title to hide empty pill widget slots" },
+
+  "hideUnusedTogglesSubtitle": "Only show Daytime or Evening when doses are scheduled for that slot",
+  "@hideUnusedTogglesSubtitle": { "description": "Setting subtitle for hiding unused pill widget toggles" },
+
+  "widgetTitleSetting": "Widget title",
+  "@widgetTitleSetting": { "description": "List tile title for widget title setting" },
+
+  "hiddenLabel": "Hidden",
+  "@hiddenLabel": { "description": "Label shown when an optional title is hidden" },
+
+  "showDoseCount": "Show dose count",
+  "@showDoseCount": { "description": "Setting title to display dose count on pill widget" },
+
+  "showDoseCountSubtitle": "Display scheduled dose count next to each switch",
+  "@showDoseCountSubtitle": { "description": "Setting subtitle for showing dose count" },
+
+  "bulkImportMode": "Bulk Import Mode",
+  "@bulkImportMode": { "description": "Sheet title for JSON task bulk import" },
+
+  "bulkImportTasksHint": "Paste a JSON array of task objects.",
+  "@bulkImportTasksHint": { "description": "Instruction text for JSON task bulk import" },
+
+  "copyTemplate": "Copy Template",
+  "@copyTemplate": { "description": "Button to copy JSON task template" },
+
+  "templateCopied": "Template copied to clipboard",
+  "@templateCopied": { "description": "Snackbar after copying template" },
+
+  "taskJsonArrayLabel": "Task JSON array",
+  "@taskJsonArrayLabel": { "description": "Label for task JSON text field" },
+
+  "confirmAndPreview": "Confirm & Preview",
+  "@confirmAndPreview": { "description": "Button to parse and preview bulk imported tasks" },
+
+  "searchForCity": "Search for a city",
+  "@searchForCity": { "description": "Input label for weather city search" },
+
+  "useCurrentLocation": "Use Current Location",
+  "@useCurrentLocation": { "description": "Button to use GPS location for weather" },
+
+  "forecastTimes": "Forecast times",
+  "@forecastTimes": { "description": "Section title in weather picker sheet" },
+
+  "showMultipleUpcomingTimes": "Show multiple upcoming times",
+  "@showMultipleUpcomingTimes": { "description": "Switch title in weather picker sheet" },
+
+  "showMultipleUpcomingTimesSubtitle": "Display up to three forecasts on the card",
+  "@showMultipleUpcomingTimesSubtitle": { "description": "Switch subtitle in weather picker sheet" },
+
+  "noTargetTimesSelected": "No target times selected.",
+  "@noTargetTimesSelected": { "description": "Empty state text when no weather times are selected" },
+
+  "apply": "Apply",
+  "@apply": { "description": "Generic apply button label" }
 }

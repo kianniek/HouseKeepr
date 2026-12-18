@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:housekeepr/generated/app_localizations.dart';
 import 'package:housekeepr/models/medication.dart';
 import 'package:housekeepr/repositories/local_medication_repository.dart';
 import 'package:housekeepr/ui/features/tools/pages/medication_reminders_page.dart';
@@ -16,7 +17,11 @@ void main() {
   });
 
   Widget buildTestableWidget() {
-    return MaterialApp(home: MedicationRemindersPage(repository: repository));
+    return MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MedicationRemindersPage(repository: repository),
+    );
   }
 
   group('MedicationRemindersPage Widget Tests', () {

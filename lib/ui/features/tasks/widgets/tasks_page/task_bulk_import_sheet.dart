@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../cubits/task_cubit.dart';
+import '../../../../../generated/app_localizations.dart';
 import '../../../../../models/task.dart';
 import '../../../../common/widgets/keyboard_inset_padding.dart';
 import 'bulk_import_confirmation_page.dart';
@@ -43,7 +44,7 @@ Future<void> showTaskBulkImportSheet(
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Template copied to clipboard')),
+        SnackBar(content: Text(AppLocalizations.of(context).templateCopied)),
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -127,6 +128,7 @@ Future<void> showTaskBulkImportSheet(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (sheetContext) {
+      final l10n = AppLocalizations.of(sheetContext);
       return KeyboardInsetPadding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: SingleChildScrollView(
@@ -135,25 +137,25 @@ Future<void> showTaskBulkImportSheet(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Bulk Import Mode',
+                l10n.bulkImportMode,
                 style: Theme.of(sheetContext).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              const Text('Paste a JSON array of task objects.'),
+              Text(l10n.bulkImportTasksHint),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: copyTemplate,
                 icon: const Icon(Icons.copy),
-                label: const Text('Copy Template'),
+                label: Text(l10n.copyTemplate),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: controller,
                 maxLines: 8,
-                decoration: const InputDecoration(
-                  labelText: 'Task JSON array',
+                decoration: InputDecoration(
+                  labelText: l10n.taskJsonArrayLabel,
                   hintText: '[{"title":"Vacuum living room"}]',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -161,7 +163,7 @@ Future<void> showTaskBulkImportSheet(
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () => confirmBulkImport(sheetContext),
-                  child: const Text('Confirm & Preview'),
+                  child: Text(l10n.confirmAndPreview),
                 ),
               ),
             ],
