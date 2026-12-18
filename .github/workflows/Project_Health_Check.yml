@@ -60,7 +60,7 @@ jobs:
         run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Static Analysis
-        run: flutter analyze --no-fatal-warnings
+        run: flutter analyze
 
       - name: Prepare placeholder assets for tests
         run: |
@@ -115,7 +115,7 @@ jobs:
 
       - name: Static Analysis
         working-directory: packages/health_keepr
-        run: flutter analyze --no-fatal-warnings
+        run: flutter analyze
 
       - name: Run Unit Tests
         working-directory: packages/health_keepr
@@ -157,7 +157,7 @@ jobs:
 
       - name: Static Analysis
         working-directory: packages/open_gym
-        run: flutter analyze --no-fatal-warnings
+        run: flutter analyze
 
       - name: Run Unit Tests
         working-directory: packages/open_gym

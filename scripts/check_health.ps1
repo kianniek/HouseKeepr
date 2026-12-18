@@ -36,7 +36,7 @@ try {
     exit $LASTEXITCODE
   }
 
-  & flutter analyze --no-fatal-warnings
+  & flutter analyze
   if ($LASTEXITCODE -ne 0) {
     Write-Host '[ERROR] Static analysis failed at repo root.' -ForegroundColor Red
     exit $LASTEXITCODE
@@ -65,7 +65,7 @@ try {
         exit $LASTEXITCODE
       }
 
-      & flutter analyze --no-fatal-warnings
+      & flutter analyze
       if ($LASTEXITCODE -ne 0) {
         Write-Host "[ERROR] Static analysis failed in $($pkg.Path)." -ForegroundColor Red
         exit $LASTEXITCODE
