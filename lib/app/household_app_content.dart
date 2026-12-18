@@ -39,6 +39,7 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
   StreamSubscription? shoppingWidgetSub;
   late MethodChannel widgetActionChannel;
   Timer? _healthConnectSyncTimer;
+  bool _processingPendingToggles = false;
 
   @override
   void initState() {
@@ -117,11 +118,17 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
   }
 
   Future<void> processPendingToggles() async {
-    final pendingIds = await WidgetService.instance.processPendingToggles();
-    if (pendingIds.isEmpty || !mounted) return;
-    final shoppingCubit = context.read<ShoppingCubit>();
-    for (final id in pendingIds) {
-      await shoppingCubit.toggleItem(id);
+    if (_processingPendingToggles) return;
+    _processingPendingToggles = true;
+    try {
+      final pendingIds = await WidgetService.instance.processPendingToggles();
+      if (pendingIds.isEmpty || !mounted) return;
+      final shoppingCubit = context.read<ShoppingCubit>();
+      await shoppingCubit.toggleItemsBatch(pendingIds);
+    } catch (e) {
+      debugPrint('Error processing pending widget toggles: $e');
+    } finally {
+      _processingPendingToggles = false;
     }
   }
 

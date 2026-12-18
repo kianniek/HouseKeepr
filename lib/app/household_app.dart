@@ -308,6 +308,20 @@ class _HouseholdAppState extends State<HouseholdApp> {
           case QueueOpType.deleteGrocery:
             await remoteHouseholdShopping.deleteItem(op.id);
             break;
+          case QueueOpType.saveGroceryItemsBatch:
+            final rawItems = (op.payload?['items'] as List?) ?? const [];
+            final batchItems = rawItems
+                .whereType<Map>()
+                .map((m) => GroceryItem.fromMap(Map<String, dynamic>.from(m)))
+                .toList();
+            await remoteHouseholdShopping.saveItemsBatch(batchItems);
+            break;
+          case QueueOpType.deleteGroceryItemsBatch:
+            final batchIds = ((op.payload?['ids'] as List?) ?? const [])
+                .whereType<String>()
+                .toList();
+            await remoteHouseholdShopping.deleteItemsBatch(batchIds);
+            break;
           case QueueOpType.saveHistory:
             await remoteHistory.saveRecord(
               CompletionRecord.fromMap(op.payload!.cast<String, dynamic>()),

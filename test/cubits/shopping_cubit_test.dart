@@ -225,8 +225,8 @@ void main() {
       expect(cubit.state.recentlyDeleted.map((i) => i.id), ['recent']);
       expect(
         ops
-            .where((o) => o.type == QueueOpType.deleteGrocery)
-            .map((o) => o.id)
+            .where((o) => o.type == QueueOpType.deleteGroceryItemsBatch)
+            .expand((o) => (o.payload?['ids'] as List).cast<String>())
             .toSet(),
         {'old', 'legacy'},
       );
@@ -238,7 +238,7 @@ void main() {
         final cubit = await createCubit();
         final old = DateTime.now().subtract(const Duration(days: 9));
 
-        cubit.syncRemoteItems([
+        await cubit.syncRemoteItems([
           _item('remoteOld', isDeleted: true, deletedAt: old, updatedAt: old),
           _item('remoteActive'),
         ]);

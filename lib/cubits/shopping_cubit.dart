@@ -63,10 +63,11 @@ class ShoppingCubit extends Cubit<ShoppingState> {
 
   void attachWriteQueue(WriteQueue queue) {
     _writeQueue = queue;
-    for (final id in _pendingRemotePurgeIds) {
-      _enqueueDelete(id);
+    if (_pendingRemotePurgeIds.isNotEmpty) {
+      final pending = _pendingRemotePurgeIds.toList();
+      _pendingRemotePurgeIds.clear();
+      _enqueueRemotePurgeBatch(pending);
     }
-    _pendingRemotePurgeIds.clear();
     // Now that remote deletes can actually be enqueued, purge again.
     purgeExpiredDeletedItems();
   }
@@ -128,12 +129,26 @@ class ShoppingCubit extends Cubit<ShoppingState> {
   }
 
   /// Synchronizes incoming records with local state data using strict deterministic timestamp evaluations.
-  void syncRemoteItems(List<GroceryItem> remoteItems) {
+  Future<void> syncRemoteItems(List<GroceryItem> remoteItems) async {
     final localItems = _repository.loadItems();
-
-    final mergedItemsById = <String, GroceryItem>{
-      for (final localItem in localItems) localItem.id: localItem,
+    final remoteById = <String, GroceryItem>{
+      for (final item in remoteItems) item.id: item,
     };
+    final pendingIds = _writeQueue?.getPendingGroceryIds() ?? const <String>{};
+
+    final mergedItemsById = <String, GroceryItem>{};
+
+    // Keep local items that still exist remotely or have pending local writes.
+    // Synced items absent from the authoritative remote snapshot were
+    // permanently deleted on another device.
+    for (final localItem in localItems) {
+      if (remoteById.containsKey(localItem.id) ||
+          pendingIds.contains(localItem.id)) {
+        mergedItemsById[localItem.id] = localItem;
+      } else {
+        await _repository.deleteItem(localItem.id);
+      }
+    }
 
     for (final remoteItem in remoteItems) {
       final localItem = mergedItemsById[remoteItem.id];
@@ -158,13 +173,15 @@ class ShoppingCubit extends Cubit<ShoppingState> {
         .toList();
     for (final id in expiredIds) {
       mergedItemsById.remove(id);
-      _repository.deleteItem(id);
-      _enqueueRemotePurge(id);
+      await _repository.deleteItem(id);
     }
+    _enqueueRemotePurgeBatch(expiredIds);
 
     final mergedItems = mergedItemsById.values.toList();
-    _repository.saveItems(mergedItems);
-    _emitSortedState(mergedItems);
+    await _repository.saveItems(mergedItems);
+    if (!isClosed) {
+      _emitSortedState(mergedItems);
+    }
   }
 
   Future<void> _persist(GroceryItem item) async {
@@ -178,18 +195,56 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     );
   }
 
-  Future<void> _enqueueDelete(String id) async {
-    _writeQueue?.enqueueOp(QueueOp(type: QueueOpType.deleteGrocery, id: id));
+  void _enqueueSaveBatch(List<GroceryItem> items) {
+    if (items.isEmpty || _writeQueue == null) return;
+    if (items.length == 1) {
+      final item = items.first;
+      _writeQueue!.enqueueOp(
+        QueueOp(
+          type: QueueOpType.saveGrocery,
+          id: item.id,
+          payload: item.toMap(),
+        ),
+      );
+      return;
+    }
+    _writeQueue!.enqueueOp(
+      QueueOp(
+        type: QueueOpType.saveGroceryItemsBatch,
+        id: 'batch_save_${DateTime.now().millisecondsSinceEpoch}',
+        payload: <String, dynamic>{
+          'items': items.map((i) => i.toMap()).toList(),
+        },
+      ),
+    );
   }
 
-  /// Enqueue a remote hard-delete once per session for [id].
-  void _enqueueRemotePurge(String id) {
+  void _enqueueDeleteBatch(List<String> ids) {
+    if (ids.isEmpty || _writeQueue == null) return;
+    if (ids.length == 1) {
+      _writeQueue!.enqueueOp(
+        QueueOp(type: QueueOpType.deleteGrocery, id: ids.first),
+      );
+      return;
+    }
+    _writeQueue!.enqueueOp(
+      QueueOp(
+        type: QueueOpType.deleteGroceryItemsBatch,
+        id: 'batch_del_${DateTime.now().millisecondsSinceEpoch}',
+        payload: <String, dynamic>{'ids': ids},
+      ),
+    );
+  }
+
+  /// Enqueue a remote hard-delete once per session for [ids].
+  void _enqueueRemotePurgeBatch(List<String> ids) {
+    if (ids.isEmpty) return;
     if (_writeQueue == null) {
-      _pendingRemotePurgeIds.add(id);
+      _pendingRemotePurgeIds.addAll(ids);
       return; // retried once the queue is attached
     }
-    if (!_purgeEnqueuedIds.add(id)) return;
-    _enqueueDelete(id);
+    final toPurge = ids.where(_purgeEnqueuedIds.add).toList();
+    _enqueueDeleteBatch(toPurge);
   }
 
   /// The moment a tombstone was deleted (legacy tombstones without
@@ -264,7 +319,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
         final items = List<GroceryItem>.from(state.items);
         items[existingIndex] = updatedItem;
 
-        _emitSortedState(items);
+        _emitSortedState(items, preserveRecentlyDeleted: true);
         await _persist(updatedItem);
         return;
       }
@@ -304,21 +359,105 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     );
 
     final items = List<GroceryItem>.from(state.items)..add(newItem);
-    _emitSortedState(items);
+    _emitSortedState(items, preserveRecentlyDeleted: true);
     await _persist(newItem);
   }
 
-  /// Bulk add multiple grocery items
+  /// Bulk add multiple grocery items in a single local save and remote batch.
   Future<void> addItems(List<ParsedGroceryItem> parsedItems) async {
-    for (final item in parsedItems) {
-      await addItem(
-        item.name,
-        note: item.note,
-        category: item.category,
-        quantity: item.quantity,
-        unit: item.unit,
-      );
+    if (parsedItems.isEmpty) return;
+    final now = DateTime.now();
+    const uuid = Uuid();
+    final allRepoItems = List<GroceryItem>.from(_repository.loadItems());
+    final activeById = <String, int>{};
+    for (var i = 0; i < allRepoItems.length; i++) {
+      if (!allRepoItems[i].isDeleted) {
+        activeById[allRepoItems[i].id] = i;
+      }
     }
+
+    final changedItems = <GroceryItem>[];
+
+    for (var idx = 0; idx < parsedItems.length; idx++) {
+      final parsed = parsedItems[idx];
+      final normalizedName = _normalizeItemName(parsed.name);
+      final hasExplicitQtyOrUnit =
+          parsed.quantity != 1.0 || parsed.unit != null;
+      final usualQtyUnit = (!hasExplicitQtyOrUnit && normalizedName.isNotEmpty)
+          ? ShoppingProductsService.instance.getUsualQuantityAndUnit(
+              normalizedName,
+            )
+          : null;
+      final finalQuantity =
+          (parsed.quantity != 1.0 ? parsed.quantity : null) ??
+          usualQtyUnit?.quantity ??
+          1.0;
+      final finalUnit = parsed.unit ?? usualQtyUnit?.unit;
+
+      if (normalizedName.isNotEmpty) {
+        final existingIdx = allRepoItems.indexWhere(
+          (i) =>
+              !i.isDeleted &&
+              !i.isRecipe &&
+              i.parentRecipeId == null &&
+              _normalizeItemName(i.name).toLowerCase() ==
+                  normalizedName.toLowerCase(),
+        );
+        if (existingIdx != -1) {
+          final existingItem = allRepoItems[existingIdx];
+          final updatedItem = existingItem.copyWith(
+            quantity: existingItem.quantity + finalQuantity,
+            unit: existingItem.unit ?? finalUnit,
+            note: parsed.note ?? existingItem.note,
+            category: (parsed.category != GroceryCategory.other)
+                ? parsed.category
+                : existingItem.category,
+            checked: false,
+            checkedAt: null,
+            updatedAt: now,
+          );
+          allRepoItems[existingIdx] = updatedItem;
+          changedItems.add(updatedItem);
+          continue;
+        }
+      }
+
+      var finalCategory = parsed.category;
+      if (finalCategory == GroceryCategory.other) {
+        final learned = ShoppingProductsService.instance.getCategoryForProduct(
+          normalizedName,
+        );
+        if (learned != null) finalCategory = learned;
+      }
+      if (finalCategory != GroceryCategory.other || hasExplicitQtyOrUnit) {
+        await ShoppingProductsService.instance.learnProductUsage(
+          normalizedName,
+          category:
+              finalCategory != GroceryCategory.other ? finalCategory : null,
+          quantity: hasExplicitQtyOrUnit ? finalQuantity : null,
+          unit: hasExplicitQtyOrUnit ? finalUnit : null,
+          weight: 1,
+        );
+      }
+
+      final newItem = GroceryItem(
+        id: uuid.v4(),
+        name: normalizedName,
+        note: parsed.note,
+        quantity: finalQuantity,
+        unit: finalUnit,
+        category: finalCategory,
+        createdAt: now.add(Duration(milliseconds: idx)),
+        updatedAt: now,
+      );
+      allRepoItems.add(newItem);
+      changedItems.add(newItem);
+    }
+
+    if (changedItems.isEmpty) return;
+    _emitSortedState(allRepoItems);
+    await _repository.saveItems(allRepoItems);
+    _enqueueSaveBatch(changedItems);
   }
 
   /// Add an imported recipe as a parent container with nested child ingredients.
@@ -388,16 +527,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
       ..addAll(createdItems);
     _emitSortedState(allItems);
     await _repository.saveItems(allItems);
-
-    for (final item in createdItems) {
-      _writeQueue?.enqueueOp(
-        QueueOp(
-          type: QueueOpType.saveGrocery,
-          id: item.id,
-          payload: item.toMap(),
-        ),
-      );
-    }
+    _enqueueSaveBatch(createdItems);
 
     return parentRecipe;
   }
@@ -505,16 +635,33 @@ class ShoppingCubit extends Cubit<ShoppingState> {
 
     _emitSortedState(itemsToSave);
     await _repository.saveItems(itemsToSave);
+    _enqueueSaveBatch(changedItems);
+  }
 
-    for (final item in changedItems) {
-      _writeQueue?.enqueueOp(
-        QueueOp(
-          type: QueueOpType.saveGrocery,
-          id: item.id,
-          payload: item.toMap(),
-        ),
+  /// Batch-toggle multiple items in a single local save and remote WriteBatch.
+  Future<void> toggleItemsBatch(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final idSet = ids.toSet();
+    final now = DateTime.now();
+    final allRepoItems = _repository.loadItems();
+    final changedItems = <GroceryItem>[];
+
+    final updatedAll = allRepoItems.map((item) {
+      if (item.isDeleted || !idSet.contains(item.id)) return item;
+      final newChecked = !item.checked;
+      final updated = item.copyWith(
+        checked: newChecked,
+        checkedAt: newChecked ? now : null,
+        updatedAt: now,
       );
-    }
+      changedItems.add(updated);
+      return updated;
+    }).toList();
+
+    if (changedItems.isEmpty) return;
+    _emitSortedState(updatedAll);
+    await _repository.saveItems(updatedAll);
+    _enqueueSaveBatch(changedItems);
   }
 
   /// Increment quantity with cycling (1 → 2 → 3 → 5 → 10 → 1)
@@ -533,7 +680,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     }).toList();
 
     if (changedItem != null) {
-      _emitSortedState(items);
+      _emitSortedState(items, preserveRecentlyDeleted: true);
       await _persist(changedItem!);
     }
   }
@@ -589,7 +736,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     }).toList();
 
     if (changedItem != null) {
-      _emitSortedState(items);
+      _emitSortedState(items, preserveRecentlyDeleted: true);
       await _persist(changedItem!);
     }
   }
@@ -618,16 +765,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
 
     _emitSortedState(updatedItems);
     await _repository.saveItems(updatedItems);
-
-    for (final item in changedItems) {
-      _writeQueue?.enqueueOp(
-        QueueOp(
-          type: QueueOpType.saveGrocery,
-          id: item.id,
-          payload: item.toMap(),
-        ),
-      );
-    }
+    _enqueueSaveBatch(changedItems);
     return changedItems.map((i) => i.id).toList();
   }
 
@@ -655,16 +793,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
 
     _emitSortedState(updatedItems);
     await _repository.saveItems(updatedItems);
-
-    for (final item in changedItems) {
-      _writeQueue?.enqueueOp(
-        QueueOp(
-          type: QueueOpType.saveGrocery,
-          id: item.id,
-          payload: item.toMap(),
-        ),
-      );
-    }
+    _enqueueSaveBatch(changedItems);
   }
 
   /// Update quantity to an arbitrary value (clamped to a valid positive range)
@@ -694,7 +823,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
         unit: unit,
         weight: 2,
       );
-      _emitSortedState(items);
+      _emitSortedState(items, preserveRecentlyDeleted: true);
       await _persist(changedItem!);
     }
   }
@@ -749,16 +878,32 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     // before the next frame.
     _emitSortedState(updatedItems);
     await _repository.saveItems(updatedItems);
-    for (final item in deletedItems) {
-      _writeQueue?.enqueueOp(
-        QueueOp(
-          type: QueueOpType.saveGrocery,
-          id: item.id,
-          payload: item.toMap(),
-        ),
-      );
-    }
+    _enqueueSaveBatch(deletedItems);
     return deletedItems;
+  }
+
+  /// Soft-delete multiple items in a single local save and remote WriteBatch,
+  /// preserving each item's original [deletedAtById] timestamp (used for undo).
+  Future<void> deleteItems(Map<String, DateTime> deletedAtById) async {
+    if (deletedAtById.isEmpty) return;
+    final now = DateTime.now();
+    final changed = <GroceryItem>[];
+    final updatedItems = _repository.loadItems().map((item) {
+      final deletedAt = deletedAtById[item.id];
+      if (deletedAt == null || item.isDeleted) return item;
+      final tombstone = item.copyWith(
+        isDeleted: true,
+        deletedAt: deletedAt,
+        updatedAt: now,
+      );
+      changed.add(tombstone);
+      return tombstone;
+    }).toList();
+
+    if (changed.isEmpty) return;
+    _emitSortedState(updatedItems);
+    await _repository.saveItems(updatedItems);
+    _enqueueSaveBatch(changed);
   }
 
   /// Restore soft-deleted items. When [uncheck] is true the restored items are
@@ -787,14 +932,8 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     await _repository.saveItems(items);
     for (final item in changed) {
       _purgeEnqueuedIds.remove(item.id);
-      _writeQueue?.enqueueOp(
-        QueueOp(
-          type: QueueOpType.saveGrocery,
-          id: item.id,
-          payload: item.toMap(),
-        ),
-      );
     }
+    _enqueueSaveBatch(changed);
   }
 
   /// Permanently delete items locally and remotely (no undo).
@@ -808,8 +947,8 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     for (final id in idSet) {
       await _repository.deleteItem(id);
       _purgeEnqueuedIds.add(id);
-      await _enqueueDelete(id);
     }
+    _enqueueDeleteBatch(idSet.toList());
   }
 
   /// Permanently delete all tombstones older than [deletedRetention].
@@ -820,8 +959,8 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     if (expired.isEmpty) return;
     for (final id in expired) {
       await _repository.deleteItem(id);
-      _enqueueRemotePurge(id);
     }
+    _enqueueRemotePurgeBatch(expired);
     if (isClosed) return;
     _emitSortedState(_repository.loadItems());
   }
@@ -866,7 +1005,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     }).toList();
 
     if (changedItem != null) {
-      _emitSortedState(items);
+      _emitSortedState(items, preserveRecentlyDeleted: true);
       await _persist(changedItem!);
     }
   }
@@ -893,7 +1032,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     }).toList();
 
     if (changedItem != null) {
-      _emitSortedState(items);
+      _emitSortedState(items, preserveRecentlyDeleted: true);
       await _persist(changedItem!);
     }
   }
@@ -939,16 +1078,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
 
     _emitSortedState(updatedItems);
     await _repository.saveItems(updatedItems);
-
-    for (final item in changedItems) {
-      _writeQueue?.enqueueOp(
-        QueueOp(
-          type: QueueOpType.saveGrocery,
-          id: item.id,
-          payload: item.toMap(),
-        ),
-      );
-    }
+    _enqueueSaveBatch(changedItems);
     return changedItems.map((i) => i.id).toList();
   }
 
@@ -963,6 +1093,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
   /// Helper: Sort items with bottom-sorting (unchecked first, then checked)
   void _emitSortedState(
     List<GroceryItem> items, {
+    bool preserveRecentlyDeleted = false,
     GroceryCategory? selectedCategory,
     bool? manualCategoryOverride,
     String? manualOverrideText,
@@ -990,11 +1121,12 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     final sorted = [...unchecked, ...checked];
 
     final now = DateTime.now();
-    final recentlyDeleted =
-        items
-            .where((i) => i.isDeleted && !isExpiredTombstone(i, now: now))
-            .toList()
-          ..sort((a, b) => deletedMoment(b).compareTo(deletedMoment(a)));
+    final recentlyDeleted = preserveRecentlyDeleted
+        ? state.recentlyDeleted
+        : (items
+              .where((i) => i.isDeleted && !isExpiredTombstone(i, now: now))
+              .toList()
+            ..sort((a, b) => deletedMoment(b).compareTo(deletedMoment(a))));
 
     emit(
       state.copyWith(

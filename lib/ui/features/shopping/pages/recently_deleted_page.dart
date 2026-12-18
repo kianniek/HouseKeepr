@@ -47,11 +47,7 @@ class RecentlyDeletedPage extends StatelessWidget {
       message: items.length == 1
           ? l10n.oneItemRestored
           : l10n.itemsRestored(items.length),
-      onUndo: () async {
-        for (final entry in originals.entries) {
-          await cubit.deleteItem(entry.key, deletedAt: entry.value);
-        }
-      },
+      onUndo: () => cubit.deleteItems(originals),
     );
   }
 

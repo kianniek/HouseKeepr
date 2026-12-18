@@ -60,4 +60,56 @@ class FirestoreHouseholdGroceryRepository {
       rethrow;
     }
   }
+
+  Future<void> saveItemsBatch(List<GroceryItem> items) async {
+    if (items.isEmpty) return;
+    const chunkSize = 500;
+    try {
+      for (var i = 0; i < items.length; i += chunkSize) {
+        final end = (i + chunkSize < items.length)
+            ? i + chunkSize
+            : items.length;
+        final chunk = items.sublist(i, end);
+        final batch = firestore.batch();
+        for (final item in chunk) {
+          final data = item.toMap();
+          data['serverUpdateTimestamp'] = FieldValue.serverTimestamp();
+          batch.set(_col.doc(item.id), data, SetOptions(merge: true));
+        }
+        debugPrint(
+          'FirestoreHouseholdGroceryRepository.saveItemsBatch: households/$householdId/groceries (${chunk.length} items)',
+        );
+        await batch.commit();
+      }
+    } catch (e) {
+      debugPrint(
+        'FirestoreHouseholdGroceryRepository.saveItemsBatch failed: $e',
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> deleteItemsBatch(List<String> ids) async {
+    if (ids.isEmpty) return;
+    const chunkSize = 500;
+    try {
+      for (var i = 0; i < ids.length; i += chunkSize) {
+        final end = (i + chunkSize < ids.length) ? i + chunkSize : ids.length;
+        final chunk = ids.sublist(i, end);
+        final batch = firestore.batch();
+        for (final id in chunk) {
+          batch.delete(_col.doc(id));
+        }
+        debugPrint(
+          'FirestoreHouseholdGroceryRepository.deleteItemsBatch: households/$householdId/groceries (${chunk.length} items)',
+        );
+        await batch.commit();
+      }
+    } catch (e) {
+      debugPrint(
+        'FirestoreHouseholdGroceryRepository.deleteItemsBatch failed: $e',
+      );
+      rethrow;
+    }
+  }
 }
