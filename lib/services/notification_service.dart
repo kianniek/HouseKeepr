@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart'
@@ -114,6 +115,7 @@ class NotificationService
   void attachWriteQueue(WriteQueue? queue) {
     _liveWriteQueue = queue;
   }
+
   GlobalKey<ScaffoldMessengerState>? _scaffoldKey;
 
   bool get isInitialized => _prefs != null;
@@ -841,15 +843,48 @@ class NotificationService
 
   /// Deterministic 32-bit notification ID for a task (range 10000..1009999).
   static int taskNotificationId(String taskId) {
-    return (taskId.hashCode & 0x7FFFFFFF) % 1000000 + 10000;
+    return (_hashId(taskId) % 1000000) + 10000;
   }
+
+  Timer? _syncTaskDebounceTimer;
+  Completer<void>? _syncDebounceCompleter;
+  List<Task>? _debouncedSyncTasks;
+  SettingsRepository? _debouncedSyncSettings;
+  String? _lastFoodReminderConfigSig;
 
   /// Synchronizes all task-related OS notifications (individual task reminders,
   /// morning digest, and evening pile-up nudge) with [tasks] and [settings].
   ///
-  /// Concurrent invocations are coalesced so only the latest snapshot runs
-  /// after an in-flight sync finishes.
+  /// Rapid sequential calls are debounced (300ms) and concurrent invocations
+  /// are coalesced so only the latest snapshot runs.
   Future<void> syncTaskNotifications({
+    required List<Task> tasks,
+    required SettingsRepository settings,
+  }) {
+    _debouncedSyncTasks = tasks;
+    _debouncedSyncSettings = settings;
+    _syncTaskDebounceTimer?.cancel();
+    final completer = _syncDebounceCompleter ??= Completer<void>();
+    _syncTaskDebounceTimer = Timer(const Duration(milliseconds: 300), () async {
+      final c = _syncDebounceCompleter;
+      _syncDebounceCompleter = null;
+      final t = _debouncedSyncTasks;
+      final s = _debouncedSyncSettings;
+      _debouncedSyncTasks = null;
+      _debouncedSyncSettings = null;
+      try {
+        if (t != null && s != null) {
+          await _runSyncTaskNotifications(tasks: t, settings: s);
+        }
+        if (c != null && !c.isCompleted) c.complete();
+      } catch (e, st) {
+        if (c != null && !c.isCompleted) c.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<void> _runSyncTaskNotifications({
     required List<Task> tasks,
     required SettingsRepository settings,
   }) async {
@@ -1388,7 +1423,7 @@ class NotificationService
     }
   }
 
-  int _hashId(String s) {
+  static int _hashId(String s) {
     // Simple stable hash to map a string id to an int notification id
     var h = 0;
     for (var i = 0; i < s.length; i++) {
@@ -1406,9 +1441,9 @@ class NotificationService
     required TimeOfDay start,
     required TimeOfDay end,
   }) async {
-    // IDs reserved for the daily start/end notifications
+    // IDs reserved for the legacy daily start/end notifications
     const startId = 1000;
-    const endId = 1001;
+    const endId = 1003;
     if (!enabled) {
       if (_pluginAvailable && _plugin != null) {
         try {
@@ -1489,11 +1524,7 @@ class NotificationService
     final now = DateTime.now();
 
     for (var d = 0; d < daysAhead; d++) {
-      final date = DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).add(Duration(days: d));
+      final date = DateTime(now.year, now.month, now.day + d);
       if (!medication.isScheduledForDate(date)) continue;
 
       for (final time in medication.notificationTimes) {
@@ -1758,9 +1789,17 @@ class NotificationService
     required FoodReminderSettings settings,
     required Set<MealType> loggedMealTypesToday,
   }) async {
-    await cancelAllFoodReminders();
     if (!_pluginAvailable || _plugin == null || kIsWeb) return;
     final enabled = await isFoodRemindersEnabled();
+    final sig =
+        '$enabled|${settings.breakfast.enabled}:${settings.breakfast.hour}:${settings.breakfast.minute}|'
+        '${settings.lunch.enabled}:${settings.lunch.hour}:${settings.lunch.minute}|'
+        '${settings.dinner.enabled}:${settings.dinner.hour}:${settings.dinner.minute}|'
+        '${loggedMealTypesToday.map((e) => e.name).toList()..sort()}';
+    if (sig == _lastFoodReminderConfigSig) return;
+    _lastFoodReminderConfigSig = sig;
+
+    await cancelAllFoodReminders();
     if (!enabled) return;
 
     final now = tz.TZDateTime.now(tz.local);

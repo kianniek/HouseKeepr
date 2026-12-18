@@ -1,6 +1,7 @@
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/calendar/v3.dart' as calendar;
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class CalendarService {
@@ -10,6 +11,7 @@ class CalendarService {
   final GoogleSignIn _googleSignIn;
   final SharedPreferences? _preferences;
   calendar.CalendarApi? _calendarApi;
+  http.Client? _httpClient;
   String? _userKey;
 
   CalendarService({GoogleSignIn? googleSignIn, SharedPreferences? preferences})
@@ -17,7 +19,7 @@ class CalendarService {
           googleSignIn ?? GoogleSignIn(scopes: const [calendarScope]),
       _preferences = preferences;
 
-  Future<calendar.CalendarApi> _api() async {
+  Future<GoogleSignInAccount> _ensureAccount() async {
     GoogleSignInAccount? account = _googleSignIn.currentUser;
     account ??=
         await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
@@ -26,7 +28,18 @@ class CalendarService {
       throw StateError('Sign in with Google to connect Google Calendar.');
     }
 
-    _userKey = account.id;
+    if (_userKey != account.id) {
+      _userKey = account.id;
+      _calendarApi = null;
+      _httpClient?.close();
+      _httpClient = null;
+    }
+    return account;
+  }
+
+  Future<calendar.CalendarApi> _api() async {
+    await _ensureAccount();
+    if (_calendarApi != null) return _calendarApi!;
 
     final client = await _googleSignIn.authenticatedClient();
     if (client == null) {
@@ -35,8 +48,15 @@ class CalendarService {
       );
     }
 
-    _calendarApi ??= calendar.CalendarApi(client);
+    _httpClient = client;
+    _calendarApi = calendar.CalendarApi(client);
     return _calendarApi!;
+  }
+
+  void dispose() {
+    _calendarApi = null;
+    _httpClient?.close();
+    _httpClient = null;
   }
 
   Future<List<calendar.CalendarListEntry>> listCalendars() async {
@@ -45,6 +65,7 @@ class CalendarService {
   }
 
   Future<String?> selectedCalendarId() async {
+    await _ensureAccount();
     final preferences = _preferences ?? await SharedPreferences.getInstance();
     final saved = preferences.getString(_selectedCalendarKey);
     if (saved != null && saved.isNotEmpty) return saved;
@@ -62,6 +83,7 @@ class CalendarService {
   }
 
   Future<void> selectCalendar(String calendarId) async {
+    await _ensureAccount();
     final preferences = _preferences ?? await SharedPreferences.getInstance();
     await preferences.setString(_selectedCalendarKey, calendarId);
   }

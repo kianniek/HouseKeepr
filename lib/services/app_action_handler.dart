@@ -414,8 +414,9 @@ class AppActionHandler {
     if (uri.host == 'shopping' && path == '/add') {
       final rawName = queryParams['item_name']?.trim();
       if (rawName != null && rawName.isNotEmpty) {
-        final itemName =
-            rawName.length > 200 ? rawName.substring(0, 200) : rawName;
+        final itemName = rawName.length > 200
+            ? rawName.substring(0, 200)
+            : rawName;
         unawaited(_confirmAndAddShoppingItem(context, itemName));
       }
     } else if (uri.host == 'shopping' && path == '/quick-add') {
@@ -425,8 +426,9 @@ class AppActionHandler {
     } else if (uri.host == 'tasks' && path == '/add') {
       final rawTitle = queryParams['task_name']?.trim();
       if (rawTitle != null && rawTitle.isNotEmpty) {
-        final taskName =
-            rawTitle.length > 200 ? rawTitle.substring(0, 200) : rawTitle;
+        final taskName = rawTitle.length > 200
+            ? rawTitle.substring(0, 200)
+            : rawTitle;
         unawaited(_confirmAndCreateTask(context, taskName));
       }
     } else if (uri.host == 'tasks' && path == '/new') {
@@ -470,17 +472,10 @@ class AppActionHandler {
     bool autoStartNextWorkout = false,
     bool openActiveWorkout = false,
   }) async {
-    final store = LocalHealthDataStore();
     if (OpenGymLauncher.isOpen) {
-      await OpenGymLauncher.launch(
-        context,
-        store,
-        autoStartNextWorkout: autoStartNextWorkout,
-        openActiveWorkout: openActiveWorkout,
-        notificationScheduler: NotificationService.instance,
-      );
       return;
     }
+    final store = LocalHealthDataStore();
     try {
       await OpenGymLauncher.launch(
         context,

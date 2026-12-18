@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io' show InternetAddress, InternetAddressType;
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../core/grocery_parser.dart';
@@ -55,23 +57,99 @@ class RecipeParseException implements Exception {
 /// Fetches a recipe webpage and extracts structured recipe metadata &
 /// ingredients using Schema.org JSON-LD, Microdata, or HTML list fallbacks.
 class RecipeImportService {
+  static const int _maxResponseBytes = 2 * 1024 * 1024;
+  static const int _maxRedirects = 5;
+
   final http.Client _client;
+  final bool _ownsClient;
   final Duration timeout;
 
   RecipeImportService({
     http.Client? client,
     this.timeout = const Duration(seconds: 15),
-  }) : _client = client ?? http.Client();
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null;
 
-  /// Returns true if [input] looks like an HTTP(S) URL.
+  void dispose() {
+    if (_ownsClient) {
+      _client.close();
+    }
+  }
+
+  /// Returns true if [input] looks like a public HTTP(S) URL.
   static bool isRecipeUrl(String input) {
     final trimmed = input.trim();
     if (trimmed.isEmpty || trimmed.contains(RegExp(r'\s'))) return false;
     final uri = Uri.tryParse(trimmed);
     if (uri == null) return false;
-    return (uri.scheme == 'http' || uri.scheme == 'https') &&
-        uri.host.isNotEmpty &&
-        uri.host.contains('.');
+    if ((uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        !uri.host.contains('.')) {
+      return false;
+    }
+    if (isBlockedHost(uri.host)) return false;
+    return true;
+  }
+
+  @visibleForTesting
+  static bool isBlockedHost(String host) {
+    final normalized = host.toLowerCase();
+    if (normalized == 'localhost' ||
+        normalized.endsWith('.localhost') ||
+        normalized.endsWith('.local')) {
+      return true;
+    }
+    final ip = InternetAddress.tryParse(normalized);
+    if (ip != null) {
+      return isDisallowedAddress(ip);
+    }
+    return false;
+  }
+
+  @visibleForTesting
+  static bool isDisallowedAddress(InternetAddress ip) {
+    if (ip.isLoopback || ip.isLinkLocal || ip.isMulticast) return true;
+    if (ip.type == InternetAddressType.IPv4) {
+      final b = ip.rawAddress;
+      if (b.length == 4) {
+        if (b[0] == 0) return true; // 0.0.0.0/8
+        if (b[0] == 10) return true; // 10.0.0.0/8
+        if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return true; // CGNAT
+        if (b[0] == 127) return true; // 127.0.0.0/8
+        if (b[0] == 169 && b[1] == 254) return true; // 169.254.0.0/16
+        if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true; // 172.16/12
+        if (b[0] == 192 && b[1] == 168) return true; // 192.168.0.0/16
+      }
+    } else if (ip.type == InternetAddressType.IPv6) {
+      final b = ip.rawAddress;
+      if (b.length == 16) {
+        if ((b[0] & 0xfe) == 0xfc) return true; // fc00::/7 ULA
+        if (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) return true; // fe80::/10
+      }
+    }
+    return false;
+  }
+
+  static Future<void> _validatePublicUri(
+    Uri uri, {
+    required bool performDnsLookup,
+  }) async {
+    if (!isRecipeUrl(uri.toString())) {
+      throw const RecipeFetchException('Invalid or disallowed recipe URL.');
+    }
+    if (kIsWeb || !performDnsLookup) return;
+    try {
+      final addrs = await InternetAddress.lookup(uri.host);
+      if (addrs.isEmpty || addrs.any(isDisallowedAddress)) {
+        throw const RecipeFetchException(
+          'Blocked recipe URL resolving to private/local address.',
+        );
+      }
+    } on RecipeFetchException {
+      rethrow;
+    } catch (e) {
+      throw RecipeFetchException('Failed to resolve recipe host: $e');
+    }
   }
 
   /// Derives a friendly display name for the recipe's source domain.
@@ -103,43 +181,81 @@ class RecipeImportService {
   /// Fetches [url] and parses its recipe data.
   Future<ImportedRecipe> fetchAndParse(String url) async {
     final trimmedUrl = url.trim();
-    final uri = Uri.tryParse(trimmedUrl);
-    if (uri == null || !isRecipeUrl(trimmedUrl)) {
+    var currentUri = Uri.tryParse(trimmedUrl);
+    if (currentUri == null || !isRecipeUrl(trimmedUrl)) {
       throw const RecipeFetchException('Invalid recipe URL.');
     }
 
-    final http.Response response;
-    try {
-      response = await _client
-          .get(
-            uri,
-            headers: const {
-              'User-Agent':
-                  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
-              'Accept':
-                  'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-              'Accept-Language': 'nl-NL,nl;q=0.9,en-US;q=0.8,en;q=0.7',
-              'Upgrade-Insecure-Requests': '1',
-              'Sec-Fetch-Dest': 'document',
-              'Sec-Fetch-Mode': 'navigate',
-              'Sec-Fetch-Site': 'none',
-              'Sec-Fetch-User': '?1',
-            },
-          )
-          .timeout(timeout);
-    } catch (e) {
-      throw RecipeFetchException('Failed to fetch recipe page: $e');
+    const requestHeaders = {
+      'User-Agent':
+          'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+      'Accept':
+          'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+      'Accept-Language': 'nl-NL,nl;q=0.9,en-US;q=0.8,en;q=0.7',
+      'Upgrade-Insecure-Requests': '1',
+      'Sec-Fetch-Dest': 'document',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-Site': 'none',
+      'Sec-Fetch-User': '?1',
+    };
+
+    http.StreamedResponse? streamed;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      await _validatePublicUri(currentUri!, performDnsLookup: _ownsClient);
+      final req = http.Request('GET', currentUri)
+        ..followRedirects = false
+        ..headers.addAll(requestHeaders);
+      try {
+        streamed = await _client.send(req).timeout(timeout);
+      } catch (e) {
+        throw RecipeFetchException('Failed to fetch recipe page: $e');
+      }
+
+      if (streamed.statusCode >= 300 && streamed.statusCode < 400) {
+        await streamed.stream.drain<void>();
+        final location = streamed.headers['location'];
+        if (location == null || location.isEmpty || hop == _maxRedirects) {
+          throw const RecipeFetchException('Too many or invalid redirects.');
+        }
+        currentUri = currentUri.resolve(location);
+        continue;
+      }
+      break;
     }
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
+    if (streamed == null) {
+      throw const RecipeFetchException('Failed to fetch recipe page.');
+    }
+
+    if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+      await streamed.stream.drain<void>();
       throw RecipeFetchException(
-        'Recipe page returned HTTP ${response.statusCode}.',
-        statusCode: response.statusCode,
+        'Recipe page returned HTTP ${streamed.statusCode}.',
+        statusCode: streamed.statusCode,
       );
     }
 
-    final html = utf8.decode(response.bodyBytes, allowMalformed: true);
-    return parseHtml(html, url: trimmedUrl);
+    final contentType = (streamed.headers['content-type'] ?? '').toLowerCase();
+    if (contentType.isNotEmpty &&
+        !contentType.contains('text/html') &&
+        !contentType.contains('application/xhtml+xml') &&
+        !contentType.contains('text/plain')) {
+      await streamed.stream.drain<void>();
+      throw const RecipeFetchException('Recipe URL did not return HTML.');
+    }
+
+    final bytes = <int>[];
+    await for (final chunk in streamed.stream.timeout(timeout)) {
+      if (bytes.length + chunk.length > _maxResponseBytes) {
+        throw const RecipeFetchException(
+          'Recipe page exceeded maximum allowed size.',
+        );
+      }
+      bytes.addAll(chunk);
+    }
+
+    final html = utf8.decode(bytes, allowMalformed: true);
+    return parseHtml(html, url: currentUri.toString());
   }
 
   /// Builds an [ImportedRecipe] from manually pasted ingredient lines when
@@ -476,11 +592,15 @@ class RecipeImportService {
 
     result = result.replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
       final code = int.tryParse(m.group(1)!);
-      return code != null ? String.fromCharCode(code) : m.group(0)!;
+      return (code != null && code >= 0 && code <= 0x10FFFF)
+          ? String.fromCharCode(code)
+          : m.group(0)!;
     });
     result = result.replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (m) {
       final code = int.tryParse(m.group(1)!, radix: 16);
-      return code != null ? String.fromCharCode(code) : m.group(0)!;
+      return (code != null && code >= 0 && code <= 0x10FFFF)
+          ? String.fromCharCode(code)
+          : m.group(0)!;
     });
     return result;
   }

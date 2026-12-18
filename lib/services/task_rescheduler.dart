@@ -92,15 +92,19 @@ class TaskRescheduler {
           ? interval * 28
           : (unit == 'week' ? interval * 7 : interval);
       if (cycleDays > 1) {
-        hardCeiling = today.add(Duration(days: cycleDays - 1));
+        hardCeiling = DateTime(
+          today.year,
+          today.month,
+          today.day + cycleDays - 1,
+        );
       }
     }
 
-    DateTime bestDay = today.add(Duration(days: minOffsetDays));
+    DateTime bestDay = DateTime(today.year, today.month, today.day + minOffsetDays);
     double bestScore = double.infinity;
 
     for (int offset = minOffsetDays; offset <= maxOffset; offset++) {
-      final candidate = today.add(Duration(days: offset));
+      final candidate = DateTime(today.year, today.month, today.day + offset);
       if (hardCeiling != null && candidate.isAfter(hardCeiling)) break;
 
       final load = dailyWeight[candidate] ?? 0.0;

@@ -33,23 +33,28 @@ class ShoppingProduct {
   String toCsvLine() =>
       _encodeCsvLine([sectionNL, sectionEN, productNL, productEN]);
 
-  /// Parse a CSV line handling quoted fields.
+  /// Parse a CSV line handling RFC 4180 quoted fields and escaped `""`.
   static List<String> _parseCsvLine(String line) {
     final result = <String>[];
-    var current = '';
+    final current = StringBuffer();
     var inQuotes = false;
     for (int i = 0; i < line.length; i++) {
       final char = line[i];
       if (char == '"') {
-        inQuotes = !inQuotes;
+        if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
+          current.write('"');
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
       } else if (char == ',' && !inQuotes) {
-        result.add(current.trim());
-        current = '';
+        result.add(current.toString().trim());
+        current.clear();
       } else {
-        current += char;
+        current.write(char);
       }
     }
-    result.add(current.trim());
+    result.add(current.toString().trim());
     return result;
   }
 
@@ -81,6 +86,7 @@ class ShoppingProductsService {
   SharedPreferences? _prefs;
   Box? _learningBox;
   final List<ShoppingProduct> _products = [];
+  final Map<String, GroceryCategory> _learnedCategoryCache = {};
 
   Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
@@ -89,6 +95,20 @@ class ShoppingProductsService {
       _learningBox = await Hive.openBox(_kLearningBox);
     } else {
       _learningBox = Hive.box(_kLearningBox);
+    }
+    _rebuildLearnedCategoryCache();
+  }
+
+  void _rebuildLearnedCategoryCache() {
+    _learnedCategoryCache.clear();
+    if (_learningBox == null || !_learningBox!.isOpen) return;
+    for (final rawKey in _learningBox!.keys) {
+      if (rawKey is! String) continue;
+      final stats = _LearnedProductStats.fromRaw(_learningBox!.get(rawKey));
+      final best = stats.bestCategory();
+      if (best != null) {
+        _learnedCategoryCache[rawKey] = best;
+      }
     }
   }
 
@@ -170,6 +190,12 @@ class ShoppingProductsService {
       stats.recordQtyUnit(quantity, finalUnit, weight: weight);
     }
     await _learningBox!.put(key, stats.toMap());
+    final best = stats.bestCategory();
+    if (best != null) {
+      _learnedCategoryCache[key] = best;
+    } else {
+      _learnedCategoryCache.remove(key);
+    }
   }
 
   /// Returns the most frequently used (quantity, unit) pair for [productName]
@@ -263,17 +289,22 @@ class ShoppingProductsService {
     final normalized = _normalizeText(productName);
     if (normalized.isEmpty) return scores;
 
-    for (final rawKey in _learningBox!.keys) {
-      if (rawKey is! String) continue;
-      final stats = _LearnedProductStats.fromRaw(_learningBox!.get(rawKey));
-      final category = stats.bestCategory();
-      if (category == null) continue;
-      final score = _learnedMatchConfidence(normalized, rawKey);
+    if (_learningBox!.isEmpty) {
+      _learnedCategoryCache.clear();
+      return scores;
+    }
+
+    if (_learnedCategoryCache.length != _learningBox!.length) {
+      _rebuildLearnedCategoryCache();
+    }
+
+    for (final entry in _learnedCategoryCache.entries) {
+      final score = _learnedMatchConfidence(normalized, entry.key);
       if (score <= 0) continue;
 
-      final existing = scores[category] ?? 0.0;
+      final existing = scores[entry.value] ?? 0.0;
       if (score > existing) {
-        scores[category] = score;
+        scores[entry.value] = score;
       }
     }
 
