@@ -89,8 +89,18 @@ class OpenGymAnalyticsService {
 
     String weekKey(DateTime dt) {
       final local = dt.toLocal();
-      final monday = local.subtract(Duration(days: local.weekday - 1));
+      final utcDate = DateTime.utc(local.year, local.month, local.day);
+      final monday = utcDate.subtract(Duration(days: utcDate.weekday - 1));
       return '${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
+    }
+
+    DateTime parseWeekKey(String key) {
+      final parts = key.split('-');
+      return DateTime.utc(
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+        int.parse(parts[2]),
+      );
     }
 
     final weeks = <String>{};
@@ -104,8 +114,8 @@ class OpenGymAnalyticsService {
     int longest = 1;
     int run = 1;
     for (var i = 1; i < sorted.length; i++) {
-      final prev = DateTime.parse(sorted[i - 1]);
-      final curr = DateTime.parse(sorted[i]);
+      final prev = parseWeekKey(sorted[i - 1]);
+      final curr = parseWeekKey(sorted[i]);
       if (curr.difference(prev).inDays == 7) {
         run++;
         if (run > longest) longest = run;
@@ -115,16 +125,24 @@ class OpenGymAnalyticsService {
     }
 
     final ref = now ?? DateTime.now();
-    final thisWeek = weekKey(ref);
-    final lastWeek = weekKey(ref.subtract(const Duration(days: 7)));
+    final refLocal = ref.toLocal();
+    final refPrevWeek = DateTime(
+      refLocal.year,
+      refLocal.month,
+      refLocal.day - 7,
+    );
+    final thisWeek = weekKey(refLocal);
+    final lastWeek = weekKey(refPrevWeek);
     int current = 0;
     if (weeks.contains(thisWeek) || weeks.contains(lastWeek)) {
       var cursor = weeks.contains(thisWeek)
-          ? DateTime.parse(thisWeek)
-          : DateTime.parse(lastWeek);
-      while (weeks.contains(weekKey(cursor))) {
+          ? parseWeekKey(thisWeek)
+          : parseWeekKey(lastWeek);
+      while (weeks.contains(
+        '${cursor.year}-${cursor.month.toString().padLeft(2, '0')}-${cursor.day.toString().padLeft(2, '0')}',
+      )) {
         current++;
-        cursor = cursor.subtract(const Duration(days: 7));
+        cursor = DateTime.utc(cursor.year, cursor.month, cursor.day - 7);
       }
     }
     return (currentWeeks: current, longestWeeks: longest);

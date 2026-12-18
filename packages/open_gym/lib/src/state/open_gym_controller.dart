@@ -81,7 +81,7 @@ class OpenGymController extends ChangeNotifier {
         _serverClient = serverClient ?? OpenGymServerClient(),
         _syncService = OpenGymSyncService(
           store: store,
-          client: serverClient,
+          client: serverClient ?? OpenGymServerClient(),
         ),
         _healthConnect = healthConnectService ?? HealthConnectService(),
         _shortcutService = shortcutService ?? const OpenGymShortcutService(),
@@ -137,14 +137,19 @@ class OpenGymController extends ChangeNotifier {
   List<DailyHealthMetrics> _dailyHealthMetrics = <DailyHealthMetrics>[];
 
   WorkoutLog? _activeWorkout;
-  int _elapsedSeconds = 0;
+  final ValueNotifier<int> elapsedSecondsNotifier = ValueNotifier<int>(0);
+  int get _elapsedSeconds => elapsedSecondsNotifier.value;
+  set _elapsedSeconds(int value) => elapsedSecondsNotifier.value = value;
   bool _isPaused = false;
   Timer? _workoutTimer;
   DateTime? _workoutStartedAt;
   DateTime? _pausedAt;
   Duration _accumulatedPaused = Duration.zero;
 
-  int _restRemainingSeconds = 0;
+  final ValueNotifier<int> restRemainingSecondsNotifier = ValueNotifier<int>(0);
+  int get _restRemainingSeconds => restRemainingSecondsNotifier.value;
+  set _restRemainingSeconds(int value) =>
+      restRemainingSecondsNotifier.value = value;
   int _restTotalSeconds = 0;
   int _restCompletedNonce = 0;
   Timer? _restTimer;
@@ -544,7 +549,6 @@ class OpenGymController extends ChangeNotifier {
         final clamped = nextElapsed < 0 ? 0 : nextElapsed;
         if (clamped != _elapsedSeconds) {
           _elapsedSeconds = clamped;
-          notifyListeners();
         }
       }
     });
@@ -1191,7 +1195,6 @@ class OpenGymController extends ChangeNotifier {
             soundEnabled: _preferences.soundEnabled,
           );
         }
-        notifyListeners();
       }
     });
   }
@@ -1420,7 +1423,24 @@ class OpenGymController extends ChangeNotifier {
     newIndex = newIndex.clamp(0, seq.length - 1);
     final moved = seq.removeAt(oldIndex);
     seq.insert(newIndex, moved);
-    await savePreferences(_preferences.copyWith(rotationSequence: seq));
+    final remappedCompleted = <int>[];
+    for (final idx in _preferences.rotationCompletedIndices) {
+      if (idx == oldIndex) {
+        remappedCompleted.add(newIndex);
+      } else if (oldIndex < newIndex && idx > oldIndex && idx <= newIndex) {
+        remappedCompleted.add(idx - 1);
+      } else if (newIndex < oldIndex && idx >= newIndex && idx < oldIndex) {
+        remappedCompleted.add(idx + 1);
+      } else {
+        remappedCompleted.add(idx);
+      }
+    }
+    await savePreferences(
+      _preferences.copyWith(
+        rotationSequence: seq,
+        rotationCompletedIndices: remappedCompleted,
+      ),
+    );
   }
 
   Future<void> resetRotation() async {
@@ -1515,14 +1535,13 @@ class OpenGymController extends ChangeNotifier {
     return template;
   }
 
-  Future<WorkoutTemplate> duplicateTemplate(
+  Future<WorkoutTemplate?> duplicateTemplate(
     String templateId, {
     bool insertBelowOriginal = true,
   }) async {
     final sourceIdx = _templates.indexWhere((t) => t.id == templateId);
-    final source = sourceIdx >= 0
-        ? _templates[sourceIdx]
-        : _templates.first;
+    if (sourceIdx < 0) return null;
+    final source = _templates[sourceIdx];
     final copy = WorkoutTemplate.create(
       name: '${source.name} (Copy)',
       goal: source.goal,
@@ -2015,12 +2034,19 @@ class OpenGymController extends ChangeNotifier {
     WebDavClient? client,
   }) async {
     final json = await exportBackupJson();
-    await (client ?? WebDavClient()).uploadBackup(
-      fileUrl: fileUrl,
-      username: username,
-      password: password,
-      jsonPayload: json,
-    );
+    final effectiveClient = client ?? WebDavClient();
+    try {
+      await effectiveClient.uploadBackup(
+        fileUrl: fileUrl,
+        username: username,
+        password: password,
+        jsonPayload: json,
+      );
+    } finally {
+      if (client == null) {
+        effectiveClient.close();
+      }
+    }
   }
 
   Future<int> restoreFromWebDav({
@@ -2029,11 +2055,19 @@ class OpenGymController extends ChangeNotifier {
     required String password,
     WebDavClient? client,
   }) async {
-    final json = await (client ?? WebDavClient()).downloadBackup(
-      fileUrl: fileUrl,
-      username: username,
-      password: password,
-    );
+    final effectiveClient = client ?? WebDavClient();
+    final String json;
+    try {
+      json = await effectiveClient.downloadBackup(
+        fileUrl: fileUrl,
+        username: username,
+        password: password,
+      );
+    } finally {
+      if (client == null) {
+        effectiveClient.close();
+      }
+    }
     return importBackupJson(json);
   }
 
@@ -2248,18 +2282,28 @@ class OpenGymController extends ChangeNotifier {
         }
         _dailyHealthMetrics = await _repository.loadDailyHealthMetrics();
 
+        final windowStart = DateTime.now().subtract(const Duration(days: 30));
         for (final log in _history) {
           final s = DateTime.tryParse(log.startedAt);
           final e = log.finishedAt != null
               ? DateTime.tryParse(log.finishedAt!)
               : null;
           if (s == null || e == null) continue;
+          if (e.isBefore(windowStart)) continue;
           final metrics = _healthConnect.computeWindowMetrics(raw, s, e);
           if (metrics.caloriesKcal != null || metrics.avgHeartRateBpm != null) {
+            final nextCal = metrics.caloriesKcal ?? log.caloriesKcal;
+            final nextAvgHr = metrics.avgHeartRateBpm ?? log.avgHeartRateBpm;
+            final nextMaxHr = metrics.maxHeartRateBpm ?? log.maxHeartRateBpm;
+            if (nextCal == log.caloriesKcal &&
+                nextAvgHr == log.avgHeartRateBpm &&
+                nextMaxHr == log.maxHeartRateBpm) {
+              continue;
+            }
             final updated = log.copyWith(
-              caloriesKcal: metrics.caloriesKcal ?? log.caloriesKcal,
-              avgHeartRateBpm: metrics.avgHeartRateBpm ?? log.avgHeartRateBpm,
-              maxHeartRateBpm: metrics.maxHeartRateBpm ?? log.maxHeartRateBpm,
+              caloriesKcal: nextCal,
+              avgHeartRateBpm: nextAvgHr,
+              maxHeartRateBpm: nextMaxHr,
             );
             await _repository.saveWorkout(updated);
             enrichedCount++;
@@ -2552,6 +2596,10 @@ class OpenGymController extends ChangeNotifier {
     _workoutTimer?.cancel();
     _restTimer?.cancel();
     _soundService.dispose();
+    _serverClient.close();
+    _mediaService.close();
+    elapsedSecondsNotifier.dispose();
+    restRemainingSecondsNotifier.dispose();
     super.dispose();
   }
 }

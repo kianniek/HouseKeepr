@@ -92,9 +92,15 @@ class OpenGymShortcutService {
         ),
       );
       final picture = recorder.endRecording();
-      final image = await picture.toImage(size.toInt(), size.toInt());
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      return byteData?.buffer.asUint8List();
+      ui.Image? image;
+      try {
+        image = await picture.toImage(size.toInt(), size.toInt());
+        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+        return byteData?.buffer.asUint8List();
+      } finally {
+        image?.dispose();
+        picture.dispose();
+      }
     } catch (e) {
       debugPrint('OpenGymShortcutService: failed to render icon "$iconKey": $e');
       return null;

@@ -519,7 +519,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
       _template.id,
       insertBelowOriginal: false,
     );
-    if (!mounted) return;
+    if (!mounted || copy == null) return;
     setState(() {
       _template = copy;
       _nameCtrl.text = copy.name;

@@ -5,10 +5,18 @@ import 'package:http/http.dart' as http;
 /// Minimal WebDAV backup/restore client using `package:http` (Android & Web).
 class WebDavClient {
   WebDavClient({http.Client? httpClient})
-      : _client = httpClient ?? http.Client();
+      : _client = httpClient ?? http.Client(),
+        _ownsClient = httpClient == null;
 
   final http.Client _client;
+  final bool _ownsClient;
   static const Duration _timeout = Duration(seconds: 30);
+
+  void close() {
+    if (_ownsClient) {
+      _client.close();
+    }
+  }
 
   Map<String, String> _authHeaders(String username, String password) {
     final token = base64Encode(utf8.encode('$username:$password'));

@@ -47,12 +47,14 @@ class OpenGymRoot extends StatefulWidget {
     this.autoStartNextWorkout = false,
     this.openActiveWorkout = false,
     this.notificationScheduler,
+    this.onWakeLockChanged,
   });
 
   final HealthDataStore store;
   final bool autoStartNextWorkout;
   final bool openActiveWorkout;
   final WorkoutNotificationScheduler? notificationScheduler;
+  final ValueChanged<bool>? onWakeLockChanged;
 
   @override
   State<OpenGymRoot> createState() => _OpenGymRootState();
@@ -75,6 +77,7 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
     _controller = OpenGymController(
       store: widget.store,
       notificationScheduler: widget.notificationScheduler,
+      onWakeLockChanged: widget.onWakeLockChanged,
     );
     OpenGymLauncher.registerActiveSession(_handleDeepLink);
     OpenGymLauncher.registerActiveSyncHandler(
@@ -197,6 +200,7 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     OpenGymLauncher.registerActiveSession(null);
     OpenGymLauncher.registerActiveSyncHandler(null);
+    widget.onWakeLockChanged?.call(false);
     _controller.dispose();
     _canPopNestedNotifier.dispose();
     super.dispose();

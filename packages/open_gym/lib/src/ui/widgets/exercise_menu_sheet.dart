@@ -403,55 +403,59 @@ Future<void> _showEntryNoteSheet(
   required OpenGymController controller,
   required int entryIndex,
   required WorkoutEntry entry,
-}) {
+}) async {
   final textCtrl = TextEditingController(text: entry.notes ?? '');
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheetCtx) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Text(
-                '${entry.exerciseName} note',
-                style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              FilledButton(
-                onPressed: () {
-                  controller.setEntryNote(entryIndex, textCtrl.text);
-                  Navigator.of(sheetCtx).pop();
-                },
-                child: const Text('Save'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: textCtrl,
-            autofocus: true,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              hintText: 'Cue, seat pin, or tempo reminder...',
-              border: OutlineInputBorder(),
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Text(
+                  '${entry.exerciseName} note',
+                  style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    controller.setEntryNote(entryIndex, textCtrl.text);
+                    Navigator.of(sheetCtx).pop();
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: textCtrl,
+              autofocus: true,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Cue, seat pin, or tempo reminder...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  } finally {
+    textCtrl.dispose();
+  }
 }
 
 Future<void> _showEntryRestTimerSheet(
@@ -459,90 +463,93 @@ Future<void> _showEntryRestTimerSheet(
   required OpenGymController controller,
   required int entryIndex,
   required int currentSeconds,
-}) {
+}) async {
   int selectedMin = (currentSeconds ~/ 60).clamp(0, 10);
   int selectedSec = ((currentSeconds % 60) ~/ 5) * 5;
+  final minCtrl = FixedExtentScrollController(initialItem: selectedMin);
+  final secCtrl = FixedExtentScrollController(initialItem: selectedSec ~/ 5);
 
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetCtx) => StatefulBuilder(
-      builder: (context, setSheetState) {
-        final theme = Theme.of(context);
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  Text(
-                    'Exercise rest timer',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: () {
-                      controller.setEntryRestSeconds(
-                        entryIndex,
-                        (selectedMin * 60) + selectedSec,
-                      );
-                      Navigator.of(sheetCtx).pop();
-                    },
-                    child: const Text('Done'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 180,
-                child: Row(
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final theme = Theme.of(context);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Expanded(
-                      child: ListWheelScrollView.useDelegate(
-                        controller: FixedExtentScrollController(
-                          initialItem: selectedMin,
-                        ),
-                        itemExtent: 42,
-                        physics: const FixedExtentScrollPhysics(),
-                        onSelectedItemChanged: (idx) =>
-                            setSheetState(() => selectedMin = idx),
-                        childDelegate: ListWheelChildBuilderDelegate(
-                          childCount: 11,
-                          builder: (_, idx) => Center(
-                            child: Text('$idx min'),
-                          ),
-                        ),
+                    Text(
+                      'Exercise rest timer',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Expanded(
-                      child: ListWheelScrollView.useDelegate(
-                        controller: FixedExtentScrollController(
-                          initialItem: selectedSec ~/ 5,
-                        ),
-                        itemExtent: 42,
-                        physics: const FixedExtentScrollPhysics(),
-                        onSelectedItemChanged: (idx) =>
-                            setSheetState(() => selectedSec = idx * 5),
-                        childDelegate: ListWheelChildBuilderDelegate(
-                          childCount: 12,
-                          builder: (_, idx) => Center(
-                            child: Text('${idx * 5} sec'),
-                          ),
-                        ),
-                      ),
+                    FilledButton(
+                      onPressed: () {
+                        controller.setEntryRestSeconds(
+                          entryIndex,
+                          (selectedMin * 60) + selectedSec,
+                        );
+                        Navigator.of(sheetCtx).pop();
+                      },
+                      child: const Text('Done'),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 180,
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: ListWheelScrollView.useDelegate(
+                          controller: minCtrl,
+                          itemExtent: 42,
+                          physics: const FixedExtentScrollPhysics(),
+                          onSelectedItemChanged: (idx) =>
+                              setSheetState(() => selectedMin = idx),
+                          childDelegate: ListWheelChildBuilderDelegate(
+                            childCount: 11,
+                            builder: (_, idx) => Center(
+                              child: Text('$idx min'),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: ListWheelScrollView.useDelegate(
+                          controller: secCtrl,
+                          itemExtent: 42,
+                          physics: const FixedExtentScrollPhysics(),
+                          onSelectedItemChanged: (idx) =>
+                              setSheetState(() => selectedSec = idx * 5),
+                          childDelegate: ListWheelChildBuilderDelegate(
+                            childCount: 12,
+                            builder: (_, idx) => Center(
+                              child: Text('${idx * 5} sec'),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  } finally {
+    minCtrl.dispose();
+    secCtrl.dispose();
+  }
 }
 
 Future<void> _showExerciseHistorySheet(

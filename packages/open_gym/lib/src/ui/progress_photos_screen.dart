@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -60,6 +61,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
           width: 420,
           child: Row(
             children: selected.map((p) {
+              final bytes = _decodePhotoBytes(p);
               return Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -68,11 +70,16 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
                     children: <Widget>[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.memory(
-                          base64Decode(p.base64Image),
-                          height: 220,
-                          fit: BoxFit.cover,
-                        ),
+                        child: bytes != null
+                            ? Image.memory(
+                                bytes,
+                                height: 220,
+                                fit: BoxFit.cover,
+                              )
+                            : const SizedBox(
+                                height: 220,
+                                child: Center(child: Icon(Icons.broken_image)),
+                              ),
                       ),
                       const SizedBox(height: 6),
                       Text('${p.date} (${p.pose})'),
@@ -91,6 +98,22 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
         ],
       ),
     );
+  }
+
+  final Map<String, Uint8List?> _decodedPhotoCache = <String, Uint8List?>{};
+
+  Uint8List? _decodePhotoBytes(ProgressPhoto photo) {
+    if (_decodedPhotoCache.containsKey(photo.id)) {
+      return _decodedPhotoCache[photo.id];
+    }
+    try {
+      final bytes = base64Decode(photo.base64Image);
+      _decodedPhotoCache[photo.id] = bytes;
+      return bytes;
+    } catch (_) {
+      _decodedPhotoCache[photo.id] = null;
+      return null;
+    }
   }
 
   @override
@@ -183,10 +206,18 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: <Widget>[
                                   Expanded(
-                                    child: Image.memory(
-                                      base64Decode(photo.base64Image),
-                                      fit: BoxFit.cover,
-                                    ),
+                                    child: () {
+                                      final bytes = _decodePhotoBytes(photo);
+                                      if (bytes == null) {
+                                        return const Center(
+                                          child: Icon(Icons.broken_image),
+                                        );
+                                      }
+                                      return Image.memory(
+                                        bytes,
+                                        fit: BoxFit.cover,
+                                      );
+                                    }(),
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.symmetric(

@@ -255,6 +255,7 @@ class OpenGymLauncher {
     bool autoStartNextWorkout = false,
     bool openActiveWorkout = false,
     WorkoutNotificationScheduler? notificationScheduler,
+    ValueChanged<bool>? onWakeLockChanged,
     @visibleForTesting Future<void> Function()? libraryLoader,
     @visibleForTesting Stream<DeferredInstallProgress>? progressStream,
     @visibleForTesting Future<void> Function()? onCancelInstall,
@@ -328,6 +329,7 @@ class OpenGymLauncher {
                     autoStartNextWorkout: autoStartNextWorkout,
                     openActiveWorkout: openActiveWorkout,
                     notificationScheduler: notificationScheduler,
+                    onWakeLockChanged: onWakeLockChanged,
                   );
                 },
               ),
@@ -355,6 +357,7 @@ class OpenGymLauncher {
           openActiveWorkout: openActiveWorkout,
           notificationScheduler:
               notificationScheduler ?? _defaultNotificationScheduler,
+          onWakeLockChanged: onWakeLockChanged,
         ),
       ),
     );

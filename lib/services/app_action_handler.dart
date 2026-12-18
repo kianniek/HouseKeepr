@@ -26,6 +26,7 @@ import 'package:housekeepr/ui/features/shopping/widgets/recipe_import_dialog.dar
 import 'package:housekeepr/ui/features/tasks/widgets/task_add_dialog.dart';
 import 'package:housekeepr/ui/features/tools/pages/medication_reminders_page.dart';
 import 'package:housekeepr/ui/features/tools/widgets/coffee_picker_page.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 enum ShareTargetAction {
   recipeUrl,
@@ -483,6 +484,7 @@ class AppActionHandler {
         autoStartNextWorkout: autoStartNextWorkout,
         openActiveWorkout: openActiveWorkout,
         notificationScheduler: NotificationService.instance,
+        onWakeLockChanged: (enabled) => WakelockPlus.toggle(enable: enabled),
       );
     } finally {
       await store.close();

@@ -14,16 +14,33 @@ class ExerciseMediaService {
     required HealthDataStore store,
     http.Client? httpClient,
   })  : _store = store,
-        _client = httpClient ?? http.Client();
+        _client = httpClient ?? http.Client(),
+        _ownsClient = httpClient == null;
 
   static const String moduleId = 'open_gym';
   static const String _cacheCollection = 'media_cache';
   static const String _publicMediaBase =
       'https://raw.githubusercontent.com/DuarteSantos8/openGym/main/catalogue/media';
+  static const int _maxMemoryCacheEntries = 100;
 
   final HealthDataStore _store;
   final http.Client _client;
+  final bool _ownsClient;
   final Map<String, Uint8List> _memoryStillCache = <String, Uint8List>{};
+
+  void _putMemoryCache(String id, Uint8List bytes) {
+    _memoryStillCache.remove(id);
+    _memoryStillCache[id] = bytes;
+    while (_memoryStillCache.length > _maxMemoryCacheEntries) {
+      _memoryStillCache.remove(_memoryStillCache.keys.first);
+    }
+  }
+
+  void close() {
+    if (_ownsClient) {
+      _client.close();
+    }
+  }
 
   static final RegExp _safeIdRegex = RegExp(r'^[A-Za-z0-9_-]+$');
 
@@ -68,7 +85,10 @@ class ExerciseMediaService {
     String? serverUrl,
   }) async {
     final mem = _memoryStillCache[exerciseId];
-    if (mem != null) return mem;
+    if (mem != null) {
+      _putMemoryCache(exerciseId, mem);
+      return mem;
+    }
 
     final cacheKey = 'still_$exerciseId';
     try {
@@ -80,7 +100,7 @@ class ExerciseMediaService {
       final b64 = cached?['data'] as String?;
       if (b64 != null && b64.isNotEmpty) {
         final bytes = base64Decode(b64);
-        _memoryStillCache[exerciseId] = bytes;
+        _putMemoryCache(exerciseId, bytes);
         return bytes;
       }
     } catch (_) {
@@ -92,7 +112,7 @@ class ExerciseMediaService {
       final res = await _client.get(uri).timeout(const Duration(seconds: 10));
       if (res.statusCode >= 200 && res.statusCode < 300 && res.bodyBytes.isNotEmpty) {
         final bytes = res.bodyBytes;
-        _memoryStillCache[exerciseId] = bytes;
+        _putMemoryCache(exerciseId, bytes);
         await _store.upsertRecord(moduleId, _cacheCollection, <String, dynamic>{
           'id': cacheKey,
           'data': base64Encode(bytes),

@@ -34,10 +34,18 @@ class ServerCapabilities {
 /// Uses `package:http` so it works identically on Android and Flutter Web.
 class OpenGymServerClient {
   OpenGymServerClient({http.Client? httpClient})
-      : _client = httpClient ?? http.Client();
+      : _client = httpClient ?? http.Client(),
+        _ownsClient = httpClient == null;
 
   final http.Client _client;
+  final bool _ownsClient;
   static const Duration _timeout = Duration(seconds: 20);
+
+  void close() {
+    if (_ownsClient) {
+      _client.close();
+    }
+  }
 
   /// Normalizes a user-entered server address into a base URL without trailing slash.
   static String? normalizeServerUrl(String raw) {

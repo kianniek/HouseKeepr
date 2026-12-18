@@ -884,8 +884,9 @@ void main() {
 
       // Duplicate places copy directly below original; delete+undo restores cleanly.
       final copy = await controller.duplicateTemplate(t0.id);
+      expect(copy, isNotNull);
       expect(controller.templates.length, initialCount + 1);
-      expect(controller.templates[1].id, copy.id);
+      expect(controller.templates[1].id, copy!.id);
       expect(copy.name, '${t0.name} (Copy)');
 
       final delSnap = await controller.deleteTemplateWithSnapshot(copy.id);

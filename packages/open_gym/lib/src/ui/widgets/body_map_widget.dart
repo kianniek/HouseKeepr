@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_drawing/path_drawing.dart';
@@ -30,9 +31,34 @@ class BodyMapWidget extends StatefulWidget {
 
 class _BodyMapWidgetState extends State<BodyMapWidget> {
   static Map<String, dynamic>? _cachedPaths;
+  static final Map<int, Map<String, List<Path>>> _parsedPathsByView =
+      <int, Map<String, List<Path>>>{};
   Map<String, dynamic>? _paths;
   String _sex = 'male';
   String _side = 'front';
+
+  static Map<String, List<Path>> _parsedPartsFor(
+    Map<String, dynamic> viewData,
+  ) {
+    final key = identityHashCode(viewData);
+    final existing = _parsedPathsByView[key];
+    if (existing != null) return existing;
+    final parts = viewData['p'] as Map<String, dynamic>? ?? const {};
+    final parsed = <String, List<Path>>{};
+    for (final entry in parts.entries) {
+      final list = entry.value as List<dynamic>? ?? const <dynamic>[];
+      final paths = <Path>[];
+      for (final pathStr in list) {
+        if (pathStr is! String) continue;
+        try {
+          paths.add(parseSvgPathData(pathStr));
+        } catch (_) {}
+      }
+      parsed[entry.key] = paths;
+    }
+    _parsedPathsByView[key] = parsed;
+    return parsed;
+  }
 
   @override
   void initState() {
@@ -136,6 +162,8 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
         child: CustomPaint(
           painter: _BodyMapPainter(
             viewData: viewData,
+            parsedParts: _parsedPartsFor(viewData),
+            weeklySetsByBodyPart: widget.weeklySetsByBodyPart,
             baseColor: colorScheme.surfaceContainerHighest,
             outlineColor: colorScheme.outlineVariant,
             heatColor: colorScheme.primary,
@@ -178,18 +206,14 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
       (localPos.dy - dy) / scale,
     );
 
-    final parts = viewData['p'] as Map<String, dynamic>? ?? const {};
-    for (final entry in parts.entries) {
+    final parsedParts = _parsedPartsFor(viewData);
+    for (final entry in parsedParts.entries) {
       if (_inertParts.contains(entry.key)) continue;
-      final list = entry.value as List<dynamic>? ?? const <dynamic>[];
-      for (final pathStr in list) {
-        if (pathStr is! String) continue;
-        try {
-          if (parseSvgPathData(pathStr).contains(svgPoint)) {
-            onToggle(entry.key);
-            return;
-          }
-        } catch (_) {}
+      for (final path in entry.value) {
+        if (path.contains(svgPoint)) {
+          onToggle(entry.key);
+          return;
+        }
       }
     }
   }
@@ -215,6 +239,8 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
                 size: const Size(30, 52),
                 painter: _BodyMapPainter(
                   viewData: frontData,
+                  parsedParts: _parsedPartsFor(frontData),
+                  weeklySetsByBodyPart: widget.weeklySetsByBodyPart,
                   baseColor: colorScheme.surfaceContainerHighest,
                   outlineColor: colorScheme.outlineVariant,
                   heatColor: colorScheme.primary,
@@ -230,6 +256,8 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
                 size: const Size(30, 52),
                 painter: _BodyMapPainter(
                   viewData: backData,
+                  parsedParts: _parsedPartsFor(backData),
+                  weeklySetsByBodyPart: widget.weeklySetsByBodyPart,
                   baseColor: colorScheme.surfaceContainerHighest,
                   outlineColor: colorScheme.outlineVariant,
                   heatColor: colorScheme.primary,
@@ -302,6 +330,8 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
 class _BodyMapPainter extends CustomPainter {
   _BodyMapPainter({
     required this.viewData,
+    required this.parsedParts,
+    required this.weeklySetsByBodyPart,
     required this.baseColor,
     required this.outlineColor,
     required this.heatColor,
@@ -311,6 +341,8 @@ class _BodyMapPainter extends CustomPainter {
   });
 
   final Map<String, dynamic> viewData;
+  final Map<String, List<Path>> parsedParts;
+  final Map<String, int> weeklySetsByBodyPart;
   final Color baseColor;
   final Color outlineColor;
   final Color heatColor;
@@ -341,15 +373,13 @@ class _BodyMapPainter extends CustomPainter {
     canvas.translate(dx, dy);
     canvas.scale(scale);
 
-    final parts = viewData['p'] as Map<String, dynamic>? ?? const {};
     final strokePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5 / scale
       ..color = outlineColor;
 
-    for (final entry in parts.entries) {
+    for (final entry in parsedParts.entries) {
       final muscleKey = entry.key;
-      final rawList = entry.value as List<dynamic>? ?? const <dynamic>[];
       final heat = heatLookup(muscleKey);
       final isSelected = selectedMuscles.contains(muscleKey);
       final fillPaint = Paint()
@@ -365,13 +395,9 @@ class _BodyMapPainter extends CustomPainter {
             ..color = heatColor)
           : strokePaint;
 
-      for (final pathStr in rawList) {
-        if (pathStr is! String) continue;
-        try {
-          final path = parseSvgPathData(pathStr);
-          canvas.drawPath(path, fillPaint);
-          canvas.drawPath(path, activeStroke);
-        } catch (_) {}
+      for (final path in entry.value) {
+        canvas.drawPath(path, fillPaint);
+        canvas.drawPath(path, activeStroke);
       }
     }
 
@@ -383,6 +409,7 @@ class _BodyMapPainter extends CustomPainter {
     return oldDelegate.viewData != viewData ||
         oldDelegate.heatColor != heatColor ||
         oldDelegate.baseColor != baseColor ||
-        oldDelegate.selectedMuscles != selectedMuscles;
+        oldDelegate.selectedMuscles != selectedMuscles ||
+        !mapEquals(oldDelegate.weeklySetsByBodyPart, weeklySetsByBodyPart);
   }
 }

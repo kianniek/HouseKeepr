@@ -182,27 +182,30 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Text.rich(
-                      TextSpan(
-                        children: <InlineSpan>[
-                          if (controller.isPaused)
-                            TextSpan(
-                              text: 'Paused ',
-                              style: TextStyle(
-                                color: colorScheme.tertiary,
-                                fontWeight: FontWeight.w600,
+                          ValueListenableBuilder<int>(
+                            valueListenable: controller.elapsedSecondsNotifier,
+                            builder: (_, elapsed, _) => Text.rich(
+                              TextSpan(
+                                children: <InlineSpan>[
+                                  if (controller.isPaused)
+                                    TextSpan(
+                                      text: 'Paused ',
+                                      style: TextStyle(
+                                        color: colorScheme.tertiary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  TextSpan(
+                                    text:
+                                        '${_formatDuration(elapsed)} • $doneSets/$totalSets sets',
+                                  ),
+                                ],
+                              ),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          TextSpan(
-                            text:
-                                '${_formatDuration(controller.elapsedSeconds)} • $doneSets/$totalSets sets',
                           ),
-                        ],
-                      ),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
                   ],
                 ),
                 actions: <Widget>[
@@ -248,13 +251,15 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                       onResume: controller.togglePause,
                     ),
                   if (controller.isResting)
-                    _RestTimerBanner(
-                      remainingSeconds: controller.restRemainingSeconds,
-                      totalSeconds: controller.restTotalSeconds,
-                      formattedTime:
-                          _formatDuration(controller.restRemainingSeconds),
-                      onAdjust: controller.addRest,
-                      onSkip: controller.skipRest,
+                    ValueListenableBuilder<int>(
+                      valueListenable: controller.restRemainingSecondsNotifier,
+                      builder: (_, remaining, _) => _RestTimerBanner(
+                        remainingSeconds: remaining,
+                        totalSeconds: controller.restTotalSeconds,
+                        formattedTime: _formatDuration(remaining),
+                        onAdjust: controller.addRest,
+                        onSkip: controller.skipRest,
+                      ),
                     ),
               if (workout.entries.isNotEmpty && layout != 'list')
                 Padding(

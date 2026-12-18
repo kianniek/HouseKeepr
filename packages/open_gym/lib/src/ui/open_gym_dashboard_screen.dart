@@ -944,7 +944,7 @@ class _PlanTabState extends State<_PlanTab> {
       template.id,
       insertBelowOriginal: true,
     );
-    if (!mounted) return;
+    if (!mounted || copy == null) return;
     showOpenGymUndoToast(
       context,
       message: 'Copied as “${copy.name}”.',
