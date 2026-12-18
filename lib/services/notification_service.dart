@@ -855,12 +855,41 @@ class NotificationService
   /// Synchronizes all task-related OS notifications (individual task reminders,
   /// morning digest, and evening pile-up nudge) with [tasks] and [settings].
   ///
-  /// Rapid sequential calls are debounced (300ms) and concurrent invocations
-  /// are coalesced so only the latest snapshot runs.
+  /// Concurrent invocations are always coalesced inside
+  /// [_runSyncTaskNotifications] so only the latest snapshot runs. When
+  /// [debounce] is `true`, rapid sequential calls are additionally debounced
+  /// by 300ms.
   Future<void> syncTaskNotifications({
     required List<Task> tasks,
     required SettingsRepository settings,
+    bool debounce = false,
   }) {
+    if (!debounce) {
+      _syncTaskDebounceTimer?.cancel();
+      _syncTaskDebounceTimer = null;
+      final pendingCompleter = _syncDebounceCompleter;
+      _syncDebounceCompleter = null;
+      _debouncedSyncTasks = null;
+      _debouncedSyncSettings = null;
+      final future = _runSyncTaskNotifications(
+        tasks: tasks,
+        settings: settings,
+      );
+      if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+        future.then(
+          (_) {
+            if (!pendingCompleter.isCompleted) pendingCompleter.complete();
+          },
+          onError: (Object e, StackTrace st) {
+            if (!pendingCompleter.isCompleted) {
+              pendingCompleter.completeError(e, st);
+            }
+          },
+        );
+      }
+      return future;
+    }
+
     _debouncedSyncTasks = tasks;
     _debouncedSyncSettings = settings;
     _syncTaskDebounceTimer?.cancel();

@@ -75,7 +75,8 @@ class FirebaseMessagingService {
       final nextTopic = (householdId != null && householdId.isNotEmpty)
           ? 'household_$householdId'
           : null;
-      if (_currentHouseholdTopic != null && _currentHouseholdTopic != nextTopic) {
+      if (_currentHouseholdTopic != null &&
+          _currentHouseholdTopic != nextTopic) {
         await messaging.unsubscribeFromTopic(_currentHouseholdTopic!);
         _currentHouseholdTopic = null;
       }

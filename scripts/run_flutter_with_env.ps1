@@ -14,18 +14,42 @@ Push-Location $projectPath
 
 try {
     $devicesJson = flutter devices --machine | Out-String
-    $devices = $devicesJson | ConvertFrom-Json
+    $parsedDevices = $devicesJson | ConvertFrom-Json
+    if ($parsedDevices -is [System.Array]) {
+        $devices = $parsedDevices
+    } elseif ($null -ne $parsedDevices) {
+        $devices = @($parsedDevices)
+    } else {
+        $devices = @()
+    }
 
     if (-not $devices -or $devices.Count -eq 0) {
         Write-Error "No Flutter devices detected. Run 'flutter devices' to troubleshoot."
         exit 1
     }
 
+    function Resolve-RequestedDevice([string]$Candidate) {
+        if ([string]::IsNullOrWhiteSpace($Candidate)) { return "" }
+        $trimmed = $Candidate.Trim()
+        if ($trimmed -in @("null", "undefined") -or $trimmed -match '^\$\{.+\}$') {
+            return ""
+        }
+        return $trimmed
+    }
+
+    $requestedDevice = Resolve-RequestedDevice $Device
+    if (-not $requestedDevice) {
+        $requestedDevice = Resolve-RequestedDevice $env:FLUTTER_DEVICE_ID
+    }
+    if (-not $requestedDevice) {
+        $requestedDevice = Resolve-RequestedDevice $env:FLUTTER_DEVICE
+    }
+
     $deviceId = ""
     $mode = "debug"
 
-    if (-not [string]::IsNullOrWhiteSpace($Device)) {
-        $needle = $Device.Trim()
+    if ($requestedDevice) {
+        $needle = $requestedDevice
         $matched = $devices | Where-Object {
             $_.id -ieq $needle -or $_.name -ieq $needle
         } | Select-Object -First 1
@@ -43,16 +67,16 @@ try {
         }
 
         $deviceId = $matched.id
-        Write-Host "Using specified device: $($matched.name) ($deviceId)" -ForegroundColor Green
+        Write-Host "Using IDE/specified device: $($matched.name) ($deviceId)" -ForegroundColor Green
         Write-Host "Mode: $mode" -ForegroundColor Green
     }
     elseif ($stepbystep) {
         # --- INTERACTIVE MODE ---
         Write-Host "Available Flutter devices:" -ForegroundColor Cyan
         for ($i = 0; $i -lt $devices.Count; $i++) {
-            $device = $devices[$i]
+            $entry = $devices[$i]
             $index = $i + 1
-            Write-Host ("[{0}] {1} ({2}) - {3}" -f $index, $device.name, $device.id, $device.platform)
+            Write-Host ("[{0}] {1} ({2}) - {3}" -f $index, $entry.name, $entry.id, $entry.targetPlatform)
         }
 
         $selection = Read-Host "Select device number"
@@ -79,23 +103,23 @@ try {
     }
     else {
         # --- DEFAULT AUTO-RUN MODE ---
-        # get available device based on preference (e.g. web, then mobile, then desktop)
-        $platformPreference = @("web", "android", "ios", "windows", "linux", "macos")
-        $device = $null
+        # get available device based on preference (web, then android)
+        $platformPreference = @("android", "web")
+        $selectedDevice = $null
         foreach ($platform in $platformPreference) {
-            $device = $devices | Where-Object { $_.platform -eq $platform } | Select-Object -First 1
-            if ($device) {
+            $selectedDevice = $devices | Where-Object { $_.isSupported -ne $false -and $_.targetPlatform -like "$platform*" } | Select-Object -First 1
+            if ($selectedDevice) {
                 break
             }
         }
 
         Write-Host "No device specified. Auto-selecting based on platform preference: $($platformPreference -join ', ')." -ForegroundColor Yellow
 
-        if (-not $device) {
-            $device = $devices[0]
+        if (-not $selectedDevice) {
+            $selectedDevice = $devices[0]
         }
-        $deviceId = $device.id
-        Write-Host "Auto-selecting device: $($device.name) ($($deviceId))" -ForegroundColor Green
+        $deviceId = $selectedDevice.id
+        Write-Host "Auto-selecting device: $($selectedDevice.name) ($($deviceId))" -ForegroundColor Green
         Write-Host "Mode: debug" -ForegroundColor Green
     }
 
@@ -132,6 +156,10 @@ try {
     }
     # Write-Host "Running flutter pub get..." -ForegroundColor Yellow
     # flutter pub get
+    if ([string]::IsNullOrWhiteSpace($deviceId)) {
+        Write-Error "Failed to resolve a Flutter device ID."
+        exit 1
+    }
     Write-Host "Running: flutter run -d $deviceId --$mode --dart-define-from-file=.env" -ForegroundColor Yellow
     flutter run -d $deviceId --$mode --dart-define-from-file=.env --android-skip-build-dependency-validation
 }

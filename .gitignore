@@ -203,7 +203,6 @@ housekeepr-*.json
 functions/node_modules/
 .agent.md
 .dart_tool/
-android/app/src/main/java/com/kianhamidi/housekeepr/node_modules/
 scripts/*
 !scripts/*.ps1
 !scripts/*.py

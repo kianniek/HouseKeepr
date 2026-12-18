@@ -850,77 +850,77 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
                   builder: (context, _, _) => ElevatedButton(
                     onPressed: canAdd()
                         ? () {
-                          final editingTask = widget.taskToEdit;
-                          if (editingTask != null) {
-                            final sanitizedTitle = sanitizeTaskTitle(
-                              titleCtl.text,
-                            ).capitalizeFirst();
-                            final updated = editingTask.copyWith(
-                              title: sanitizedTitle,
-                              description: descCtl.text.isEmpty
-                                  ? null
-                                  : descCtl.text,
-                              room: selectedRoom,
-                              assignedToId: isHouseholdTask
-                                  ? null
-                                  : selectedMemberId,
-                              assignedToName: householdId == null
-                                  ? selectedMemberName
-                                  : (isHouseholdTask
-                                        ? null
-                                        : selectedMemberName),
-                              priority: selectedPriority,
-                              deadline: deadline,
-                              isRepeating: isRepeating,
-                              repeatRule: isRepeating
-                                  ? 'every:$repeatInterval:$repeatUnit'
-                                  : null,
-                              repeatDays: buildRepeatDaysForSave(),
-                              isHouseholdTask: isHouseholdTask,
-                              reminderEnabled: reminderEnabled,
-                              reminderOffsetMinutes: reminderOffset,
-                            );
-                            cubit.updateTask(updated);
-                          } else {
-                            final id = const Uuid().v4();
-                            final sanitizedTitle = sanitizeTaskTitle(
-                              titleCtl.text,
-                            ).capitalizeFirst();
-                            final task = Task(
-                              id: id,
-                              title: sanitizedTitle,
-                              description: descCtl.text.isEmpty
-                                  ? null
-                                  : descCtl.text,
-                              room: selectedRoom,
-                              assignedToId: isHouseholdTask
-                                  ? null
-                                  : selectedMemberId,
-                              assignedToName: householdId == null
-                                  ? selectedMemberName
-                                  : (isHouseholdTask
-                                        ? null
-                                        : selectedMemberName),
-                              priority: selectedPriority,
-                              deadline: deadline,
-                              isRepeating: isRepeating,
-                              repeatRule: isRepeating
-                                  ? 'every:$repeatInterval:$repeatUnit'
-                                  : null,
-                              repeatDays: buildRepeatDaysForSave(),
-                              isHouseholdTask: isHouseholdTask,
-                              householdId: householdId,
-                              reminderEnabled: reminderEnabled,
-                              reminderOffsetMinutes: reminderOffset,
-                            );
-                            cubit.addTask(task);
+                            final editingTask = widget.taskToEdit;
+                            if (editingTask != null) {
+                              final sanitizedTitle = sanitizeTaskTitle(
+                                titleCtl.text,
+                              ).capitalizeFirst();
+                              final updated = editingTask.copyWith(
+                                title: sanitizedTitle,
+                                description: descCtl.text.isEmpty
+                                    ? null
+                                    : descCtl.text,
+                                room: selectedRoom,
+                                assignedToId: isHouseholdTask
+                                    ? null
+                                    : selectedMemberId,
+                                assignedToName: householdId == null
+                                    ? selectedMemberName
+                                    : (isHouseholdTask
+                                          ? null
+                                          : selectedMemberName),
+                                priority: selectedPriority,
+                                deadline: deadline,
+                                isRepeating: isRepeating,
+                                repeatRule: isRepeating
+                                    ? 'every:$repeatInterval:$repeatUnit'
+                                    : null,
+                                repeatDays: buildRepeatDaysForSave(),
+                                isHouseholdTask: isHouseholdTask,
+                                reminderEnabled: reminderEnabled,
+                                reminderOffsetMinutes: reminderOffset,
+                              );
+                              cubit.updateTask(updated);
+                            } else {
+                              final id = const Uuid().v4();
+                              final sanitizedTitle = sanitizeTaskTitle(
+                                titleCtl.text,
+                              ).capitalizeFirst();
+                              final task = Task(
+                                id: id,
+                                title: sanitizedTitle,
+                                description: descCtl.text.isEmpty
+                                    ? null
+                                    : descCtl.text,
+                                room: selectedRoom,
+                                assignedToId: isHouseholdTask
+                                    ? null
+                                    : selectedMemberId,
+                                assignedToName: householdId == null
+                                    ? selectedMemberName
+                                    : (isHouseholdTask
+                                          ? null
+                                          : selectedMemberName),
+                                priority: selectedPriority,
+                                deadline: deadline,
+                                isRepeating: isRepeating,
+                                repeatRule: isRepeating
+                                    ? 'every:$repeatInterval:$repeatUnit'
+                                    : null,
+                                repeatDays: buildRepeatDaysForSave(),
+                                isHouseholdTask: isHouseholdTask,
+                                householdId: householdId,
+                                reminderEnabled: reminderEnabled,
+                                reminderOffsetMinutes: reminderOffset,
+                              );
+                              cubit.addTask(task);
+                            }
+                            AppHaptics.instance.confirm();
+                            Navigator.pop(context);
                           }
-                          AppHaptics.instance.confirm();
-                          Navigator.pop(context);
-                        }
-                      : null,
-                  child: Text(taskToEdit == null ? 'Add' : 'Save'),
-                ),
+                        : null,
+                    child: Text(taskToEdit == null ? 'Add' : 'Save'),
+                  ),
                 ),
               ],
             ),

@@ -618,9 +618,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                             } catch (e) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Refresh failed: $e'),
-                                  ),
+                                  SnackBar(content: Text('Refresh failed: $e')),
                                 );
                               }
                             }
@@ -886,7 +884,9 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                                         if (!_scrollController.hasClients) {
                                           return;
                                         }
-                                        setState(() => _showScrollUpFab = false);
+                                        setState(
+                                          () => _showScrollUpFab = false,
+                                        );
                                         await _scrollController.animateTo(
                                           0.0,
                                           duration: const Duration(

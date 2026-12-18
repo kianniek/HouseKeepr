@@ -76,8 +76,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final s = _settings;
     if (s == null || !mounted) return;
     final taskCubit = context.read<TaskCubit?>();
-    final tasks =
-        taskCubit?.state.tasks ?? TaskRepository(s.prefs).loadTasks();
+    final tasks = taskCubit?.state.tasks ?? TaskRepository(s.prefs).loadTasks();
     await NotificationService.instance.syncTaskNotifications(
       tasks: tasks,
       settings: s,

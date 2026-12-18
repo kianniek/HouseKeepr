@@ -31,7 +31,7 @@ flutter pub get
 dart run flutter_launcher_icons
 ```
 
-The configured source files are `adaptive_icon_foreground_dark.png`, `adaptive_icon_background_dark.png`, `adaptive_icon_monochrome.png`, and `favicon_dark.ico`. The generator creates the platform-specific Android, iOS, web, Windows, and macOS icon files. Light-mode source variants can also be placed in `assets/icon/` when needed; the available filenames are documented in `flutter_launcher_icons.yaml`.
+The configured source files are `adaptive_icon_foreground_dark.png`, `adaptive_icon_background_dark.png`, `adaptive_icon_monochrome.png`, and `favicon_dark.ico`. The generator creates the platform-specific Android and web icon files. Light-mode source variants can also be placed in `assets/icon/` when needed; the available filenames are documented in `flutter_launcher_icons.yaml`.
 
 For a web favicon or custom web icon, place the local file in `assets/icon/`, update the `web.image_path` value in `flutter_launcher_icons.yaml`, and run `dart run flutter_launcher_icons` again. For manually created images, fonts, audio, or other media used by the app, place them under the relevant local `assets/` subdirectory, declare that directory or file under the `assets:` section of `pubspec.yaml`, and run `flutter pub get` before building. These source files and generated outputs are intentionally ignored by Git, so each clone must restore them locally before packaging.
 
@@ -54,15 +54,6 @@ FIREBASE_MEASUREMENT_ID=[YOUR_MEASUREMENT_ID]
 
 FIREBASE_ANDROID_API_KEY=[YOUR_ANDROID_API_KEY]
 FIREBASE_ANDROID_APP_ID=[YOUR_ANDROID_APP_ID]
-
-FIREBASE_IOS_API_KEY=[YOUR_IOS_API_KEY]
-FIREBASE_IOS_APP_ID=[YOUR_IOS_APP_ID]
-
-FIREBASE_MACOS_API_KEY=[YOUR_MACOS_API_KEY]
-FIREBASE_MACOS_APP_ID=[YOUR_MACOS_APP_ID]
-
-FIREBASE_WINDOWS_API_KEY=[YOUR_WINDOWS_API_KEY]
-FIREBASE_WINDOWS_APP_ID=[YOUR_WINDOWS_APP_ID]
 
 MAPS_API_KEY=[YOUR_MAPS_API_KEY]
 ```
@@ -149,7 +140,7 @@ firebase deploy --only functions
 
 ## Deployment
 
-Standard Flutter builds apply (Android/iOS/Desktop/Web). Example:
+Standard Flutter builds apply (Android/Web). Example:
 
 ```powershell
 Set-Location -LiteralPath .\

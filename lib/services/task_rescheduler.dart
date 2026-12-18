@@ -100,7 +100,11 @@ class TaskRescheduler {
       }
     }
 
-    DateTime bestDay = DateTime(today.year, today.month, today.day + minOffsetDays);
+    DateTime bestDay = DateTime(
+      today.year,
+      today.month,
+      today.day + minOffsetDays,
+    );
     double bestScore = double.infinity;
 
     for (int offset = minOffsetDays; offset <= maxOffset; offset++) {

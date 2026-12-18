@@ -257,11 +257,11 @@ bool doesTaskOccurOnDate(Task task, DateTime localDay, {DateTime? now}) {
   final (:interval, :unit) = parseRepeatRule(task.repeatRule);
 
   if (unit == 'day') {
-    final diffDays = DateTime.utc(
-      target.year,
-      target.month,
-      target.day,
-    ).difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays;
+    final diffDays = DateTime.utc(target.year, target.month, target.day)
+        .difference(
+          DateTime.utc(startDate.year, startDate.month, startDate.day),
+        )
+        .inDays;
     return diffDays >= 0 && diffDays % interval == 0;
   }
 
@@ -276,9 +276,7 @@ bool doesTaskOccurOnDate(Task task, DateTime localDay, {DateTime? now}) {
       startDate.month,
       startDate.day,
     );
-    final startMonday = startUtc.subtract(
-      Duration(days: startUtc.weekday - 1),
-    );
+    final startMonday = startUtc.subtract(Duration(days: startUtc.weekday - 1));
     final targetMonday = targetUtc.subtract(
       Duration(days: targetUtc.weekday - 1),
     );

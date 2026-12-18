@@ -70,9 +70,7 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
           : '';
     }
     if (double.tryParse(_rentController.text) != state.rent) {
-      _rentController.text = state.rent > 0
-          ? state.rent.toTrimmedFixed(2)
-          : '';
+      _rentController.text = state.rent > 0 ? state.rent.toTrimmedFixed(2) : '';
     }
     if (double.tryParse(_servicesController.text) != state.services) {
       _servicesController.text = state.services > 0

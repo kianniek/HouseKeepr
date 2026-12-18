@@ -432,8 +432,9 @@ class ShoppingCubit extends Cubit<ShoppingState> {
       if (finalCategory != GroceryCategory.other || hasExplicitQtyOrUnit) {
         await ShoppingProductsService.instance.learnProductUsage(
           normalizedName,
-          category:
-              finalCategory != GroceryCategory.other ? finalCategory : null,
+          category: finalCategory != GroceryCategory.other
+              ? finalCategory
+              : null,
           quantity: hasExplicitQtyOrUnit ? finalQuantity : null,
           unit: hasExplicitQtyOrUnit ? finalUnit : null,
           weight: 1,
