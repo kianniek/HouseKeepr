@@ -29,7 +29,7 @@ class _MedicationRemindersPageState extends State<MedicationRemindersPage>
   bool _isLoading = true;
   List<Medication> _medications = [];
   WidgetDoseSummary? _todaySummary;
-  final DateTime _selectedDate = DateTime.now();
+  DateTime get _selectedDate => DateTime.now();
 
   @override
   void initState() {

@@ -109,6 +109,11 @@ class NotificationService
   static final NotificationService instance = NotificationService._private();
 
   SharedPreferences? _prefs;
+  WriteQueue? _liveWriteQueue;
+
+  void attachWriteQueue(WriteQueue? queue) {
+    _liveWriteQueue = queue;
+  }
   GlobalKey<ScaffoldMessengerState>? _scaffoldKey;
 
   bool get isInitialized => _prefs != null;
@@ -304,6 +309,8 @@ class NotificationService
     _onOpenFoodTracker = onOpenFoodTracker;
     if (userId != null && userId.isNotEmpty) {
       await prefs.setString(_kActiveUserIdKey, userId);
+    } else if (!isBackground) {
+      await prefs.remove(_kActiveUserIdKey);
     }
     // Try to initialize platform notifications. Wrap errors so tests/headless
     // environments don't fail.
@@ -325,10 +332,24 @@ class NotificationService
         // initialize timezone data
         try {
           tzdata.initializeTimeZones();
-          final local = tz.getLocation(DateTime.now().timeZoneName);
-          tz.setLocalLocation(local);
-        } catch (_) {
-          // ignore timezone init failures
+          final tzName = DateTime.now().timeZoneName;
+          tz.Location? local;
+          try {
+            local = tz.getLocation(tzName);
+          } catch (_) {
+            final nowOffset = DateTime.now().timeZoneOffset;
+            for (final loc in tz.timeZoneDatabase.locations.values) {
+              if (loc.currentTimeZone.offset == nowOffset) {
+                local = loc;
+                break;
+              }
+            }
+          }
+          if (local != null) {
+            tz.setLocalLocation(local);
+          }
+        } catch (e) {
+          debugPrint('NotificationService timezone init failed: $e');
         }
         _pluginAvailable = true;
         if (!isBackground) {
@@ -1183,18 +1204,26 @@ class NotificationService
     if (_prefs == null) return;
     final settings = SettingsRepository(_prefs!);
     if (settings.getSyncMode() == SyncMode.localOnly) return;
+    final payload = updated.toMap();
+    try {
+      payload['_previous'] = previous.toMap();
+    } catch (_) {}
+    final op = QueueOp(
+      type: QueueOpType.saveTask,
+      id: updated.id,
+      payload: payload,
+    );
+    final liveQueue = _liveWriteQueue;
+    if (liveQueue != null) {
+      liveQueue.enqueueOp(op);
+      return;
+    }
     final wq = WriteQueue(_prefs!);
     final uid = _prefs!.getString(_kActiveUserIdKey);
     if (uid != null && uid.isNotEmpty) {
       wq.setUserId(uid);
     }
-    final payload = updated.toMap();
-    try {
-      payload['_previous'] = previous.toMap();
-    } catch (_) {}
-    wq.enqueueOp(
-      QueueOp(type: QueueOpType.saveTask, id: updated.id, payload: payload),
-    );
+    wq.enqueueOp(op);
   }
 
   /// Zero-open notification action: marks the task (or today's occurrence for
@@ -1213,7 +1242,9 @@ class NotificationService
     if (idx == -1) return;
 
     final task = tasks[idx];
-    final todayStr = DateTime.now().toUtc().toIso8601String().split('T')[0];
+    final nowLocal = DateTime.now();
+    final todayStr =
+        '${nowLocal.year.toString().padLeft(4, '0')}-${nowLocal.month.toString().padLeft(2, '0')}-${nowLocal.day.toString().padLeft(2, '0')}';
     final Task updated;
     if (task.isRepeating) {
       final dates = List<String>.from(task.completedDates ?? <String>[]);
@@ -1227,7 +1258,7 @@ class NotificationService
     }
 
     final nextList = List<Task>.from(tasks)..[idx] = updated;
-    await repo.saveTasks(nextList);
+    await repo.upsertTask(updated);
     await _enqueueTaskSaveIfSyncEnabled(updated, task);
     await syncTaskNotifications(
       tasks: nextList,
@@ -1253,11 +1284,12 @@ class NotificationService
 
     final task = tasks[idx];
     final suggestion = TaskRescheduler.suggestBestDate(task, tasks);
+    final targetLocal = suggestion.targetDate.toLocal();
     final origTime = (task.deadline ?? DateTime.now()).toLocal();
     final target = DateTime(
-      suggestion.targetDate.year,
-      suggestion.targetDate.month,
-      suggestion.targetDate.day,
+      targetLocal.year,
+      targetLocal.month,
+      targetLocal.day,
       origTime.hour,
       origTime.minute,
     ).toUtc();
@@ -1270,7 +1302,7 @@ class NotificationService
     );
 
     final nextList = List<Task>.from(tasks)..[idx] = updated;
-    await repo.saveTasks(nextList);
+    await repo.upsertTask(updated);
     await _enqueueTaskSaveIfSyncEnabled(updated, task);
     await syncTaskNotifications(
       tasks: nextList,

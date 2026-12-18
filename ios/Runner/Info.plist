@@ -45,5 +45,28 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>HouseKeepr uses your location to show local weather on your dashboard.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>HouseKeepr uses your camera to scan household invite QR codes and capture photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>HouseKeepr accesses your photo library so you can choose a profile picture or food photo.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.kianhamidi.housekeepr</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>housekeepr</string>
+			</array>
+		</dict>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

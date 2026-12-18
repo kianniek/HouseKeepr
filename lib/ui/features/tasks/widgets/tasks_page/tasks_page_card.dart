@@ -17,17 +17,20 @@ class TasksPageCard extends StatelessWidget {
   final Task task;
   final String? householdId;
   final fb.User? currentUser;
+  final DateTime? selectedDay;
 
   const TasksPageCard({
     super.key,
     required this.task,
     this.householdId,
     this.currentUser,
+    this.selectedDay,
   });
 
   @override
   Widget build(BuildContext context) {
-    final todayStr = DateTime.now().toUtc().toIso8601String().split('T')[0];
+    final targetDay = (selectedDay ?? DateTime.now()).toLocal();
+    final todayStr = toIsoDateString(targetDay);
     final isCompleted = task.isRepeating
         ? (task.completedDates ?? []).contains(todayStr)
         : task.completed;

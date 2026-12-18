@@ -396,7 +396,9 @@ class _DashboardPageState extends State<DashboardPage>
     DateTime today,
   ) async {
     final cubit = context.read<TaskCubit>();
-    final todayStr = DateTime.now().toUtc().toIso8601String().split('T')[0];
+    final localToday = today.toLocal();
+    final todayStr =
+        '${localToday.year.toString().padLeft(4, '0')}-${localToday.month.toString().padLeft(2, '0')}-${localToday.day.toString().padLeft(2, '0')}';
     final displayTitle = sanitizeTaskTitle(task.title);
 
     AppHaptics.instance.confirm();

@@ -94,6 +94,7 @@ class _HouseholdAppState extends State<HouseholdApp> {
     _activeTaskCubit = null;
     _activeShoppingCubit = null;
 
+    NotificationService.instance.attachWriteQueue(null);
     writeQueue?.attachOpBuilder(null);
     writeQueue?.setUserId(null);
     await syncService?.stop();
@@ -246,6 +247,7 @@ class _HouseholdAppState extends State<HouseholdApp> {
     );
     final writeQueue = WriteQueue(prefs);
     writeQueue.setUserId(widget.user.uid);
+    NotificationService.instance.attachWriteQueue(writeQueue);
 
     writeQueue.attachOpBuilder(
       (op) => () async {

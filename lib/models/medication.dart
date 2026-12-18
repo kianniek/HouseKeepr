@@ -255,7 +255,11 @@ class Medication extends Equatable {
     DateTime? updatedAt,
   }) : startDate = startDate != null
            ? DateTime(startDate.year, startDate.month, startDate.day)
-           : DateTime.now(),
+           : DateTime(
+               DateTime.now().year,
+               DateTime.now().month,
+               DateTime.now().day,
+             ),
        createdAt = createdAt ?? DateTime.now(),
        updatedAt = updatedAt ?? createdAt ?? DateTime.now();
 
@@ -314,7 +318,11 @@ class Medication extends Equatable {
       case MedicationRecurrenceType.specificDaysOfWeek:
         return daysOfWeek.contains(targetDate.weekday);
       case MedicationRecurrenceType.intervalDays:
-        final diff = targetDate.difference(start).inDays;
+        final diff = DateTime.utc(
+          targetDate.year,
+          targetDate.month,
+          targetDate.day,
+        ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
         return diff >= 0 && (intervalDays > 0) && (diff % intervalDays == 0);
     }
   }

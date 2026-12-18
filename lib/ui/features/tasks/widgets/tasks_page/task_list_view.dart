@@ -413,6 +413,7 @@ class DayFilteredTaskListView extends StatelessWidget {
                 task: t,
                 householdId: householdId,
                 currentUser: currentUser,
+                selectedDay: targetDay,
               ),
             ),
           ),

@@ -155,8 +155,6 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
 
   void setStateSB(VoidCallback fn) => setState(fn);
 
-  void _onTitleChanged() => setState(() {});
-
   void _parseRepeatRule(String? rule) {
     final raw = (rule ?? '').toLowerCase().trim();
     if (raw.startsWith('every:')) {
@@ -235,12 +233,41 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
       selectedMemberId ??= currentUser?.uid;
     }
 
-    titleCtl.addListener(_onTitleChanged);
+    if (householdId != null && householdId!.isNotEmpty) {
+      _householdStream = FirebaseFirestore.instance
+          .collection('households')
+          .doc(householdId)
+          .snapshots();
+    }
+  }
+
+  Stream<DocumentSnapshot>? _householdStream;
+  String? _cachedMembersKey;
+  Stream<QuerySnapshot>? _membersStream;
+  Future<List<DocumentSnapshot>>? _membersFuture;
+
+  void _ensureMembersSource(List<String> membersIds) {
+    final key = membersIds.join(',');
+    if (_cachedMembersKey == key) return;
+    _cachedMembersKey = key;
+    if (membersIds.length <= 10) {
+      _membersStream = FirebaseFirestore.instance
+          .collection('users')
+          .where(FieldPath.documentId, whereIn: membersIds)
+          .snapshots();
+      _membersFuture = null;
+    } else {
+      _membersStream = null;
+      _membersFuture = Future.wait(
+        membersIds.map(
+          (id) => FirebaseFirestore.instance.collection('users').doc(id).get(),
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
-    titleCtl.removeListener(_onTitleChanged);
     titleCtl.dispose();
     descCtl.dispose();
     repeatIntervalCtl.dispose();
@@ -425,10 +452,7 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
               ),
               const SizedBox(height: 6),
               StreamBuilder<DocumentSnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('households')
-                    .doc(householdId)
-                    .snapshots(),
+                stream: _householdStream,
                 builder: (context, hhSnap) {
                   final membersIds = hhSnap.hasData
                       ? ((hhSnap.data!.data()
@@ -513,12 +537,10 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
                     return buildChips(const []);
                   }
 
+                  _ensureMembersSource(membersIds);
                   if (membersIds.length <= 10) {
                     return StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('users')
-                          .where(FieldPath.documentId, whereIn: membersIds)
-                          .snapshots(),
+                      stream: _membersStream,
                       builder: (context, snap) {
                         final members = <Map<String, String?>>[];
                         if (snap.hasData) {
@@ -551,16 +573,8 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
                     );
                   }
 
-                  final futureUsers = Future.wait(
-                    membersIds.map(
-                      (id) => FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(id)
-                          .get(),
-                    ),
-                  );
                   return FutureBuilder<List<DocumentSnapshot>>(
-                    future: futureUsers,
+                    future: _membersFuture,
                     builder: (context, snap) {
                       final members = <Map<String, String?>>[];
                       if (snap.hasData) {
@@ -676,11 +690,16 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
                   icon: const Icon(Icons.calendar_today),
                   onPressed: () async {
                     final now = DateTime.now();
+                    final firstDate = DateTime(2000);
+                    final lastDate = DateTime(now.year + 5);
+                    var initial = deadline ?? now;
+                    if (initial.isBefore(firstDate)) initial = firstDate;
+                    if (initial.isAfter(lastDate)) initial = lastDate;
                     final picked = await showDatePicker(
                       context: contextSB,
-                      initialDate: deadline ?? now,
-                      firstDate: now,
-                      lastDate: DateTime(now.year + 5),
+                      initialDate: initial,
+                      firstDate: firstDate,
+                      lastDate: lastDate,
                     );
                     if (picked != null) {
                       setStateSB(() {
@@ -826,9 +845,11 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
                   child: const Text('Cancel'),
                 ),
                 const Spacer(),
-                ElevatedButton(
-                  onPressed: canAdd()
-                      ? () {
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: titleCtl,
+                  builder: (context, _, _) => ElevatedButton(
+                    onPressed: canAdd()
+                        ? () {
                           final editingTask = widget.taskToEdit;
                           if (editingTask != null) {
                             final sanitizedTitle = sanitizeTaskTitle(
@@ -899,6 +920,7 @@ class _TaskAddEditSheetState extends State<_TaskAddEditSheet> {
                         }
                       : null,
                   child: Text(taskToEdit == null ? 'Add' : 'Save'),
+                ),
                 ),
               ],
             ),

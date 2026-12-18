@@ -360,7 +360,10 @@ class TaskCubit extends Cubit<TaskState> {
     final list = state.tasks.map((t) {
       if (!idSet.contains(t.id)) return t;
       prevById[t.id] = t;
-      final updated = t.copyWith(archived: true, syncStatus: SyncStatus.pending);
+      final updated = t.copyWith(
+        archived: true,
+        syncStatus: SyncStatus.pending,
+      );
       updatedTasks.add(updated);
       return updated;
     }).toList();
@@ -573,11 +576,11 @@ class TaskCubit extends Cubit<TaskState> {
       final nextDayStart = DateTime(now.year, now.month, now.day + 1);
 
       if (unit == 'day') {
-        final diffDays = DateTime.utc(
-          today.year,
-          today.month,
-          today.day,
-        ).difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays;
+        final diffDays = DateTime.utc(today.year, today.month, today.day)
+            .difference(
+              DateTime.utc(startDate.year, startDate.month, startDate.day),
+            )
+            .inDays;
         if (diffDays < 0) return startDate.toUtc();
         final remainder = diffDays % interval;
         final offset = remainder == 0 ? 0 : interval - remainder;
@@ -607,11 +610,11 @@ class TaskCubit extends Cubit<TaskState> {
         for (int offset = 1; offset <= 366; offset++) {
           final check = DateTime(now.year, now.month, now.day + offset);
           if (!days.contains(check.weekday)) continue;
-          final diff = DateTime.utc(
-            check.year,
-            check.month,
-            check.day,
-          ).difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays;
+          final diff = DateTime.utc(check.year, check.month, check.day)
+              .difference(
+                DateTime.utc(startDate.year, startDate.month, startDate.day),
+              )
+              .inDays;
           if (diff < 0) continue;
           final weekIndex = diff ~/ 7;
           if (weekIndex % interval != 0) continue;
@@ -785,7 +788,7 @@ class TaskCubit extends Cubit<TaskState> {
   }
 
   Future<void> completeAllTasks() async {
-    final nowStr = DateTime.now().toUtc().toIso8601String().split('T')[0];
+    final nowStr = toIsoDateString(DateTime.now());
     final prevs = state.tasks.where((t) => !t.completed).toList();
     if (prevs.isEmpty) return;
 
