@@ -44,18 +44,24 @@ class FoodTrackerRepository {
       moduleId,
       mealLogsCollection,
     );
-    final logs = rawRecords.map(MealLog.fromJson).toList();
-    logs.sort((a, b) {
-      final aTime = DateTime.tryParse(a.loggedAt)?.toUtc();
-      final bTime = DateTime.tryParse(b.loggedAt)?.toUtc();
+    final entries = <(MealLog, DateTime?)>[
+      for (final raw in rawRecords)
+        () {
+          final log = MealLog.fromJson(raw);
+          return (log, DateTime.tryParse(log.loggedAt)?.toUtc());
+        }(),
+    ];
+    entries.sort((a, b) {
+      final aTime = a.$2;
+      final bTime = b.$2;
       if (aTime != null && bTime != null) {
         return bTime.compareTo(aTime);
       }
       if (aTime != null) return -1;
       if (bTime != null) return 1;
-      return b.loggedAt.compareTo(a.loggedAt);
+      return b.$1.loggedAt.compareTo(a.$1.loggedAt);
     });
-    return logs;
+    return [for (final entry in entries) entry.$1];
   }
 
   /// Loads all [MealLog] records whose local calendar date matches [date].
@@ -260,6 +266,23 @@ class FoodTrackerRepository {
     if (hcId.trim().isEmpty) return;
     final current = (await loadDismissedHealthConnectIds()).toSet();
     if (!current.add(hcId)) return;
+    await _store.upsertRecord(
+      moduleId,
+      settingsCollection,
+      <String, dynamic>{
+        'id': dismissedHcIdsRecordId,
+        'ids': current.toList(growable: false),
+        'updatedAt': HealthRecordMetadata.nowUtcIso(),
+        'isSynced': false,
+      },
+    );
+  }
+
+  /// Removes [hcId] from the dismissed Health Connect IDs set (e.g. on Undo).
+  Future<void> removeDismissedHealthConnectId(String hcId) async {
+    if (hcId.trim().isEmpty) return;
+    final current = (await loadDismissedHealthConnectIds()).toSet();
+    if (!current.remove(hcId)) return;
     await _store.upsertRecord(
       moduleId,
       settingsCollection,

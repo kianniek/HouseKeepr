@@ -401,6 +401,12 @@ class FoodOcrParser {
         rawIngredientLines.add(cleaned);
       }
 
+      // Skip per-ingredient LLM estimation when header macros already exist.
+      if (headerKcal != null && headerKcal > 0) {
+        matchedNames.add(cleaned);
+        continue;
+      }
+
       final est = await estimator.estimate(foodName: normalized);
       if (est != null && est.matchKind != NutritionMatchKind.fallback) {
         matchedNames.add(est.cleanedTitle ?? est.matchedFoodName ?? cleaned);

@@ -123,7 +123,7 @@ class MethodChannelNutritionHealthConnectGateway
           'permissions': const <String>[writeNutritionPermissionKey],
         },
       );
-      return (res?['granted'] as bool?) ?? false;
+      return res?['granted'] == true;
     } on MissingPluginException {
       return false;
     } on PlatformException {
@@ -163,7 +163,7 @@ class MethodChannelNutritionHealthConnectGateway
           'permissions': allNutritionPermissionKeys,
         },
       );
-      return (res?['granted'] as bool?) ?? false;
+      return res?['granted'] == true;
     } on MissingPluginException {
       return false;
     } on PlatformException {
@@ -233,37 +233,46 @@ class MethodChannelNutritionHealthConnectGateway
       );
       if (res == null) return null;
 
-      final rawNutrition = res['nutrition'] as List<dynamic>? ?? const [];
+      final rawNutrition = res['nutrition'] is List
+          ? res['nutrition'] as List<dynamic>
+          : const <dynamic>[];
       final externalMeals = <MealLog>[];
       for (final item in rawNutrition) {
         if (item is! Map) continue;
-        final isExternal = item['isExternal'] as bool? ?? false;
+        final isExternal = item['isExternal'] == true;
         if (!isExternal) continue;
-        final hcId = (item['id'] as String?)?.trim() ?? '';
+        final rawId = item['id'];
+        final hcId = rawId is String ? rawId.trim() : '';
         if (hcId.isEmpty) continue;
-        final sourcePackage = (item['sourcePackage'] as String?)?.trim();
-        if (sourcePackage == null || sourcePackage.isEmpty) continue;
-        final name = (item['name'] as String?)?.trim();
-        final timeIso = (item['timeIso'] as String?)?.trim();
-        if (timeIso == null || timeIso.isEmpty) continue;
+        final rawPkg = item['sourcePackage'];
+        final sourcePackage = rawPkg is String ? rawPkg.trim() : '';
+        if (sourcePackage.isEmpty) continue;
+        final rawName = item['name'];
+        final name = rawName is String ? rawName.trim() : null;
+        final rawTimeIso = item['timeIso'];
+        final timeIso = rawTimeIso is String ? rawTimeIso.trim() : '';
+        if (timeIso.isEmpty) continue;
+
+        final mealTypeStr =
+            item['mealType'] is String ? item['mealType'] as String : null;
+        final kcalNum = item['kcal'] is num ? item['kcal'] as num : null;
+        final proteinNum =
+            item['proteinGrams'] is num ? item['proteinGrams'] as num : null;
+        final carbsNum =
+            item['carbsGrams'] is num ? item['carbsGrams'] as num : null;
+        final fatNum = item['fatGrams'] is num ? item['fatGrams'] as num : null;
 
         final nowIso = HealthRecordMetadata.nowUtcIso();
         externalMeals.add(
           MealLog(
             id: 'hc_$hcId',
             foodName: (name != null && name.isNotEmpty) ? name : 'Meal',
-            mealType: MealType.fromString(item['mealType'] as String?),
+            mealType: MealType.fromString(mealTypeStr),
             servingGrams: 100.0,
-            kcal: _nonNegativeFinite((item['kcal'] as num?)?.toDouble() ?? 0.0),
-            proteinGrams: _nonNegativeFinite(
-              (item['proteinGrams'] as num?)?.toDouble() ?? 0.0,
-            ),
-            carbsGrams: _nonNegativeFinite(
-              (item['carbsGrams'] as num?)?.toDouble() ?? 0.0,
-            ),
-            fatGrams: _nonNegativeFinite(
-              (item['fatGrams'] as num?)?.toDouble() ?? 0.0,
-            ),
+            kcal: _nonNegativeFinite(kcalNum?.toDouble() ?? 0.0),
+            proteinGrams: _nonNegativeFinite(proteinNum?.toDouble() ?? 0.0),
+            carbsGrams: _nonNegativeFinite(carbsNum?.toDouble() ?? 0.0),
+            fatGrams: _nonNegativeFinite(fatNum?.toDouble() ?? 0.0),
             loggedAt: timeIso,
             healthConnectId: hcId,
             sourcePackage: sourcePackage,
@@ -274,11 +283,13 @@ class MethodChannelNutritionHealthConnectGateway
         );
       }
 
-      final rawActive = res['activeCalories'] as List<dynamic>? ?? const [];
+      final rawActive = res['activeCalories'] is List
+          ? res['activeCalories'] as List<dynamic>
+          : const <dynamic>[];
       var activeBurnedKcal = 0.0;
       for (final item in rawActive) {
         if (item is! Map) continue;
-        final kcal = (item['kcal'] as num?)?.toDouble() ?? 0.0;
+        final kcal = item['kcal'] is num ? (item['kcal'] as num).toDouble() : 0.0;
         activeBurnedKcal += _nonNegativeFinite(kcal);
       }
 

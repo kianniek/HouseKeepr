@@ -411,176 +411,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
   }
 
   Future<void> _editCatalogItem(NutritionFood food) async {
-    final nameController = TextEditingController(text: food.name);
-    final gramsController = TextEditingController(
-      text: _formatNumber(food.defaultServingGrams),
-    );
-    final labelController = TextEditingController(text: food.servingLabel);
-    final kcalController = TextEditingController(
-      text: _formatNumber(food.kcalPer100g),
-    );
-    final proteinController = TextEditingController(
-      text: _formatNumber(food.proteinPer100g),
-    );
-    final carbsController = TextEditingController(
-      text: _formatNumber(food.carbsPer100g),
-    );
-    final fatController = TextEditingController(
-      text: _formatNumber(food.fatPer100g),
-    );
-    String? errorText;
-
     final updated = await showDialog<NutritionFood>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Edit Catalog Item'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                TextField(
-                  controller: nameController,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Food name',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: gramsController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Default serving (g)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: labelController,
-                  decoration: const InputDecoration(
-                    labelText: 'Serving label',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: kcalController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Calories / 100g (kcal)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: proteinController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Protein / 100g (g)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: carbsController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Carbs / 100g (g)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: fatController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Fat / 100g (g)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                if (errorText != null) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(
-                    errorText!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                final grams = _parsePositiveDouble(gramsController.text);
-                final kcal = double.tryParse(
-                  kcalController.text.trim().replaceAll(',', '.'),
-                );
-                if (name.isEmpty ||
-                    grams == null ||
-                    kcal == null ||
-                    !kcal.isFinite ||
-                    kcal < 0) {
-                  setDialogState(() {
-                    errorText =
-                        'Enter valid name, serving (>0 g), and kcal (>=0).';
-                  });
-                  return;
-                }
-                final rawLabel = labelController.text.trim();
-                final servingLabel =
-                    rawLabel.isNotEmpty ? rawLabel : '${grams.round()} g';
-                final protein = _parseNonNegativeOrZero(proteinController.text);
-                final carbs = _parseNonNegativeOrZero(carbsController.text);
-                final fat = _parseNonNegativeOrZero(fatController.text);
-                Navigator.of(dialogContext).pop(
-                  food.copyWith(
-                    name: name,
-                    defaultServingGrams: grams,
-                    servingLabel: servingLabel,
-                    kcalPer100g: kcal,
-                    proteinPer100g: protein,
-                    carbsPer100g: carbs,
-                    fatPer100g: fat,
-                  ),
-                );
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    unawaited(
-      Future<void>.delayed(const Duration(milliseconds: 400), () {
-        nameController.dispose();
-        gramsController.dispose();
-        labelController.dispose();
-        kcalController.dispose();
-        proteinController.dispose();
-        carbsController.dispose();
-        fatController.dispose();
-      }),
+      builder: (_) => _EditCatalogItemDialog(food: food),
     );
 
     if (updated == null || !mounted) return;
@@ -1134,6 +967,213 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _EditCatalogItemDialog extends StatefulWidget {
+  const _EditCatalogItemDialog({required this.food});
+  final NutritionFood food;
+
+  @override
+  State<_EditCatalogItemDialog> createState() => _EditCatalogItemDialogState();
+}
+
+class _EditCatalogItemDialogState extends State<_EditCatalogItemDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _gramsController;
+  late final TextEditingController _labelController;
+  late final TextEditingController _kcalController;
+  late final TextEditingController _proteinController;
+  late final TextEditingController _carbsController;
+  late final TextEditingController _fatController;
+  String? _errorText;
+
+  static String _fmt(double value) {
+    final rounded = value.roundToDouble();
+    if ((value - rounded).abs() < 0.05) return rounded.round().toString();
+    return value.toStringAsFixed(1);
+  }
+
+  static double? _parsePositiveDouble(String raw) {
+    final val = double.tryParse(raw.trim().replaceAll(',', '.'));
+    if (val == null || !val.isFinite || val <= 0) return null;
+    return val;
+  }
+
+  static double _parseNonNegativeOrZero(String raw) {
+    final val = double.tryParse(raw.trim().replaceAll(',', '.'));
+    if (val == null || !val.isFinite || val < 0) return 0.0;
+    return val;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.food.name);
+    _gramsController = TextEditingController(
+      text: _fmt(widget.food.defaultServingGrams),
+    );
+    _labelController = TextEditingController(text: widget.food.servingLabel);
+    _kcalController = TextEditingController(
+      text: _fmt(widget.food.kcalPer100g),
+    );
+    _proteinController = TextEditingController(
+      text: _fmt(widget.food.proteinPer100g),
+    );
+    _carbsController = TextEditingController(
+      text: _fmt(widget.food.carbsPer100g),
+    );
+    _fatController = TextEditingController(
+      text: _fmt(widget.food.fatPer100g),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _gramsController.dispose();
+    _labelController.dispose();
+    _kcalController.dispose();
+    _proteinController.dispose();
+    _carbsController.dispose();
+    _fatController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit Catalog Item'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            TextField(
+              controller: _nameController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Food name',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _gramsController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Default serving (g)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _labelController,
+              decoration: const InputDecoration(
+                labelText: 'Serving label',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _kcalController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Calories / 100g (kcal)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _proteinController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Protein / 100g (g)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _carbsController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Carbs / 100g (g)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _fatController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Fat / 100g (g)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_errorText != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                _errorText!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final name = _nameController.text.trim();
+            final grams = _parsePositiveDouble(_gramsController.text);
+            final kcal = double.tryParse(
+              _kcalController.text.trim().replaceAll(',', '.'),
+            );
+            if (name.isEmpty ||
+                grams == null ||
+                kcal == null ||
+                !kcal.isFinite ||
+                kcal < 0) {
+              setState(() {
+                _errorText =
+                    'Enter valid name, serving (>0 g), and kcal (>=0).';
+              });
+              return;
+            }
+            final rawLabel = _labelController.text.trim();
+            final servingLabel =
+                rawLabel.isNotEmpty ? rawLabel : '${grams.round()} g';
+            Navigator.of(context).pop(
+              widget.food.copyWith(
+                name: name,
+                defaultServingGrams: grams,
+                servingLabel: servingLabel,
+                kcalPer100g: kcal,
+                proteinPer100g: _parseNonNegativeOrZero(_proteinController.text),
+                carbsPer100g: _parseNonNegativeOrZero(_carbsController.text),
+                fatPer100g: _parseNonNegativeOrZero(_fatController.text),
+              ),
+            );
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

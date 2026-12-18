@@ -364,6 +364,8 @@ class _FoodNoteCardState extends State<FoodNoteCard> {
     if (existing != null) {
       entry = existing.copyWith(
         foodName: resolvedTitle,
+        foodId: estimate.matchedFood?.id,
+        clearFoodId: estimate.matchedFood == null,
         servingGrams: estimate.servingGrams,
         kcal: estimate.kcal,
         proteinGrams: estimate.proteinGrams,
@@ -388,19 +390,26 @@ class _FoodNoteCardState extends State<FoodNoteCard> {
       );
     }
 
-    final saved = await widget.onUpsertMealLog(
-      entry,
-      isUpdate: existing != null,
-    );
+    try {
+      final saved = await widget.onUpsertMealLog(
+        entry,
+        isUpdate: existing != null,
+      );
 
-    if (!mounted || line.generation != token) return;
-    setState(() {
-      line.linkedLog = saved;
-      line.mealLogId = saved.id;
-      line.lastEstimate = estimate;
-      line.isEstimating = false;
-      line.isUnrecognized = false;
-    });
+      if (!mounted || line.generation != token) return;
+      setState(() {
+        line.linkedLog = saved;
+        line.mealLogId = saved.id;
+        line.lastEstimate = estimate;
+        line.isEstimating = false;
+        line.isUnrecognized = false;
+      });
+    } catch (_) {
+      if (!mounted || line.generation != token) return;
+      setState(() {
+        line.isEstimating = false;
+      });
+    }
   }
 
   Future<void> _onTapPill(_NoteLineItem line) async {

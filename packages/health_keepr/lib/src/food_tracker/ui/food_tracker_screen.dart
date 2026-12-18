@@ -325,17 +325,21 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     }
   }
 
+  int _dateLoadSeq = 0;
+
   Future<void> _changeDate(int deltaDays) async {
     final next = _dateOnly(_selectedDate.add(Duration(days: deltaDays)));
     final direction = deltaDays >= 0 ? 1 : -1;
-    final summary = await _repository.loadDailySummary(next);
-    if (!mounted) return;
+    final seq = ++_dateLoadSeq;
     setState(() {
       _dateTransitionDirection = direction;
       _selectedDate = next;
+    });
+    final summary = await _repository.loadDailySummary(next);
+    if (!mounted || seq != _dateLoadSeq) return;
+    setState(() {
       _summary = summary;
     });
-    unawaited(_syncFoodReminders());
     if (_canReadFromHealthConnect) {
       unawaited(_syncInboundForDate(next));
     }
@@ -345,14 +349,16 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     final today = _dateOnly(DateTime.now());
     if (_selectedDate == today) return;
     final direction = today.isAfter(_selectedDate) ? 1 : -1;
-    final summary = await _repository.loadDailySummary(today);
-    if (!mounted) return;
+    final seq = ++_dateLoadSeq;
     setState(() {
       _dateTransitionDirection = direction;
       _selectedDate = today;
+    });
+    final summary = await _repository.loadDailySummary(today);
+    if (!mounted || seq != _dateLoadSeq) return;
+    setState(() {
       _summary = summary;
     });
-    unawaited(_syncFoodReminders());
     if (_canReadFromHealthConnect) {
       unawaited(_syncInboundForDate(today));
     }
@@ -361,66 +367,11 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
   Future<void> _editDailyGoal() async {
     final currentGoal =
         _summary?.dailyKcalGoal ?? FoodTrackerRepository.defaultDailyKcalGoal;
-    final controller = TextEditingController(
-      text: currentGoal.round().toString(),
-    );
-    String? errorText;
-
     final updatedGoal = await showDialog<double>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Daily Calorie Goal'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Goal (kcal)',
-              suffixText: 'kcal',
-              border: const OutlineInputBorder(),
-              errorText: errorText,
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final parsed = double.tryParse(
-                  controller.text.trim().replaceAll(',', '.'),
-                );
-                if (parsed == null || !parsed.isFinite || parsed <= 0) {
-                  setDialogState(() {
-                    errorText = 'Enter a calorie goal greater than 0.';
-                  });
-                  return;
-                }
-                Navigator.of(dialogContext).pop(parsed);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _EditDailyGoalDialog(initialGoal: currentGoal),
     );
-    if (updatedGoal == null) {
-      unawaited(
-        Future<void>.delayed(
-          const Duration(milliseconds: 400),
-          controller.dispose,
-        ),
-      );
-      return;
-    }
-    unawaited(
-      Future<void>.delayed(
-        const Duration(milliseconds: 400),
-        controller.dispose,
-      ),
-    );
+    if (updatedGoal == null || !mounted) return;
     await _repository.saveDailyKcalGoal(updatedGoal);
     await _reloadSummary();
   }
@@ -726,154 +677,52 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       await _repository.addDismissedHealthConnectId(log.healthConnectId!);
     }
     await _repository.deleteMealLog(log.id);
-    if (!log.isExternal && _canSyncToHealthConnect) {
-      unawaited(_pruneOrphanedHealthConnectRecords());
-    }
     await _reloadSummary();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    final controller = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Deleted ${log.foodName}.'),
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () {
             unawaited(() async {
+              if (!mounted) return;
+              if (log.healthConnectId != null &&
+                  log.healthConnectId!.isNotEmpty) {
+                await _repository.removeDismissedHealthConnectId(
+                  log.healthConnectId!,
+                );
+              }
               await _repository.saveMealLog(log);
               if (!log.isExternal) {
                 await _trySyncMealLog(log);
               }
-              await _reloadSummary();
+              if (mounted) {
+                await _reloadSummary();
+              }
             }());
           },
         ),
       ),
     );
+    if (!log.isExternal && _canSyncToHealthConnect) {
+      unawaited(
+        controller.closed.then((reason) {
+          if (reason != SnackBarClosedReason.action && mounted) {
+            unawaited(_pruneOrphanedHealthConnectRecords());
+          }
+        }),
+      );
+    }
   }
 
   Future<void> _editMealLog(MealLog log) async {
-    final nameController = TextEditingController(text: log.foodName);
-    final gramsController = TextEditingController(
-      text: log.servingGrams.round().toString(),
-    );
-    final kcalController = TextEditingController(
-      text: log.kcal.round().toString(),
-    );
-    var selectedMealType = log.mealType;
-    String? errorText;
-
     final updated = await showDialog<MealLog>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Edit Meal'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Food name',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: gramsController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Serving (g)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: kcalController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Calories (kcal)',
-                    border: const OutlineInputBorder(),
-                    errorText: errorText,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: MealType.values.map((mealType) {
-                    return ChoiceChip(
-                      label: Text(mealType.label),
-                      selected: selectedMealType == mealType,
-                      onSelected: (_) =>
-                          setDialogState(() => selectedMealType = mealType),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                final grams = double.tryParse(
-                  gramsController.text.trim().replaceAll(',', '.'),
-                );
-                final kcal = double.tryParse(
-                  kcalController.text.trim().replaceAll(',', '.'),
-                );
-                if (name.isEmpty ||
-                    grams == null ||
-                    !grams.isFinite ||
-                    grams <= 0 ||
-                    kcal == null ||
-                    !kcal.isFinite ||
-                    kcal < 0) {
-                  setDialogState(() {
-                    errorText = 'Enter valid name, grams (>0), and kcal.';
-                  });
-                  return;
-                }
-                final scale = log.servingGrams > 0
-                    ? grams / log.servingGrams
-                    : 1.0;
-                Navigator.of(dialogContext).pop(
-                  log.copyWith(
-                    foodName: name,
-                    mealType: selectedMealType,
-                    servingGrams: grams,
-                    kcal: kcal,
-                    proteinGrams: log.proteinGrams * scale,
-                    carbsGrams: log.carbsGrams * scale,
-                    fatGrams: log.fatGrams * scale,
-                  ),
-                );
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _EditMealLogDialog(log: log),
     );
 
-    unawaited(
-      Future<void>.delayed(const Duration(milliseconds: 400), () {
-        nameController.dispose();
-        gramsController.dispose();
-        kcalController.dispose();
-      }),
-    );
-
-    if (updated == null) return;
+    if (updated == null || !mounted) return;
     await _repository.saveMealLog(updated);
     await _trySyncMealLog(updated);
     await _reloadSummary();
@@ -918,9 +767,19 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
         return;
       }
 
-      final imageBytes = widget.imageBytesLoader != null
-          ? await widget.imageBytesLoader!(imagePath)
-          : await XFile(imagePath).readAsBytes();
+      final cropper = widget.cropper ?? FoodTrackerLauncher.defaultCropper;
+      final Uint8List imageBytes;
+      if (cropper != null) {
+        final croppedBytes = await cropper(context, imagePath);
+        if (croppedBytes == null || croppedBytes.isEmpty || !mounted) {
+          return;
+        }
+        imageBytes = croppedBytes;
+      } else {
+        imageBytes = widget.imageBytesLoader != null
+            ? await widget.imageBytesLoader!(imagePath)
+            : await XFile(imagePath).readAsBytes();
+      }
 
       if (!mounted) return;
       loadingDialogOpen = true;
@@ -1988,5 +1847,210 @@ class _MacroZoneBarPainter extends CustomPainter {
         oldDelegate.fillColor != fillColor ||
         oldDelegate.trackColor != trackColor ||
         oldDelegate.outlineColor != outlineColor;
+  }
+}
+
+class _EditDailyGoalDialog extends StatefulWidget {
+  const _EditDailyGoalDialog({required this.initialGoal});
+  final double initialGoal;
+
+  @override
+  State<_EditDailyGoalDialog> createState() => _EditDailyGoalDialogState();
+}
+
+class _EditDailyGoalDialogState extends State<_EditDailyGoalDialog> {
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.initialGoal.round().toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Daily Calorie Goal'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: 'Goal (kcal)',
+          suffixText: 'kcal',
+          border: const OutlineInputBorder(),
+          errorText: _errorText,
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final parsed = double.tryParse(
+              _controller.text.trim().replaceAll(',', '.'),
+            );
+            if (parsed == null || !parsed.isFinite || parsed <= 0) {
+              setState(() {
+                _errorText = 'Enter a calorie goal greater than 0.';
+              });
+              return;
+            }
+            Navigator.of(context).pop(parsed);
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+class _EditMealLogDialog extends StatefulWidget {
+  const _EditMealLogDialog({required this.log});
+  final MealLog log;
+
+  @override
+  State<_EditMealLogDialog> createState() => _EditMealLogDialogState();
+}
+
+class _EditMealLogDialogState extends State<_EditMealLogDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _gramsController;
+  late final TextEditingController _kcalController;
+  late MealType _selectedMealType;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.log.foodName);
+    _gramsController = TextEditingController(
+      text: widget.log.servingGrams.round().toString(),
+    );
+    _kcalController = TextEditingController(
+      text: widget.log.kcal.round().toString(),
+    );
+    _selectedMealType = widget.log.mealType;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _gramsController.dispose();
+    _kcalController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit Meal'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(
+                labelText: 'Food name',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _gramsController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Serving (g)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _kcalController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Calories (kcal)',
+                border: const OutlineInputBorder(),
+                errorText: _errorText,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: MealType.values.map((mealType) {
+                return ChoiceChip(
+                  label: Text(mealType.label),
+                  selected: _selectedMealType == mealType,
+                  onSelected: (_) =>
+                      setState(() => _selectedMealType = mealType),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final name = _nameController.text.trim();
+            final grams = double.tryParse(
+              _gramsController.text.trim().replaceAll(',', '.'),
+            );
+            final kcal = double.tryParse(
+              _kcalController.text.trim().replaceAll(',', '.'),
+            );
+            if (name.isEmpty ||
+                grams == null ||
+                !grams.isFinite ||
+                grams <= 0 ||
+                kcal == null ||
+                !kcal.isFinite ||
+                kcal < 0) {
+              setState(() {
+                _errorText = 'Enter valid name, grams (>0), and kcal.';
+              });
+              return;
+            }
+            final scale = widget.log.servingGrams > 0
+                ? grams / widget.log.servingGrams
+                : 1.0;
+            Navigator.of(context).pop(
+              widget.log.copyWith(
+                foodName: name,
+                mealType: _selectedMealType,
+                servingGrams: grams,
+                kcal: kcal,
+                proteinGrams: widget.log.proteinGrams * scale,
+                carbsGrams: widget.log.carbsGrams * scale,
+                fatGrams: widget.log.fatGrams * scale,
+              ),
+            );
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }

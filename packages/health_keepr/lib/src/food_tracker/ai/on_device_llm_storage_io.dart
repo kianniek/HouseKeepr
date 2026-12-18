@@ -9,6 +9,9 @@ OnDeviceLlmStorageBackend createOnDeviceLlmStorageBackend() {
 }
 
 class _IoOnDeviceLlmStorageBackend implements OnDeviceLlmStorageBackend {
+  static final RegExp _safeFileNameRegex = RegExp(r'^[A-Za-z0-9._-]+$');
+  static const int _maxDownloadBytes = 1024 * 1024 * 1024; // 1 GiB cap
+
   Future<Directory> _modelDir() async {
     final base = await getApplicationSupportDirectory();
     final dir = Directory('${base.path}${Platform.pathSeparator}food_llm');
@@ -19,8 +22,21 @@ class _IoOnDeviceLlmStorageBackend implements OnDeviceLlmStorageBackend {
   }
 
   Future<File> _resolveFile(String fileName) async {
+    if (!_safeFileNameRegex.hasMatch(fileName) || fileName.contains('..')) {
+      throw ArgumentError.value(fileName, 'fileName', 'Invalid model filename');
+    }
     final dir = await _modelDir();
-    return File('${dir.path}${Platform.pathSeparator}$fileName');
+    final dirPath = dir.resolveSymbolicLinksSync();
+    final target = File('${dir.path}${Platform.pathSeparator}$fileName');
+    final parentPath = target.parent.resolveSymbolicLinksSync();
+    if (parentPath != dirPath) {
+      throw ArgumentError.value(
+        fileName,
+        'fileName',
+        'Resolved path escapes model directory',
+      );
+    }
+    return target;
   }
 
   @override
@@ -58,30 +74,48 @@ class _IoOnDeviceLlmStorageBackend implements OnDeviceLlmStorageBackend {
     required String fileName,
     required void Function(int receivedBytes, int totalBytes) onProgress,
   }) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme.toLowerCase() != 'https') {
+      throw ArgumentError.value(url, 'url', 'Only HTTPS model URLs are allowed');
+    }
     final target = await _resolveFile(fileName);
     final partFile = File('${target.path}.part');
     if (await partFile.exists()) {
       await partFile.delete();
     }
 
-    final client = HttpClient();
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20)
+      ..idleTimeout = const Duration(seconds: 30);
     try {
-      final request = await client.getUrl(Uri.parse(url));
+      final request = await client.getUrl(uri);
       final response = await request.close();
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw HttpException(
           'Model download failed with HTTP ${response.statusCode}.',
-          uri: Uri.parse(url),
+          uri: uri,
         );
       }
 
       final totalBytes = response.contentLength;
+      if (totalBytes > _maxDownloadBytes) {
+        throw HttpException(
+          'Model file exceeds maximum allowed size.',
+          uri: uri,
+        );
+      }
       var receivedBytes = 0;
       final sink = partFile.openWrite();
       try {
         await for (final chunk in response) {
-          sink.add(chunk);
           receivedBytes += chunk.length;
+          if (receivedBytes > _maxDownloadBytes) {
+            throw HttpException(
+              'Model download exceeded maximum allowed size.',
+              uri: uri,
+            );
+          }
+          sink.add(chunk);
           onProgress(receivedBytes, totalBytes);
         }
         await sink.flush();

@@ -231,6 +231,8 @@ class OpenGymLauncher {
     }
   }
 
+  static Future<void>? _loadingFuture;
+
   static Future<void> _requestCancel() async {
     try {
       await _actionsChannel.invokeMethod<bool>('cancelInstall', {
@@ -289,7 +291,15 @@ class OpenGymLauncher {
 
       try {
         debugPrint('OpenGymLauncher: calling openGym.loadLibrary()');
-        await (libraryLoader ?? () => openGym.loadLibrary())();
+        final loaderFuture =
+            _loadingFuture ??= (libraryLoader ?? () => openGym.loadLibrary())();
+        try {
+          await loaderFuture;
+        } finally {
+          if (identical(_loadingFuture, loaderFuture)) {
+            _loadingFuture = null;
+          }
+        }
         debugPrint(
           'OpenGymLauncher: openGym.loadLibrary() completed (cancelled=$cancelled)',
         );
@@ -311,11 +321,13 @@ class OpenGymLauncher {
               action: SnackBarAction(
                 label: 'Retry',
                 onPressed: () {
+                  if (!context.mounted) return;
                   launch(
                     context,
                     store,
                     autoStartNextWorkout: autoStartNextWorkout,
                     openActiveWorkout: openActiveWorkout,
+                    notificationScheduler: notificationScheduler,
                   );
                 },
               ),
