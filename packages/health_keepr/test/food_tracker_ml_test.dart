@@ -21,6 +21,7 @@ void main() {
   group('Bundled ML & Nutrition Assets', () {
     test(
       'nutrition_foods.json loads via dual-key rootBundle and passes schema checks',
+      tags: ['local-assets'],
       () async {
         final catalog = await NutritionCatalog.loadFromAsset();
         expect(catalog.foods.length, greaterThanOrEqualTo(200));
@@ -68,6 +69,7 @@ void main() {
 
     test(
       'labels.txt contains 2,024 AIY Food V1 classes with expected structure',
+      tags: ['local-assets'],
       () async {
         final rawLabels = await loadFoodAssetString('assets/ml/labels.txt');
         final labels = FoodClassifier.parseLabels(rawLabels);
@@ -100,6 +102,7 @@ void main() {
 
     test(
       'food_model.tflite exists on disk with exact size and TFL3 magic header',
+      tags: ['local-assets'],
       () {
         final modelFile = _resolvePackageFile('assets/ml/food_model.tflite');
         expect(modelFile.existsSync(), isTrue);
@@ -321,6 +324,7 @@ void main() {
 
     test(
       'resolves exact, alias, longest-phrase, and category matches accurately',
+      tags: ['local-assets'],
       () {
         final exact = mapper.mapLabelDetailed('Pizza');
         expect(exact.kind, NutritionMatchKind.exact);
@@ -393,6 +397,7 @@ void main() {
 
     test(
       'handles accompaniment clauses, beverage modifiers, quotes, Vietnamese bun, and keyword collisions',
+      tags: ['local-assets'],
       () {
         // 1. Accompaniment "with ..." clause must not override main entrée;
         //    "Shrimp and grits" must resolve to shrimp, while standalone "Grits" stays mashed_potatoes.
@@ -506,6 +511,7 @@ void main() {
 
     test(
       'maps all 1,978 named AIY Food V1 labels to valid non-null NutritionFood and exercises Tier 4',
+      tags: ['local-assets'],
       () async {
         final rawLabels = await loadFoodAssetString('assets/ml/labels.txt');
         final labels = FoodClassifier.parseLabels(rawLabels);
@@ -540,6 +546,7 @@ void main() {
 
     test(
       'mapPredictions deduplicates mapped foods and scales servings proportionally',
+      tags: ['local-assets'],
       () {
         final mapped = mapper.mapPredictions(<FoodPrediction>[
           const FoodPrediction(label: 'Pizza', rawIndex: 10, confidence: 0.72),
@@ -575,17 +582,21 @@ void main() {
       },
     );
 
-    test('catalog search supports query ranking and category filtering', () {
-      final oatmeal = catalog.search('oatmeal');
-      expect(oatmeal, isNotEmpty);
-      expect(oatmeal.first.id, 'oatmeal_cooked');
+    test(
+      'catalog search supports query ranking and category filtering',
+      tags: ['local-assets'],
+      () {
+        final oatmeal = catalog.search('oatmeal');
+        expect(oatmeal, isNotEmpty);
+        expect(oatmeal.first.id, 'oatmeal_cooked');
 
-      final salmon = catalog.search('salmon');
-      expect(salmon.any((f) => f.id == 'salmon_fillet'), isTrue);
+        final salmon = catalog.search('salmon');
+        expect(salmon.any((f) => f.id == 'salmon_fillet'), isTrue);
 
-      final seafoodOnly = catalog.search('', category: 'seafood');
-      expect(seafoodOnly, isNotEmpty);
-      expect(seafoodOnly.every((f) => f.category == 'seafood'), isTrue);
-    });
+        final seafoodOnly = catalog.search('', category: 'seafood');
+        expect(seafoodOnly, isNotEmpty);
+        expect(seafoodOnly.every((f) => f.category == 'seafood'), isTrue);
+      },
+    );
   });
 }

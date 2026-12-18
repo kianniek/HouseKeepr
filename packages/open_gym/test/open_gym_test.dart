@@ -73,6 +73,7 @@ void main() {
   group('OpenGymController & Timers & PRs', () {
     test(
       'logs sets, triggers rest timer, detects PR, and persists workout',
+      tags: ['local-assets'],
       () async {
         final controller = OpenGymController(store: store);
         await controller.initialize();
@@ -121,6 +122,7 @@ void main() {
 
     test(
       'recordBaselineFor and sessionPrs update live as completed set data is edited',
+      tags: ['local-assets'],
       () async {
         final controller = OpenGymController(store: _MemoryHealthDataStore());
         await controller.initialize();
@@ -159,6 +161,7 @@ void main() {
 
     test(
       'updateSet auto-populates empty subsequent sets unless a subsequent set is completed or source is warmup',
+      tags: ['local-assets'],
       () async {
         final controller = OpenGymController(store: _MemoryHealthDataStore());
         await controller.initialize();
@@ -1030,6 +1033,7 @@ void main() {
   group('Live Workout Notifications & Actions', () {
     test(
       'syncs lifting/rest/pause payloads, handles notification actions with rest timer, and preserves across dispose',
+      tags: ['local-assets'],
       () async {
         final memoryStore = _MemoryHealthDataStore();
         final fakeLive = _FakeLiveNotificationService();
@@ -1163,6 +1167,7 @@ void main() {
 
     test(
       'replays queued background notification actions on initialize and stops on discard',
+      tags: ['local-assets'],
       () async {
         final memoryStore = _MemoryHealthDataStore();
         final fakeLive1 = _FakeLiveNotificationService();
@@ -1206,6 +1211,7 @@ void main() {
 
     test(
       'finish_workout notification action finishes active workout and stops live notification',
+      tags: ['local-assets'],
       () async {
         final memoryStore = _MemoryHealthDataStore();
         final fakeLive = _FakeLiveNotificationService();
@@ -1287,6 +1293,7 @@ void main() {
 
     testWidgets(
       'ActiveWorkoutScreen steps weight by 1 and supports inline tap-to-edit for weight and reps',
+      tags: ['local-assets'],
       (tester) async {
         final memoryStore = _MemoryHealthDataStore();
         final controller = OpenGymController(store: memoryStore);

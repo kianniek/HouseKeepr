@@ -425,6 +425,7 @@ Ingredients:
 
     test(
       'parses Cajun Chicken Pasta social-media recipe screenshot with inline macros and 6 servings',
+      tags: ['local-assets'],
       () async {
         final fixture = File('test/fixtures/cajun_chicken_pasta_recipe.jpg');
         expect(fixture.existsSync(), isTrue);
@@ -834,6 +835,7 @@ Ingredients:
 
     testWidgets(
       'Snap Food handles stored cajun_chicken_pasta_recipe.jpg fixture end-to-end',
+      tags: ['local-assets'],
       (tester) async {
         final fixtureBytes = File(
           'test/fixtures/cajun_chicken_pasta_recipe.jpg',
