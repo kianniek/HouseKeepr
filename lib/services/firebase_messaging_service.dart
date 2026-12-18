@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -47,8 +49,11 @@ class FirebaseMessagingService {
   static final FirebaseMessagingService instance = FirebaseMessagingService._();
 
   ShoppingCubit? _shoppingCubit;
+  StreamSubscription<RemoteMessage>? _onMessageSub;
+  StreamSubscription<RemoteMessage>? _onMessageOpenedAppSub;
+  String? _currentHouseholdTopic;
 
-  void init({ShoppingCubit? shoppingCubit, String? householdId}) async {
+  Future<void> init({ShoppingCubit? shoppingCubit, String? householdId}) async {
     _shoppingCubit = shoppingCubit;
 
     if (kIsWeb) {
@@ -67,8 +72,17 @@ class FirebaseMessagingService {
         sound: true,
       );
 
-      if (householdId != null && householdId.isNotEmpty) {
-        await messaging.subscribeToTopic('household_$householdId');
+      final nextTopic = (householdId != null && householdId.isNotEmpty)
+          ? 'household_$householdId'
+          : null;
+      if (_currentHouseholdTopic != null &&
+          _currentHouseholdTopic != nextTopic) {
+        await messaging.unsubscribeFromTopic(_currentHouseholdTopic!);
+        _currentHouseholdTopic = null;
+      }
+      if (nextTopic != null && _currentHouseholdTopic != nextTopic) {
+        await messaging.subscribeToTopic(nextTopic);
+        _currentHouseholdTopic = nextTopic;
       }
 
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
@@ -85,7 +99,10 @@ class FirebaseMessagingService {
         _firebaseMessagingBackgroundHandler,
       );
 
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      await _onMessageSub?.cancel();
+      _onMessageSub = FirebaseMessaging.onMessage.listen((
+        RemoteMessage message,
+      ) {
         debugPrint('Got a message whilst in the foreground!');
         debugPrint('Message data: ${message.data}');
 
@@ -98,7 +115,10 @@ class FirebaseMessagingService {
         _handleMessageAction(message);
       });
 
-      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      await _onMessageOpenedAppSub?.cancel();
+      _onMessageOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((
+        RemoteMessage message,
+      ) {
         _handleMessageAction(message);
       });
 
@@ -110,6 +130,21 @@ class FirebaseMessagingService {
       }
     } catch (e) {
       debugPrint('Failed to initialize Firebase Messaging: $e');
+    }
+  }
+
+  Future<void> dispose() async {
+    await _onMessageSub?.cancel();
+    _onMessageSub = null;
+    await _onMessageOpenedAppSub?.cancel();
+    _onMessageOpenedAppSub = null;
+    if (!kIsWeb && _currentHouseholdTopic != null) {
+      try {
+        await FirebaseMessaging.instance.unsubscribeFromTopic(
+          _currentHouseholdTopic!,
+        );
+      } catch (_) {}
+      _currentHouseholdTopic = null;
     }
   }
 

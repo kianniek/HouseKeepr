@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../generated/app_localizations.dart';
 import '../../../services/theme_controller.dart';
 import '../app_theme.dart';
+import 'color_picker.dart';
 
 Future<void> showThemePickerSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -27,27 +29,116 @@ class ThemePickerSheet extends StatelessWidget {
               children: [
                 ListTile(
                   title: Text(
-                    'Select theme',
+                    AppLocalizations.of(context).selectTheme,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-                ...AppThemeType.values.map((t) {
-                  final selected = controller.currentTheme == t;
-                  final palette = AppThemePalette.forType(t);
-                  final scheme = Theme.of(context).brightness == Brightness.dark
-                      ? palette.darkScheme()
-                      : palette.lightScheme();
-                  return ListTile(
-                    leading: ThemePreviewRow(scheme: scheme),
-                    title: Text(t.label),
-                    trailing: selected ? const Icon(Icons.check) : null,
-                    onTap: () async {
-                      final navigator = Navigator.of(context);
-                      await controller.setTheme(t);
-                      navigator.maybePop();
-                    },
-                  );
-                }),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<ThemeMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          icon: Icon(Icons.brightness_auto_outlined),
+                          label: Text('System'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          icon: Icon(Icons.light_mode_outlined),
+                          label: Text('Light'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          icon: Icon(Icons.dark_mode_outlined),
+                          label: Text('Dark'),
+                        ),
+                      ],
+                      selected: {controller.themeMode},
+                      onSelectionChanged: (selection) {
+                        if (selection.isNotEmpty) {
+                          controller.setThemeMode(selection.first);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+                const Divider(height: 16),
+                ...AppThemeType.values
+                    .where(
+                      (t) =>
+                          t != AppThemeType.dynamic ||
+                          controller.isDynamicSupported,
+                    )
+                    .map((t) {
+                      final selected = controller.currentTheme == t;
+                      final ColorScheme scheme;
+                      if (t == AppThemeType.dynamic &&
+                          controller.isDynamicSupported) {
+                        scheme = Theme.of(context).brightness == Brightness.dark
+                            ? controller.dynamicDarkScheme!
+                            : controller.dynamicLightScheme!;
+                      } else if (t == AppThemeType.custom) {
+                        scheme = AppThemePalette.schemeFromSeed(
+                          controller.customColor,
+                          Theme.of(context).brightness,
+                        );
+                      } else {
+                        final palette = AppThemePalette.forType(t);
+                        scheme = Theme.of(context).brightness == Brightness.dark
+                            ? palette.darkScheme()
+                            : palette.lightScheme();
+                      }
+                      final label = t == AppThemeType.dynamic
+                          ? AppLocalizations.of(context).themeDynamic
+                          : t.label;
+                      return ListTile(
+                        leading: ThemePreviewRow(scheme: scheme),
+                        title: Text(label),
+                        trailing: t == AppThemeType.custom
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.colorize_outlined),
+                                    tooltip: 'Pick custom color',
+                                    onPressed: () async {
+                                      final picked = await showColorPicker(
+                                        context,
+                                        color: controller.customColor,
+                                      );
+                                      if (picked != null) {
+                                        await controller.setCustomColor(picked);
+                                      }
+                                    },
+                                  ),
+                                  if (selected) const Icon(Icons.check),
+                                ],
+                              )
+                            : (selected ? const Icon(Icons.check) : null),
+                        onTap: () async {
+                          if (t == AppThemeType.custom) {
+                            final navigator = Navigator.of(context);
+                            final picked = await showColorPicker(
+                              context,
+                              color: controller.customColor,
+                            );
+                            if (picked != null) {
+                              await controller.setCustomColor(picked);
+                              navigator.maybePop();
+                            }
+                            return;
+                          }
+                          final navigator = Navigator.of(context);
+                          await controller.setTheme(t);
+                          navigator.maybePop();
+                        },
+                      );
+                    }),
                 const SizedBox(height: 8),
               ],
             ),
@@ -71,7 +162,7 @@ class ThemePreviewRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: c,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.black12),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
     );
 

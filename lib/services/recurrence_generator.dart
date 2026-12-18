@@ -37,15 +37,17 @@ List<DateTime> generateOccurrencesForTask(
   if (ruleInterval < 1) ruleInterval = 1;
 
   if (unit == 'daily' || unit == 'day' || unit.isEmpty) {
-    // step by interval days
-    DateTime cur = DateTime.utc(
+    final startDay = DateTime.utc(start.year, start.month, start.day);
+    final winStartDay = DateTime.utc(
       windowStart.year,
       windowStart.month,
       windowStart.day,
     );
-    // ensure we don't start before the task's start
-    if (cur.isBefore(start)) {
-      cur = DateTime.utc(start.year, start.month, start.day);
+    DateTime cur = startDay;
+    if (winStartDay.isAfter(startDay)) {
+      final diffDays = winStartDay.difference(startDay).inDays;
+      final steps = (diffDays + ruleInterval - 1) ~/ ruleInterval;
+      cur = startDay.add(Duration(days: steps * ruleInterval));
     }
     while (!cur.isAfter(windowEnd)) {
       out.add(cur);
@@ -59,15 +61,18 @@ List<DateTime> generateOccurrencesForTask(
         ? [start.weekday]
         : t.repeatDays!;
 
-    // Walk through weeks by interval
-    var weekStart = DateTime.utc(
+    final startDay = DateTime.utc(start.year, start.month, start.day);
+    final winStartDay = DateTime.utc(
       windowStart.year,
       windowStart.month,
       windowStart.day,
     );
-    // align weekStart to the task start's week if task starts later
-    if (weekStart.isBefore(start)) {
-      weekStart = DateTime.utc(start.year, start.month, start.day);
+    var weekStart = startDay;
+    if (winStartDay.isAfter(startDay)) {
+      final diffDays = winStartDay.difference(startDay).inDays;
+      final weekStep = 7 * ruleInterval;
+      final steps = diffDays ~/ weekStep;
+      weekStart = startDay.add(Duration(days: steps * weekStep));
     }
 
     // iterate week blocks
@@ -104,15 +109,14 @@ List<DateTime> generateOccurrencesForTask(
     if (cur.isBefore(start)) cur = DateTime.utc(start.year, start.month, 1);
     while (!cur.isAfter(windowEnd)) {
       for (final md in days) {
-        try {
-          final candidate = DateTime.utc(cur.year, cur.month, md);
-          if (!candidate.isBefore(windowStart) &&
-              !candidate.isAfter(windowEnd) &&
-              !candidate.isBefore(start)) {
-            out.add(candidate);
-          }
-        } catch (_) {
-          // invalid day for month (e.g., Feb 30) -> skip
+        if (md < 1 || md > 31) continue;
+        final candidate = DateTime.utc(cur.year, cur.month, md);
+        if (candidate.month == cur.month &&
+            candidate.day == md &&
+            !candidate.isBefore(windowStart) &&
+            !candidate.isAfter(windowEnd) &&
+            !candidate.isBefore(start)) {
+          out.add(candidate);
         }
       }
       // advance by interval months
@@ -123,4 +127,54 @@ List<DateTime> generateOccurrencesForTask(
 
   // Unknown rule: no occurrences
   return out;
+}
+
+String formatRecurrence(String rule) {
+  final rawRule = rule.toLowerCase().trim();
+  var interval = 1;
+  var unit = rawRule;
+
+  if (rawRule.startsWith('every:')) {
+    final parts = rawRule.split(':');
+    if (parts.length >= 3) {
+      interval = int.tryParse(parts[1]) ?? 1;
+      unit = parts[2];
+    }
+  }
+
+  if (interval == 1) {
+    switch (unit) {
+      case 'daily':
+      case 'day':
+        return 'Every day';
+      case 'weekly':
+      case 'week':
+        return 'Every week';
+      case 'monthly':
+      case 'month':
+        return 'Every month';
+      case 'yearly':
+      case 'year':
+        return 'Every year';
+      default:
+        return 'Every $unit';
+    }
+  } else {
+    switch (unit) {
+      case 'daily':
+      case 'day':
+        return 'Every $interval days';
+      case 'weekly':
+      case 'week':
+        return 'Every $interval weeks';
+      case 'monthly':
+      case 'month':
+        return 'Every $interval months';
+      case 'yearly':
+      case 'year':
+        return 'Every $interval years';
+      default:
+        return 'Every $interval ${unit}s';
+    }
+  }
 }

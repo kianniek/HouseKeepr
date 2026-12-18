@@ -2,8 +2,10 @@ package com.kianhamidi.housekeepr
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Paint
+import android.os.Build
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -17,10 +19,10 @@ import com.google.gson.reflect.TypeToken
 data class WidgetGroceryItem(
     val id: String,
     val name: String,
-    val quantity: Int,
-    val checked: Boolean,
-    val createdAt: String?,
-    val checkedAt: String?
+    val quantity: Double = 1.0,
+    val checked: Boolean = false,
+    val createdAt: String? = null,
+    val checkedAt: String? = null
 )
 
 /**
@@ -55,11 +57,14 @@ class ShoppingListRemoteViewsFactory(
 
     /** Normal text color, theme-aware. */
     private val normalTextColor: Int
-        get() = if (isDarkMode) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+        get() = WidgetThemeHelper.resolve(context).onSurface
 
     /** Checked/lighter text color, theme-aware. */
     private val checkedTextColor: Int
-        get() = if (isDarkMode) 0x80FFFFFF.toInt() else 0x80000000.toInt()
+        get() {
+            val base = WidgetThemeHelper.resolve(context).onSurfaceVariant
+            return (base and 0x00FFFFFF) or (0x80 shl 24)
+        }
 
     override fun onCreate() {
         loadData()
@@ -75,10 +80,15 @@ class ShoppingListRemoteViewsFactory(
                 val prefs = context.getSharedPreferences(
                     "HomeWidgetPreferences", Context.MODE_PRIVATE
                 )
+                val hideChecked = prefs.getBoolean("shopping_hide_checked_v1", false)
                 val json = prefs.getString("shopping_list_data", null)
                 if (json != null) {
                     val rawItems: List<WidgetGroceryItem> = gson.fromJson(json, itemType)
-                    items = rawItems
+                    items = if (hideChecked) {
+                        rawItems.filter { !it.checked }
+                    } else {
+                        rawItems
+                    }
                 } else {
                     items = emptyList()
                 }
@@ -120,11 +130,13 @@ class ShoppingListRemoteViewsFactory(
         views.setTextViewText(R.id.item_name, item.name)
 
         // Apply checked styling: lighter text + strikethrough
+        val palette = WidgetThemeHelper.resolve(context)
         if (item.checked) {
             views.setImageViewResource(
                 R.id.item_tick,
                 R.drawable.ic_checkbox_checked
             )
+            WidgetThemeHelper.applyImageTint(views, R.id.item_tick, palette.primary, palette.primaryRes)
             // Lighter text color for checked items
             views.setTextColor(R.id.item_name, checkedTextColor)
             // Strikethrough via paint flags
@@ -137,8 +149,9 @@ class ShoppingListRemoteViewsFactory(
                 R.id.item_tick,
                 R.drawable.ic_checkbox_unchecked
             )
+            WidgetThemeHelper.applyImageTint(views, R.id.item_tick, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
             // Normal text color
-            views.setTextColor(R.id.item_name, normalTextColor)
+            WidgetThemeHelper.applyTextColor(views, R.id.item_name, normalTextColor, palette.onSurfaceRes)
             // Clear strikethrough
             views.setInt(
                 R.id.item_name, "setPaintFlags",
@@ -147,9 +160,16 @@ class ShoppingListRemoteViewsFactory(
         }
 
         // Quantity badge: hidden when qty <= 1, shown otherwise
-        if (item.quantity > 1) {
+        if (item.quantity > 1.0) {
+            val qtyText = if (item.quantity % 1.0 == 0.0) {
+                item.quantity.toInt().toString()
+            } else {
+                item.quantity.toString()
+            }
             views.setViewVisibility(R.id.item_quantity_badge, View.VISIBLE)
-            views.setTextViewText(R.id.item_quantity_badge, item.quantity.toString())
+            views.setTextViewText(R.id.item_quantity_badge, qtyText)
+            WidgetThemeHelper.applyTextColor(views, R.id.item_quantity_badge, palette.onPrimary, palette.onPrimaryRes)
+            WidgetThemeHelper.applyRoundedBackground(views, R.id.item_quantity_badge, palette.primary, palette.primaryRes)
         } else {
             views.setViewVisibility(R.id.item_quantity_badge, View.GONE)
         }

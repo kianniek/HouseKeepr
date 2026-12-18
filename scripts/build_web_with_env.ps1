@@ -20,9 +20,8 @@ param(
     [string]$BaseHref = '/housekeepr/',
     [ValidateSet('release','debug')] [string]$Mode = 'release',
     [switch]$DryRun,
-    [string]$src = 'C:\Users\kiann\Documents\CodingProjects\HouseKeepr\build\web',
-    [string]$dst = 'C:\Users\kiann\Documents\CodingProjects\Websites\PortfolioWebsite_KianHamidi\housekeepr\',
-    [string]$repo = 'C:\Users\kiann\Documents\CodingProjects\Websites\PortfolioWebsite_KianHamidi'
+    [string]$dst = '',
+    [string]$repo = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -57,19 +56,33 @@ try {
 
     Write-Host 'Flutter web build completed. Output: build/web' -ForegroundColor Green
 
-    <# Write-Host 'Syncing to Portfolio...' -ForegroundColor Cyan
-    #>
-    Write-Host 'Syncing to Portfolio...' -ForegroundColor Cyan;
-    if (Test-Path $dst) { 
-        Get-ChildItem -Path $dst | Remove-Item -Recurse -Force 
-    } else { 
-        New-Item -ItemType Directory -Path $dst 
-    };
-    Copy-Item -Path "$src\*" -Destination $dst -Recurse -Force;
+    $src = Join-Path $ProjectPath 'build\web'
+    if (-not [string]::IsNullOrWhiteSpace($dst)) {
+        $resolvedDst = [System.IO.Path]::GetFullPath($dst)
+        $rootPath = [System.IO.Path]::GetPathRoot($resolvedDst)
+        if ($resolvedDst -eq $rootPath) {
+            throw "Refusing to clean root directory: $resolvedDst"
+        }
 
-    Write-Host 'Staging changes in Portfolio...' -ForegroundColor Yellow;
-    Set-Location $repo;
-    git add .;
+        Write-Host 'Syncing to destination...' -ForegroundColor Cyan
+        if (Test-Path $resolvedDst) {
+            Get-ChildItem -Path $resolvedDst -Force | Remove-Item -Recurse -Force
+        } else {
+            New-Item -ItemType Directory -Path $resolvedDst | Out-Null
+        }
+        Copy-Item -Path (Join-Path $src '*') -Destination $resolvedDst -Recurse -Force
+
+        if (-not [string]::IsNullOrWhiteSpace($repo) -and (Test-Path $repo)) {
+            Write-Host 'Staging changes in target repo...' -ForegroundColor Yellow
+            Push-Location $repo
+            try {
+                & git add .
+                if ($LASTEXITCODE -ne 0) { throw 'git add failed in target repo.' }
+            } finally {
+                Pop-Location
+            }
+        }
+    }
 
     Write-Host 'Done! Dont forget to commit your changes on your website.' -ForegroundColor Green;
 }

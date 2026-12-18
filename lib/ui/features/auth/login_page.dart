@@ -23,14 +23,18 @@ class _LoginPageState extends State<LoginPage> {
   final List<String> _debugLogs = [];
 
   void _addLog(String message) {
-    setState(() {
-      final timestamp = DateTime.now().toString().split('.')[0];
-      _debugLogs.add('[$timestamp] $message');
-      if (_debugLogs.length > 50) {
-        _debugLogs.removeAt(0); // Keep only last 50 logs
-      }
-    });
-    debugPrint('LOGIN_DEBUG: $message');
+    if (mounted) {
+      setState(() {
+        final timestamp = DateTime.now().toString().split('.')[0];
+        _debugLogs.add('[$timestamp] $message');
+        if (_debugLogs.length > 50) {
+          _debugLogs.removeAt(0); // Keep only last 50 logs
+        }
+      });
+    }
+    if (kDebugMode) {
+      debugPrint('LOGIN_DEBUG: $message');
+    }
   }
 
   @override
@@ -102,7 +106,7 @@ class _LoginPageState extends State<LoginPage> {
                           if (auth.accessToken == null ||
                               auth.idToken == null) {
                             _addLog(
-                              'ERROR: Missing tokens! accessToken=${auth.accessToken}, idToken=${auth.idToken}',
+                              'ERROR: Missing tokens! accessTokenPresent=${auth.accessToken != null}, idTokenPresent=${auth.idToken != null}',
                             );
                             if (messenger != null) {
                               messenger.showSnackBar(

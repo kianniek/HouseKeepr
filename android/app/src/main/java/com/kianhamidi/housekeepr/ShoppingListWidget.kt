@@ -6,10 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.SizeF
 import android.widget.RemoteViews
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -58,6 +61,7 @@ open class ShoppingListWidget : AppWidgetProvider() {
                 for (id in ids) {
                     updateAppWidget(context, manager, id)
                 }
+                WidgetPreviewHelper.updateShoppingListPreview(context)
             }
 
             if (elapsed < COALESCE_INTERVAL_MS) {
@@ -83,6 +87,7 @@ open class ShoppingListWidget : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
+        WidgetPreviewHelper.updateShoppingListPreview(context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -210,44 +215,76 @@ internal fun updateAppWidget(
     // Load data once for all layout permutations
     val prefs = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
     val json = prefs.getString("shopping_list_data", null)
+    val hideChecked = prefs.getBoolean("shopping_hide_checked_v1", false)
+    val showItemCount = prefs.getBoolean("shopping_show_item_count_v1", true)
 
     var itemsCount = 0
-    var nextUncheckedItemName = "All done!"
+    val allDoneLabel = context.getString(R.string.shopping_all_done)
+    var nextUncheckedItemName = allDoneLabel
 
     try {
         if (json != null) {
             val type = object : TypeToken<List<Map<String, Any>>>() {}.type
             val rawList: List<Map<String, Any>>? = Gson().fromJson(json, type)
-            itemsCount = rawList?.size ?: 0
+            itemsCount = if (hideChecked) {
+                rawList?.count { (it["checked"] as? Boolean) == false } ?: 0
+            } else {
+                rawList?.size ?: 0
+            }
 
             // Match the sorting logic (unchecked first, then matching name)
             nextUncheckedItemName = rawList?.firstOrNull {
                 (it["checked"] as? Boolean) == false
-            }?.get("name") as? String ?: "All done!"
+            }?.get("name") as? String ?: allDoneLabel
         }
     } catch (e: Exception) {
         // Fallback safely retains defaults
     }
 
+    val palette = WidgetThemeHelper.resolve(context)
+
     // Build sub-views configurations explicitly to support runtime transitions flawlessly
     val views1x1 = RemoteViews(context.packageName, R.layout.widget_1x1).apply {
+        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface, palette.surfaceRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.item_count, palette.primary, palette.primaryRes)
         setTextViewText(R.id.item_count, itemsCount.toString())
+        setViewVisibility(
+            R.id.item_count,
+            if (showItemCount) android.view.View.VISIBLE else android.view.View.GONE
+        )
     }
 
     val views1xn = RemoteViews(context.packageName, R.layout.widget_1xn).apply {
+        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface, palette.surfaceRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.item_count, palette.primary, palette.primaryRes)
         setTextViewText(R.id.item_count, itemsCount.toString())
+        setViewVisibility(
+            R.id.item_count,
+            if (showItemCount) android.view.View.VISIBLE else android.view.View.GONE
+        )
     }
 
     val viewsNx1 = RemoteViews(context.packageName, R.layout.widget_nx1).apply {
-        // 1. Fix the syntax error by closing the parenthesis properly
+        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container_1, palette.surface, palette.surfaceRes)
+        setInt(R.id.widget_container_2, "setBackgroundColor", Color.TRANSPARENT)
+        WidgetThemeHelper.applyTextColor(this, R.id.next_item_text, palette.onSurface, palette.onSurfaceRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.amount_items_left, palette.primary, palette.primaryRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.widget_empty_text, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
+        setTextViewText(R.id.widget_empty_text, context.getString(R.string.no_items))
         setTextViewText(R.id.next_item_text, nextUncheckedItemName)
 
-        // 2. Properly handle visibility and text updates based on items count
         if (itemsCount > 0) {
-            val itemsLeftText = if (itemsCount == 1) "1 item to go" else "$itemsCount items to go"
+            val itemsLeftText = if (itemsCount == 1) {
+                context.getString(R.string.shopping_one_item_left)
+            } else {
+                context.getString(R.string.shopping_items_left, itemsCount)
+            }
             setTextViewText(R.id.amount_items_left, itemsLeftText)
 
-            setViewVisibility(R.id.amount_items_left, android.view.View.VISIBLE)
+            setViewVisibility(
+                R.id.amount_items_left,
+                if (showItemCount) android.view.View.VISIBLE else android.view.View.GONE
+            )
             setViewVisibility(R.id.widget_empty_text, android.view.View.GONE)
         } else {
             setViewVisibility(R.id.amount_items_left, android.view.View.GONE)
@@ -291,6 +328,11 @@ internal fun updateAppWidget(
     }
 
     val viewsNormal = RemoteViews(context.packageName, R.layout.shopping_list_widget).apply {
+        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface, palette.surfaceRes)
+        WidgetThemeHelper.applyTextColor(this, R.id.widget_title, palette.onSurface, palette.onSurfaceRes)
+        setTextViewText(R.id.widget_title, context.getString(R.string.shopping_list))
+        WidgetThemeHelper.applyTextColor(this, R.id.widget_empty_text, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
+        setTextViewText(R.id.widget_empty_text, context.getString(R.string.empty_widget_text))
         val serviceIntent = Intent(context, ShoppingListRemoteViewsService::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
@@ -336,13 +378,25 @@ internal fun updateAppWidget(
     viewsNormal.setOnClickPendingIntent(R.id.widget_title, pendingIntent)
     viewsNormal.setOnClickPendingIntent(R.id.widget_empty_text, pendingIntent)
 
-    // Select target view configuration safely based on calculated grid cells 
-    val chosenViews = when {
-        isWidth1 && isHeight1 -> views1x1
-        isWidth1 && !isHeight1 -> views1xn
-        !isWidth1 && isHeight1 -> viewsNx1
-        else -> viewsNormal
-    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val responsive = RemoteViews(
+            mapOf(
+                SizeF(50f, 50f) to views1x1,
+                SizeF(50f, 102f) to views1xn,
+                SizeF(102f, 50f) to viewsNx1,
+                SizeF(102f, 102f) to viewsNormal,
+            )
+        )
+        appWidgetManager.updateAppWidget(appWidgetId, responsive)
+    } else {
+        // Select target view configuration safely based on calculated grid cells
+        val chosenViews = when {
+            isWidth1 && isHeight1 -> views1x1
+            isWidth1 && !isHeight1 -> views1xn
+            !isWidth1 && isHeight1 -> viewsNx1
+            else -> viewsNormal
+        }
 
-    appWidgetManager.updateAppWidget(appWidgetId, chosenViews)
+        appWidgetManager.updateAppWidget(appWidgetId, chosenViews)
+    }
 }

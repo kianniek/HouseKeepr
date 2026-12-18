@@ -14,6 +14,10 @@ enum QueueOpType {
   deleteHistory,
   saveGrocery,
   deleteGrocery,
+  saveTasksBatch,
+  deleteTasksBatch,
+  saveGroceryItemsBatch,
+  deleteGroceryItemsBatch,
 }
 
 class QueueOp {
@@ -49,6 +53,7 @@ class WriteQueue {
   final SharedPreferences prefs;
   final _queue = <QueueOp>[];
   bool _running = false;
+  int _generation = 0;
   String? _userId;
 
   // optional attached repositories (set when user signs in)
@@ -64,6 +69,10 @@ class WriteQueue {
   // Attach a builder that converts QueueOp -> AsyncOp using concrete repos.
   // Passing null detaches the builder (pauses processing).
   void attachOpBuilder(AsyncOp Function(QueueOp op)? builder) {
+    if (builder == null) {
+      _generation++;
+      _running = false;
+    }
     _opBuilder = builder;
     // try to resume running if there are ops
     _run();
@@ -84,11 +93,12 @@ class WriteQueue {
   void setUserId(String? uid) {
     // if unchanged, do nothing
     if (_userId == uid) return;
+    _generation++;
+    _running = false;
     // If switching to null (sign out), clear in-memory queue and pause
     if (uid == null) {
       _userId = null;
       _queue.clear();
-      _running = false;
       return;
     }
 
@@ -102,6 +112,7 @@ class WriteQueue {
       prefs.remove(_kKey);
     }
     _userId = uid;
+    _queue.clear();
     _loadFromPrefs();
     // try to resume processing with any attached builder
     _run();
@@ -124,10 +135,44 @@ class WriteQueue {
   /// This helps other components (like TaskCubit) know which tasks should
   /// be hidden from the UI even if the server returns them.
   Set<String> getPendingDeleteTaskIds() {
-    return _queue
-        .where((op) => op.type == QueueOpType.deleteTask)
-        .map((op) => op.id)
-        .toSet();
+    final ids = <String>{};
+    for (final op in _queue) {
+      if (op.type == QueueOpType.deleteTask) {
+        ids.add(op.id);
+      } else if (op.type == QueueOpType.deleteTasksBatch) {
+        final hhIds = (op.payload?['householdIds'] as List?)
+            ?.whereType<String>();
+        final personalIds = (op.payload?['personalIds'] as List?)
+            ?.whereType<String>();
+        if (hhIds != null) ids.addAll(hhIds);
+        if (personalIds != null) ids.addAll(personalIds);
+      }
+    }
+    return ids;
+  }
+
+  /// Returns the set of grocery item IDs that currently have pending save or
+  /// delete operations in the queue.
+  Set<String> getPendingGroceryIds() {
+    final ids = <String>{};
+    for (final op in _queue) {
+      if (op.type == QueueOpType.saveGrocery ||
+          op.type == QueueOpType.deleteGrocery) {
+        ids.add(op.id);
+      } else if (op.type == QueueOpType.saveGroceryItemsBatch) {
+        final items = (op.payload?['items'] as List?)?.whereType<Map>();
+        if (items != null) {
+          for (final item in items) {
+            final id = item['id'];
+            if (id is String && id.isNotEmpty) ids.add(id);
+          }
+        }
+      } else if (op.type == QueueOpType.deleteGroceryItemsBatch) {
+        final batchIds = (op.payload?['ids'] as List?)?.whereType<String>();
+        if (batchIds != null) ids.addAll(batchIds);
+      }
+    }
+    return ids;
   }
   // --------------------
 
@@ -151,31 +196,44 @@ class WriteQueue {
     if (_queue.isEmpty) return;
     if (_opBuilder == null) return; // cannot process until builder attached
     _running = true;
-    while (_queue.isNotEmpty) {
-      final op = _queue.removeAt(0);
-      var success = false;
-      Object? lastError;
-      while (!success && op.attempts < 5) {
-        try {
-          final realOp = _opBuilder!(op);
-          await realOp();
-          success = true;
-        } catch (e) {
-          lastError = e;
-          op.attempts++;
-          final delay = Duration(milliseconds: 200 * (1 << op.attempts));
-          await Future.delayed(delay);
+    final gen = _generation;
+    try {
+      while (_queue.isNotEmpty && gen == _generation && _opBuilder != null) {
+        final op = _queue.first;
+        var success = false;
+        Object? lastError;
+        while (!success && op.attempts < 5) {
+          final builder = _opBuilder;
+          if (gen != _generation || builder == null) break;
+          try {
+            final realOp = builder(op);
+            await realOp();
+            if (gen != _generation) break;
+            success = true;
+          } catch (e) {
+            if (gen != _generation) break;
+            lastError = e;
+            op.attempts++;
+            final delay = Duration(milliseconds: 200 * (1 << op.attempts));
+            await Future.delayed(delay);
+          }
         }
+        if (gen != _generation || _opBuilder == null) break;
+        if (!success) {
+          try {
+            _failureHandler?.call(op, lastError);
+          } catch (_) {}
+        }
+        if (_queue.isNotEmpty && identical(_queue.first, op)) {
+          _queue.removeAt(0);
+        }
+        _saveToPrefs();
       }
-      // if still not success after attempts, call failure handler (if any)
-      if (!success) {
-        try {
-          _failureHandler?.call(op, lastError);
-        } catch (_) {}
+    } finally {
+      if (gen == _generation) {
+        _running = false;
       }
-      _saveToPrefs();
     }
-    _running = false;
   }
 
   void _saveToPrefs() {

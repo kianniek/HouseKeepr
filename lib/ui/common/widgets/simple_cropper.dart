@@ -16,6 +16,7 @@ class _SimpleCropperState extends State<SimpleCropper> {
   final GlobalKey _key = GlobalKey();
   double _rotation = 0.0;
   double _scale = 1.0;
+  double _baseScale = 1.0;
 
   Future<ui.Image> _capture(double pixelRatio) async {
     final boundary =
@@ -30,19 +31,20 @@ class _SimpleCropperState extends State<SimpleCropper> {
     return Scaffold(
       appBar: AppBar(title: const Text('Crop photo')),
       body: Center(
-        child: RepaintBoundary(
-          key: _key,
-          child: Container(
-            width: 320,
-            height: 320,
-            color: scheme.scrim,
-            child: Stack(
-              children: [
-                Center(
+        child: Container(
+          width: 320,
+          height: 320,
+          color: scheme.scrim,
+          child: Stack(
+            children: [
+              RepaintBoundary(
+                key: _key,
+                child: Center(
                   child: GestureDetector(
+                    onScaleStart: (_) => _baseScale = _scale,
                     onScaleUpdate: (details) {
                       setState(() {
-                        _scale = (_scale * details.scale).clamp(0.5, 4.0);
+                        _scale = (_baseScale * details.scale).clamp(0.5, 4.0);
                       });
                     },
                     onDoubleTap: () => setState(() => _scale = 1.0),
@@ -62,41 +64,43 @@ class _SimpleCropperState extends State<SimpleCropper> {
                     ),
                   ),
                 ),
-                // Aspect ratio overlay (square)
-                Center(
+              ),
+              // Aspect ratio overlay (square)
+              IgnorePointer(
+                child: Center(
                   child: Container(
                     width: 300,
                     height: 300,
                     decoration: BoxDecoration(
                       border: Border.all(
-                        color: scheme.onSurface.withAlpha(204),
+                        color: Colors.white.withValues(alpha: 0.8),
                         width: 2,
                       ),
                     ),
                   ),
                 ),
-                // Rotation controls
-                Positioned(
-                  right: 8,
-                  bottom: 8,
-                  child: Column(
-                    children: [
-                      FloatingActionButton.small(
-                        heroTag: 'rotate_right',
-                        onPressed: () => setState(() => _rotation += 0.1),
-                        child: const Icon(Icons.rotate_right),
-                      ),
-                      const SizedBox(height: 8),
-                      FloatingActionButton.small(
-                        heroTag: 'rotate_left',
-                        onPressed: () => setState(() => _rotation -= 0.1),
-                        child: const Icon(Icons.rotate_left),
-                      ),
-                    ],
-                  ),
+              ),
+              // Rotation controls
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Column(
+                  children: [
+                    FloatingActionButton.small(
+                      heroTag: 'rotate_right',
+                      onPressed: () => setState(() => _rotation += 0.1),
+                      child: const Icon(Icons.rotate_right),
+                    ),
+                    const SizedBox(height: 8),
+                    FloatingActionButton.small(
+                      heroTag: 'rotate_left',
+                      onPressed: () => setState(() => _rotation -= 0.1),
+                      child: const Icon(Icons.rotate_left),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -106,9 +110,15 @@ class _SimpleCropperState extends State<SimpleCropper> {
           final pixelRatio = MediaQuery.of(context).devicePixelRatio;
           final navigator = Navigator.of(context);
           final img = await _capture(pixelRatio);
-          final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
-          final bytes = byteData!.buffer.asUint8List();
-          if (mounted) navigator.pop(bytes);
+          try {
+            final byteData = await img.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            final bytes = byteData!.buffer.asUint8List();
+            if (mounted) navigator.pop(bytes);
+          } finally {
+            img.dispose();
+          }
         },
         child: const Icon(Icons.check),
       ),

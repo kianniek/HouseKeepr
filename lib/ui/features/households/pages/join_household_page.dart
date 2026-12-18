@@ -22,7 +22,14 @@ class _JoinHouseholdPageState extends State<JoinHouseholdPage> {
   bool _loading = false;
   String? _error;
 
+  @override
+  void dispose() {
+    _inviteCtl.dispose();
+    super.dispose();
+  }
+
   Future<void> _joinHousehold() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -34,6 +41,7 @@ class _JoinHouseholdPageState extends State<JoinHouseholdPage> {
         'inviteCode': _inviteCtl.text.trim(),
       });
       final householdId = result.data['householdId'] as String?;
+      if (!mounted) return;
       if (householdId != null) {
         widget.onJoined(householdId);
       } else {
@@ -42,11 +50,17 @@ class _JoinHouseholdPageState extends State<JoinHouseholdPage> {
         );
       }
     } on FirebaseFunctionsException catch (e) {
-      setState(() => _error = e.message ?? 'An unknown error occurred.');
+      if (mounted) {
+        setState(() => _error = e.message ?? 'An unknown error occurred.');
+      }
     } catch (e) {
-      setState(() => _error = 'Failed to join household: $e');
+      if (mounted) {
+        setState(() => _error = 'Failed to join household: $e');
+      }
     } finally {
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -79,7 +93,9 @@ class _JoinHouseholdPageState extends State<JoinHouseholdPage> {
                       code = uri.queryParameters['code']!;
                     }
                   } catch (_) {}
-                  setState(() => _inviteCtl.text = code);
+                  if (mounted) {
+                    setState(() => _inviteCtl.text = code);
+                  }
                 }
               },
               icon: const Icon(Icons.qr_code_scanner),

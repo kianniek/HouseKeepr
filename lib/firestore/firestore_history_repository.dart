@@ -39,10 +39,26 @@ class FirestoreHistoryRepository {
     }
   }
 
-  Future<List<CompletionRecord>> loadAll() async {
+  Future<List<CompletionRecord>> loadAll({
+    int limit = 500,
+    DateTime? since,
+  }) async {
     try {
       debugPrint('FirestoreHistoryRepository.loadAll: users/$userId/history');
-      final snap = await _col.get();
+      fs.Query<Map<String, dynamic>> query = _col.orderBy(
+        'createdAt',
+        descending: true,
+      );
+      if (since != null) {
+        query = query.where(
+          'createdAt',
+          isGreaterThanOrEqualTo: fs.Timestamp.fromDate(since.toUtc()),
+        );
+      }
+      if (limit > 0) {
+        query = query.limit(limit);
+      }
+      final snap = await query.get();
       return snap.docs
           .map((d) => CompletionRecord.fromMap(d.data()..['id'] = d.id))
           .toList();

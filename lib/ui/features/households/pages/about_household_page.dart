@@ -15,6 +15,7 @@ class AboutHouseholdPage extends StatefulWidget {
 class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
   bool _loading = true;
   String? _error;
+  String? _householdId;
   Map<String, dynamic>? _household;
   List<Map<String, String?>>? _members;
 
@@ -25,13 +26,15 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return '';
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '';
+    final parts = trimmed.split(RegExp(r'\s+'));
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
     return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
   }
 
   Future<void> _loadHousehold() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -39,6 +42,7 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
     try {
       final user = fb.FirebaseAuth.instance.currentUser;
       if (user == null) {
+        if (!mounted) return;
         setState(() {
           _error = 'Not signed in';
           _loading = false;
@@ -53,6 +57,7 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
       final userData = userDoc.data();
       final hid = userData?['householdId'] as String?;
       if (hid == null) {
+        if (!mounted) return;
         setState(() {
           _error = 'No household is currently selected for your account.';
           _loading = false;
@@ -66,6 +71,7 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
           .get();
       final hhData = hhDoc.data();
       if (hhData == null) {
+        if (!mounted) return;
         setState(() {
           _error = 'Household not found.';
           _loading = false;
@@ -107,12 +113,15 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
         memberList = docs.cast<Map<String, String?>>();
       }
 
+      if (!mounted) return;
       setState(() {
+        _householdId = hhDoc.id;
         _household = hhData;
         _members = memberList;
         _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = 'Failed to load household: $e';
         _loading = false;
@@ -144,7 +153,7 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
       createdStr = created;
     }
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,8 +242,11 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
                 ),
                 child: BarcodeWidget(
                   barcode: Barcode.qrCode(),
-                  data:
-                      'https://housekeepr.app/join?code=$inviteCode&home=${hh['id'] ?? ''}',
+                  data: Uri.https('housekeepr.app', '/join', {
+                    'code': inviteCode,
+                    if (_householdId != null && _householdId!.isNotEmpty)
+                      'home': _householdId!,
+                  }).toString(),
                   width: 176,
                   height: 176,
                 ),
@@ -247,8 +259,11 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
                 icon: const Icon(Icons.share),
                 label: const Text('Share invite'),
                 onPressed: () {
-                  final link =
-                      'https://housekeepr.app/join?code=$inviteCode&home=${hh['id'] ?? ''}';
+                  final link = Uri.https('housekeepr.app', '/join', {
+                    'code': inviteCode,
+                    if (_householdId != null && _householdId!.isNotEmpty)
+                      'home': _householdId!,
+                  }).toString();
                   try {
                     SharePlus.instance.share(
                       ShareParams(

@@ -15,7 +15,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
+  String get preferencesSection => 'Preferences';
+
+  @override
+  String get notificationsSection => 'Notifications';
+
+  @override
+  String get homeScreenWidgetsTitle => 'Home Screen Widgets';
+
+  @override
+  String get homeScreenWidgetsSubtitle =>
+      'Customize Pill Reminder, Shopping List & Coffee widgets';
+
+  @override
+  String get themeTitle => 'Theme';
+
+  @override
+  String get selectTheme => 'Select theme';
+
+  @override
+  String get themeDynamic => 'Wallpaper';
+
+  @override
   String get language => 'Language';
+
+  @override
+  String get languageSystemDefault => 'System default';
 
   @override
   String get languageEnglish => 'English';
@@ -28,6 +53,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get floatingNavSubtitle => 'Use a floating navigation bar style';
+
+  @override
+  String get hapticsTitle => 'Haptic feedback';
+
+  @override
+  String get hapticsSubtitle =>
+      'Subtle touch vibrations for taps, swipes and timers';
 
   @override
   String get dailyNotificationsTitle => 'Daily notifications';
@@ -47,6 +79,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileSubtitle => 'Manage your account and data';
+
+  @override
+  String get accountSection => 'Account';
+
+  @override
+  String get viewAccount => 'View Account';
+
+  @override
+  String get viewAccountSubtitle => 'View and edit profile details';
+
+  @override
+  String get logout => 'Log Out';
+
+  @override
+  String get logoutConfirmation => 'Are you sure you want to log out?';
+
+  @override
+  String failedToLogout(String error) {
+    return 'Failed to logout: $error';
+  }
+
+  @override
+  String get cancel => 'Cancel';
 
   @override
   String get diagnostics => 'Diagnostics';
@@ -109,4 +164,385 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tools => 'Tools';
+
+  @override
+  String get medicationReminders => 'Medication Reminders';
+
+  @override
+  String get pillWidgetTitle => 'Pills';
+
+  @override
+  String get daytimeDoses => 'Daytime';
+
+  @override
+  String get eveningDoses => 'Evening';
+
+  @override
+  String get recentlyDeleted => 'Recently Deleted';
+
+  @override
+  String completedCount(int count) {
+    return 'Completed ($count)';
+  }
+
+  @override
+  String inCategory(String category) {
+    return 'in $category';
+  }
+
+  @override
+  String get itemDeleted => 'Item deleted';
+
+  @override
+  String namedItemDeleted(String name) {
+    return '\"$name\" deleted';
+  }
+
+  @override
+  String get oneItemCleared => '1 item cleared';
+
+  @override
+  String itemsCleared(int count) {
+    return '$count items cleared';
+  }
+
+  @override
+  String get noItemsSubMessage =>
+      'Type an item above or use Bulk Add to get started.';
+
+  @override
+  String get addProductToDatabase => 'Add Product to Database';
+
+  @override
+  String get chooseSectionAndEnterProduct =>
+      'Choose a section and enter product names.';
+
+  @override
+  String get productNameEn => 'Product Name (EN)';
+
+  @override
+  String get productNameEnHint => 'e.g., Apple';
+
+  @override
+  String get productNameNlOptional => 'Product Name (NL) - Optional';
+
+  @override
+  String get productNameNlHint => 'e.g., Appel';
+
+  @override
+  String get pleaseFillRequiredFields => 'Please fill in all required fields';
+
+  @override
+  String get productAdded => 'Product added!';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get restoreAll => 'Restore all';
+
+  @override
+  String get empty => 'Empty';
+
+  @override
+  String get emptyRecentlyDeletedTitle => 'Empty Recently Deleted?';
+
+  @override
+  String get emptyRecentlyDeletedSingle =>
+      '1 item will be permanently deleted. This cannot be undone.';
+
+  @override
+  String emptyRecentlyDeletedMultiple(int count) {
+    return '$count items will be permanently deleted. This cannot be undone.';
+  }
+
+  @override
+  String get deleteForever => 'Delete forever';
+
+  @override
+  String get deleteItemForeverTitle => 'Delete item forever?';
+
+  @override
+  String deleteItemForeverMessage(String name) {
+    return '\"$name\" will be permanently deleted. This cannot be undone.';
+  }
+
+  @override
+  String get recentlyDeletedRetentionBanner =>
+      'Items are permanently deleted after 7 days.';
+
+  @override
+  String get noRecentlyDeletedItems => 'No recently deleted items';
+
+  @override
+  String get noRecentlyDeletedSubMessage =>
+      'Items you delete from your shopping list show up here for 7 days.';
+
+  @override
+  String get itemRestored => 'Item restored';
+
+  @override
+  String namedItemRestored(String name) {
+    return '\"$name\" restored to your list';
+  }
+
+  @override
+  String get oneItemRestored => '1 item restored';
+
+  @override
+  String itemsRestored(int count) {
+    return '$count items restored';
+  }
+
+  @override
+  String get restore => 'Restore';
+
+  @override
+  String get unnamedItem => '(unnamed)';
+
+  @override
+  String deletedTimeAgo(String time) {
+    return 'Deleted $time';
+  }
+
+  @override
+  String get justNow => 'just now';
+
+  @override
+  String minutesAgo(int count) {
+    return '$count min ago';
+  }
+
+  @override
+  String hoursAgo(int count) {
+    return '$count h ago';
+  }
+
+  @override
+  String get oneDayAgo => '1 day ago';
+
+  @override
+  String daysAgo(int count) {
+    return '$count days ago';
+  }
+
+  @override
+  String get oneDayLeft => '1 day left';
+
+  @override
+  String daysLeft(int count) {
+    return '$count days left';
+  }
+
+  @override
+  String hoursLeft(int count) {
+    return '$count h left';
+  }
+
+  @override
+  String get lessThanHourLeft => 'less than an hour left';
+
+  @override
+  String get setQuantityAndUnit => 'Set Quantity & Unit';
+
+  @override
+  String get unit => 'Unit';
+
+  @override
+  String get none => 'None';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String get changeCategory => 'Change category';
+
+  @override
+  String get bulkImportGroceries => 'Bulk Import Groceries';
+
+  @override
+  String get bulkImportHint =>
+      'e.g.\n2 cartons milk\n1.5 kg apples\n2 cloves garlic\n500g minced meat';
+
+  @override
+  String get next => 'Next';
+
+  @override
+  String get reviewItems => 'Review Items';
+
+  @override
+  String get addAll => 'Add All';
+
+  @override
+  String get editItem => 'Edit Item';
+
+  @override
+  String get itemName => 'Name';
+
+  @override
+  String get itemNameRequired => 'Please enter an item name';
+
+  @override
+  String get noteOptional => 'Note (optional)';
+
+  @override
+  String get noteHint => 'e.g., organic, brand, etc.';
+
+  @override
+  String get category => 'Category';
+
+  @override
+  String get quantity => 'Quantity';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get uncheckAll => 'Uncheck all';
+
+  @override
+  String get oneItemUnchecked => '1 item unchecked';
+
+  @override
+  String itemsUnchecked(int count) {
+    return '$count items unchecked';
+  }
+
+  @override
+  String get shareList => 'Share List';
+
+  @override
+  String get importRecipe => 'Import Recipe';
+
+  @override
+  String get recipeUrlHint =>
+      'Paste a recipe link (e.g. ah.nl, jumbo.com, ...)';
+
+  @override
+  String get fetchRecipe => 'Fetch Recipe';
+
+  @override
+  String get fetchingRecipe => 'Fetching recipe...';
+
+  @override
+  String get recipeTitleLabel => 'Recipe name';
+
+  @override
+  String servingsCount(int count) {
+    return '$count servings';
+  }
+
+  @override
+  String get addRecipe => 'Add Recipe';
+
+  @override
+  String get recipesSectionTitle => 'Recipes';
+
+  @override
+  String get openRecipeLink => 'Open recipe';
+
+  @override
+  String recipeIngredientsProgress(int checked, int total) {
+    return '$checked/$total';
+  }
+
+  @override
+  String recipeDeleted(String name) {
+    return '$name deleted';
+  }
+
+  @override
+  String recipeImportFailed(String error) {
+    return 'Could not import recipe: $error';
+  }
+
+  @override
+  String get selectAllIngredients => 'Select all';
+
+  @override
+  String get pasteIngredientsManually => 'Paste ingredients manually';
+
+  @override
+  String get pasteIngredientsHint =>
+      'Paste the recipe\'s ingredients here, one per line';
+
+  @override
+  String get parseIngredients => 'Continue';
+
+  @override
+  String get extractRecipe => 'Extract Recipe';
+
+  @override
+  String get openInWebView => 'Open in browser view';
+
+  @override
+  String get allNotificationsTitle => 'All Notifications';
+
+  @override
+  String get allNotificationsSubtitle =>
+      'Enable or pause all reminders and digests';
+
+  @override
+  String get morningBriefing => 'Morning Briefing';
+
+  @override
+  String get eveningCheckIn => 'Evening Check-in';
+
+  @override
+  String get appChannels => 'App Channels';
+
+  @override
+  String get notifTasksDigestTitle => 'Tasks — Morning Digest';
+
+  @override
+  String get notifTasksDigestSubtitle => 'Daily count of tasks due today';
+
+  @override
+  String get notifTasksRemindersTitle => 'Tasks — Individual Reminders';
+
+  @override
+  String get notifTasksRemindersSubtitle =>
+      'Alerts for tasks with a specific reminder time';
+
+  @override
+  String get notifTasksPileupTitle => 'Tasks — Pile-up Auto-Balance Nudge';
+
+  @override
+  String get notifTasksPileupSubtitle =>
+      'Evening prompt to spread unfinished tasks when overwhelmed';
+
+  @override
+  String get notifMedicationsTitle => 'Medications';
+
+  @override
+  String get notifMedicationsSubtitle =>
+      'Scheduled daytime and evening dose reminders';
+
+  @override
+  String get notifHouseholdTitle => 'Household Updates';
+
+  @override
+  String get notifHouseholdSubtitle =>
+      'Shared list and chore updates from household members';
+
+  @override
+  String get pinShoppingList => 'Pin to home screen';
+
+  @override
+  String get pinToHomeScreen => 'Pin to home screen';
+
+  @override
+  String get shortcutPinRequested => 'Shortcut pin prompt opened';
+
+  @override
+  String get shareActionTitle => 'Add shared content to HouseKeepr';
+
+  @override
+  String get shareToShoppingList => 'Add to Shopping List';
+
+  @override
+  String get shareImportRecipe => 'Import Recipe';
+
+  @override
+  String get shareCreateTask => 'Create Task';
 }

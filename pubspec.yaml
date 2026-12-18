@@ -16,7 +16,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.0.61+61
+version: 0.0.94+94
 
 environment:
   sdk: ^3.10.0
@@ -32,6 +32,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  health_keepr:
+    path: packages/health_keepr
   intl: ^0.20.2
 
   barcode_widget: ^2.0.1
@@ -43,16 +45,18 @@ dependencies:
   firebase_core: ^4.1.1
   firebase_messaging: ^16.2.0
   firebase_storage: ^13.0.2
-  firebase_ui_auth: ^3.0.0
-  firebase_ui_oauth_google: ^2.0.0
   flutter_bloc: ^9.1.1
   flutter_local_notifications: ^22.3.1
   google_sign_in: ^6.1.0
+  googleapis: ^14.0.0
+  extension_google_sign_in_as_googleapis_auth: ^2.0.0
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   home_widget: ^0.10.0
   image: ^4.0.17
   image_picker: ^1.2.0
+  image_picker_android: ^0.8.13+23
+  image_picker_platform_interface: ^2.11.1
   in_app_update: ^5.0.0
   marquee: ^2.3.0
   math_expressions: ^3.1.0
@@ -64,6 +68,10 @@ dependencies:
   wakelock_plus: ^1.2.8
   app_links: ^6.4.1
   flutter_colorpicker: ^1.1.0
+  geolocator: ^14.0.2
+  http: ^1.5.0
+  url_launcher: ^6.3.2
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
@@ -94,6 +102,14 @@ flutter:
 
   assets:
     - assets/icon/
+
+  # Disabled until Flutter/Dart SDK includes fix for dart-lang/sdk#64162 (CL 549820),
+  # where deduplicated functions/closures in deferred AOT loading units retain
+  # entry_point_ = 0x1 after loadLibrary() completes.
+  # deferred-components:
+  #   - name: openGym
+  #     libraries:
+  #       - package:open_gym/open_gym.dart
 
   # To add assets to your application, add an assets section, like this:
   # assets:

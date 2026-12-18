@@ -51,14 +51,12 @@ class _QRScannerPageState extends State<QRScannerPage> {
                   return Stack(
                     alignment: Alignment.center,
                     children: [
-                      // full screen semi-transparent layer
-                      Container(
-                        color: scheme.scrim.withAlpha((0.45 * 255).round()),
-                      ),
-                      // cutout box
+                      // full screen semi-transparent layer with cutout
                       ClipPath(
                         clipper: _HoleClipper(size: size),
-                        child: Container(color: scheme.scrim.withAlpha(0)),
+                        child: Container(
+                          color: scheme.scrim.withAlpha((0.45 * 255).round()),
+                        ),
                       ),
                       // border around scan box
                       Container(
@@ -66,9 +64,7 @@ class _QRScannerPageState extends State<QRScannerPage> {
                         height: size,
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: scheme.onSurface.withAlpha(
-                              (0.9 * 255).round(),
-                            ),
+                            color: Colors.white.withValues(alpha: 0.9),
                             width: 2,
                           ),
                           borderRadius: BorderRadius.circular(12),
@@ -89,24 +85,25 @@ class _QRScannerPageState extends State<QRScannerPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    icon: Icon(Icons.arrow_back, color: scheme.onSurface),
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   Text(
                     'Scan invite QR',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurface,
-                      fontSize: 16,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
                     ),
                   ),
                   IconButton(
                     icon: Icon(
                       _torchOn ? Icons.flash_on : Icons.flash_off,
-                      color: scheme.onSurface,
+                      color: Colors.white,
                     ),
                     onPressed: () async {
-                      await _controller.toggleTorch();
-                      setState(() => _torchOn = !_torchOn);
+                      try {
+                        await _controller.toggleTorch();
+                        if (mounted) setState(() => _torchOn = !_torchOn);
+                      } catch (_) {}
                     },
                   ),
                 ],
@@ -123,7 +120,7 @@ class _QRScannerPageState extends State<QRScannerPage> {
                   'Align the household QR inside the box to scan',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface.withAlpha((0.9 * 255).round()),
+                    color: Colors.white.withValues(alpha: 0.9),
                   ),
                 ),
               ),
@@ -143,8 +140,10 @@ class _QRScannerPageState extends State<QRScannerPage> {
                       foregroundColor: scheme.onSurfaceVariant,
                     ),
                     onPressed: () async {
-                      await _controller.toggleTorch();
-                      setState(() => _torchOn = !_torchOn);
+                      try {
+                        await _controller.toggleTorch();
+                        if (mounted) setState(() => _torchOn = !_torchOn);
+                      } catch (_) {}
                     },
                     icon: Icon(_torchOn ? Icons.flash_on : Icons.flash_off),
                     label: Text(_torchOn ? 'Torch' : 'Torch'),
@@ -182,5 +181,6 @@ class _HoleClipper extends CustomClipper<Path> {
   }
 
   @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+  bool shouldReclip(covariant _HoleClipper oldClipper) =>
+      oldClipper.size != size;
 }

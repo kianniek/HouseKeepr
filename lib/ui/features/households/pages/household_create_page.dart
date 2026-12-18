@@ -1,6 +1,8 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import './join_household_page.dart';
@@ -22,45 +24,46 @@ class _HouseholdCreatePageState extends State<HouseholdCreatePage> {
   final _nameCtl = TextEditingController();
   bool _loading = false;
 
+  static String _generateInviteCode({int length = 8}) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rng = Random.secure();
+    return List.generate(
+      length,
+      (_) => chars[rng.nextInt(chars.length)],
+    ).join();
+  }
+
+  @override
+  void dispose() {
+    _nameCtl.dispose();
+    super.dispose();
+  }
+
   Future<void> _createHousehold() async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() => _loading = true);
     try {
       final firestore = FirebaseFirestore.instance;
-      // Use field names that match the recommended schema and security rules
-      // (see docs/firestore_homes.md). In particular the rules expect
-      // `createdBy` and `createdAt` so set those names here.
-      final authUid = FirebaseAuth.instance.currentUser?.uid;
-      // Debug info to help diagnose rules rejections
-      // Print firebase_core app list and full currentUser object to ensure
-      // the app is initialized and the auth state is what we expect.
-      try {
-        debugPrint('DEBUG Firebase.apps: ${Firebase.apps}');
-      } catch (e) {
-        debugPrint('DEBUG Firebase.apps error: $e');
+      if (kDebugMode) {
+        debugPrint('DEBUG createHousehold: widgetUser=${widget.user.uid}');
       }
-      debugPrint(
-        'DEBUG currentUser full: ${FirebaseAuth.instance.currentUser}',
-      );
-      debugPrint(
-        'DEBUG createHousehold: authUid=$authUid widgetUser=${widget.user.uid}',
-      );
       final payload = {
         'name': _nameCtl.text.trim(),
         'createdBy': widget.user.uid,
         'members': [widget.user.uid],
+        'inviteCode': _generateInviteCode(),
         'createdAt': FieldValue.serverTimestamp(),
       };
-      debugPrint('DEBUG createHousehold payload: $payload');
       final doc = await firestore.collection('households').add(payload);
       // Optionally, update user profile with householdId
       final userPayload = {'householdId': doc.id};
-      debugPrint('DEBUG updating users/${widget.user.uid} with: $userPayload');
       await firestore
           .collection('users')
           .doc(widget.user.uid)
           .set(userPayload, SetOptions(merge: true));
-      widget.onCreated(doc.id);
+      if (mounted) {
+        widget.onCreated(doc.id);
+      }
     } catch (e) {
       if (mounted && messenger != null) {
         messenger.showSnackBar(
@@ -68,7 +71,9 @@ class _HouseholdCreatePageState extends State<HouseholdCreatePage> {
         );
       }
     } finally {
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 

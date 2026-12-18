@@ -21,8 +21,20 @@ class CoffeeFirebaseService {
       debugPrint(
         'CoffeeFirebaseService: Seeding default recipes for household $householdId',
       );
-      for (final recipe in CoffeeRegistry.recipes) {
-        await saveRecipe(recipe);
+      final recipes = CoffeeRegistry.recipes;
+      const chunkSize = 500;
+      for (var i = 0; i < recipes.length; i += chunkSize) {
+        final end = (i + chunkSize < recipes.length)
+            ? i + chunkSize
+            : recipes.length;
+        final chunk = recipes.sublist(i, end);
+        final batch = firestore.batch();
+        for (final recipe in chunk) {
+          final data = Map<String, dynamic>.from(recipe.toMap());
+          data['serverUpdateTimestamp'] = FieldValue.serverTimestamp();
+          batch.set(_col.doc(recipe.id), data, SetOptions(merge: true));
+        }
+        await batch.commit();
       }
     } catch (error) {
       debugPrint('CoffeeFirebaseService.seedDefaultRecipes failed: $error');

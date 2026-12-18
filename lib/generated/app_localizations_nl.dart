@@ -15,7 +15,32 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsTitle => 'Instellingen';
 
   @override
+  String get preferencesSection => 'Voorkeuren';
+
+  @override
+  String get notificationsSection => 'Meldingen';
+
+  @override
+  String get homeScreenWidgetsTitle => 'Startschermwidgets';
+
+  @override
+  String get homeScreenWidgetsSubtitle =>
+      'Pas Pilherinnering-, Boodschappenlijst- en Koffiewidgets aan';
+
+  @override
+  String get themeTitle => 'Thema';
+
+  @override
+  String get selectTheme => 'Thema kiezen';
+
+  @override
+  String get themeDynamic => 'Achtergrond';
+
+  @override
   String get language => 'Taal';
+
+  @override
+  String get languageSystemDefault => 'Systeemstandaard';
 
   @override
   String get languageEnglish => 'Engels';
@@ -28,6 +53,13 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get floatingNavSubtitle => 'Gebruik een zwevende navigatiebalkstijl';
+
+  @override
+  String get hapticsTitle => 'Voelbare feedback';
+
+  @override
+  String get hapticsSubtitle =>
+      'Subtiele trillingen bij tikken, vegen en timers';
 
   @override
   String get dailyNotificationsTitle => 'Dagelijkse meldingen';
@@ -47,6 +79,29 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get profileSubtitle => 'Beheer je account en gegevens';
+
+  @override
+  String get accountSection => 'Account';
+
+  @override
+  String get viewAccount => 'Account bekijken';
+
+  @override
+  String get viewAccountSubtitle => 'Profielgegevens bekijken en bewerken';
+
+  @override
+  String get logout => 'Uitloggen';
+
+  @override
+  String get logoutConfirmation => 'Weet je zeker dat je wilt uitloggen?';
+
+  @override
+  String failedToLogout(String error) {
+    return 'Uitloggen mislukt: $error';
+  }
+
+  @override
+  String get cancel => 'Annuleren';
 
   @override
   String get diagnostics => 'Diagnostiek';
@@ -109,4 +164,385 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get tools => 'Gereedschap';
+
+  @override
+  String get medicationReminders => 'Medicatie herinneringen';
+
+  @override
+  String get pillWidgetTitle => 'Pillen';
+
+  @override
+  String get daytimeDoses => 'Overdag';
+
+  @override
+  String get eveningDoses => 'Avond';
+
+  @override
+  String get recentlyDeleted => 'Onlangs verwijderd';
+
+  @override
+  String completedCount(int count) {
+    return 'Voltooid ($count)';
+  }
+
+  @override
+  String inCategory(String category) {
+    return 'in $category';
+  }
+
+  @override
+  String get itemDeleted => 'Item verwijderd';
+
+  @override
+  String namedItemDeleted(String name) {
+    return '\"$name\" verwijderd';
+  }
+
+  @override
+  String get oneItemCleared => '1 item gewist';
+
+  @override
+  String itemsCleared(int count) {
+    return '$count items gewist';
+  }
+
+  @override
+  String get noItemsSubMessage =>
+      'Typ hierboven een item of gebruik Bulk toevoegen om te beginnen.';
+
+  @override
+  String get addProductToDatabase => 'Product toevoegen aan database';
+
+  @override
+  String get chooseSectionAndEnterProduct =>
+      'Kies een sectie en voer productnamen in.';
+
+  @override
+  String get productNameEn => 'Productnaam (EN)';
+
+  @override
+  String get productNameEnHint => 'bijv. Apple';
+
+  @override
+  String get productNameNlOptional => 'Productnaam (NL) - Optioneel';
+
+  @override
+  String get productNameNlHint => 'bijv. Appel';
+
+  @override
+  String get pleaseFillRequiredFields => 'Vul alle verplichte velden in';
+
+  @override
+  String get productAdded => 'Product toegevoegd!';
+
+  @override
+  String get add => 'Toevoegen';
+
+  @override
+  String get restoreAll => 'Alles herstellen';
+
+  @override
+  String get empty => 'Legen';
+
+  @override
+  String get emptyRecentlyDeletedTitle => 'Onlangs verwijderd legen?';
+
+  @override
+  String get emptyRecentlyDeletedSingle =>
+      '1 item wordt permanent verwijderd. Dit kan niet ongedaan worden gemaakt.';
+
+  @override
+  String emptyRecentlyDeletedMultiple(int count) {
+    return '$count items worden permanent verwijderd. Dit kan niet ongedaan worden gemaakt.';
+  }
+
+  @override
+  String get deleteForever => 'Definitief verwijderen';
+
+  @override
+  String get deleteItemForeverTitle => 'Item definitief verwijderen?';
+
+  @override
+  String deleteItemForeverMessage(String name) {
+    return '\"$name\" wordt permanent verwijderd. Dit kan niet ongedaan worden gemaakt.';
+  }
+
+  @override
+  String get recentlyDeletedRetentionBanner =>
+      'Items worden na 7 dagen permanent verwijderd.';
+
+  @override
+  String get noRecentlyDeletedItems => 'Geen onlangs verwijderde items';
+
+  @override
+  String get noRecentlyDeletedSubMessage =>
+      'Items die je van je boodschappenlijst verwijdert verschijnen hier 7 dagen.';
+
+  @override
+  String get itemRestored => 'Item hersteld';
+
+  @override
+  String namedItemRestored(String name) {
+    return '\"$name\" hersteld naar je lijst';
+  }
+
+  @override
+  String get oneItemRestored => '1 item hersteld';
+
+  @override
+  String itemsRestored(int count) {
+    return '$count items hersteld';
+  }
+
+  @override
+  String get restore => 'Herstellen';
+
+  @override
+  String get unnamedItem => '(naamloos)';
+
+  @override
+  String deletedTimeAgo(String time) {
+    return 'Verwijderd: $time';
+  }
+
+  @override
+  String get justNow => 'zojuist';
+
+  @override
+  String minutesAgo(int count) {
+    return '$count min geleden';
+  }
+
+  @override
+  String hoursAgo(int count) {
+    return '$count u geleden';
+  }
+
+  @override
+  String get oneDayAgo => '1 dag geleden';
+
+  @override
+  String daysAgo(int count) {
+    return '$count dagen geleden';
+  }
+
+  @override
+  String get oneDayLeft => 'Nog 1 dag';
+
+  @override
+  String daysLeft(int count) {
+    return 'Nog $count dagen';
+  }
+
+  @override
+  String hoursLeft(int count) {
+    return 'Nog $count u';
+  }
+
+  @override
+  String get lessThanHourLeft => 'minder dan een uur over';
+
+  @override
+  String get setQuantityAndUnit => 'Aantal en eenheid instellen';
+
+  @override
+  String get unit => 'Eenheid';
+
+  @override
+  String get none => 'Geen';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String get changeCategory => 'Categorie wijzigen';
+
+  @override
+  String get bulkImportGroceries => 'Boodschappen bulk importeren';
+
+  @override
+  String get bulkImportHint =>
+      'bijv.\n2 pakken melk\n1,5 kg appels\n2 tenen knoflook\n500g gehakt';
+
+  @override
+  String get next => 'Volgende';
+
+  @override
+  String get reviewItems => 'Items controleren';
+
+  @override
+  String get addAll => 'Alles toevoegen';
+
+  @override
+  String get editItem => 'Item bewerken';
+
+  @override
+  String get itemName => 'Naam';
+
+  @override
+  String get itemNameRequired => 'Voer een itemnaam in';
+
+  @override
+  String get noteOptional => 'Notitie (optioneel)';
+
+  @override
+  String get noteHint => 'bijv. biologisch, merk, enz.';
+
+  @override
+  String get category => 'Categorie';
+
+  @override
+  String get quantity => 'Aantal';
+
+  @override
+  String get save => 'Opslaan';
+
+  @override
+  String get uncheckAll => 'Alles uitvinken';
+
+  @override
+  String get oneItemUnchecked => '1 item uitgevinkt';
+
+  @override
+  String itemsUnchecked(int count) {
+    return '$count items uitgevinkt';
+  }
+
+  @override
+  String get shareList => 'Lijst delen';
+
+  @override
+  String get importRecipe => 'Recept importeren';
+
+  @override
+  String get recipeUrlHint =>
+      'Plak een receptlink (bijv. ah.nl, jumbo.com, ...)';
+
+  @override
+  String get fetchRecipe => 'Recept ophalen';
+
+  @override
+  String get fetchingRecipe => 'Recept ophalen...';
+
+  @override
+  String get recipeTitleLabel => 'Receptnaam';
+
+  @override
+  String servingsCount(int count) {
+    return '$count personen';
+  }
+
+  @override
+  String get addRecipe => 'Recept toevoegen';
+
+  @override
+  String get recipesSectionTitle => 'Recepten';
+
+  @override
+  String get openRecipeLink => 'Recept openen';
+
+  @override
+  String recipeIngredientsProgress(int checked, int total) {
+    return '$checked/$total';
+  }
+
+  @override
+  String recipeDeleted(String name) {
+    return '$name verwijderd';
+  }
+
+  @override
+  String recipeImportFailed(String error) {
+    return 'Kan recept niet importeren: $error';
+  }
+
+  @override
+  String get selectAllIngredients => 'Alles selecteren';
+
+  @override
+  String get pasteIngredientsManually => 'Ingrediënten handmatig plakken';
+
+  @override
+  String get pasteIngredientsHint =>
+      'Plak hier de ingrediënten van het recept, één per regel';
+
+  @override
+  String get parseIngredients => 'Volgende';
+
+  @override
+  String get extractRecipe => 'Recept ophalen';
+
+  @override
+  String get openInWebView => 'Openen in browserweergave';
+
+  @override
+  String get allNotificationsTitle => 'Alle meldingen';
+
+  @override
+  String get allNotificationsSubtitle =>
+      'Schakel alle herinneringen en overzichten in of uit';
+
+  @override
+  String get morningBriefing => 'Ochtendoverzicht';
+
+  @override
+  String get eveningCheckIn => 'Avondcheck-in';
+
+  @override
+  String get appChannels => 'App-kanalen';
+
+  @override
+  String get notifTasksDigestTitle => 'Taken — Ochtendoverzicht';
+
+  @override
+  String get notifTasksDigestSubtitle => 'Dagelijks aantal taken voor vandaag';
+
+  @override
+  String get notifTasksRemindersTitle => 'Taken — Individuele herinneringen';
+
+  @override
+  String get notifTasksRemindersSubtitle =>
+      'Meldingen voor taken met een specifieke herinneringstijd';
+
+  @override
+  String get notifTasksPileupTitle => 'Taken — Opstapeling Auto-Balans';
+
+  @override
+  String get notifTasksPileupSubtitle =>
+      'Avondmelding om openstaande taken te verspreiden bij drukte';
+
+  @override
+  String get notifMedicationsTitle => 'Medicatie';
+
+  @override
+  String get notifMedicationsSubtitle =>
+      'Geplande herinneringen voor overdag en \'s avonds';
+
+  @override
+  String get notifHouseholdTitle => 'Huishoudupdates';
+
+  @override
+  String get notifHouseholdSubtitle =>
+      'Gedeelde lijst- en taakupdates van huisgenoten';
+
+  @override
+  String get pinShoppingList => 'Vastmaken op startscherm';
+
+  @override
+  String get pinToHomeScreen => 'Vastmaken op startscherm';
+
+  @override
+  String get shortcutPinRequested => 'Snelkoppeling vastmaken geopend';
+
+  @override
+  String get shareActionTitle => 'Gedeelde inhoud toevoegen aan HouseKeepr';
+
+  @override
+  String get shareToShoppingList => 'Toevoegen aan boodschappenlijst';
+
+  @override
+  String get shareImportRecipe => 'Recept importeren';
+
+  @override
+  String get shareCreateTask => 'Taak aanmaken';
 }

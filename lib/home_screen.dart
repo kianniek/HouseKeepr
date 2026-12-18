@@ -16,7 +16,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/settings_repository.dart';
 import '../cubits/shopping_cubit.dart';
 import '../cubits/task_cubit.dart';
+import '../cubits/user_cubit.dart';
 import '../services/app_action_handler.dart';
+import '../services/app_haptics.dart';
 import '../services/household_service.dart';
 
 enum HomeTab {
@@ -34,10 +36,32 @@ enum HomeTab {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final String? householdId;
+
+  const HomeScreen({super.key, this.householdId});
 
   /// Notifier that SettingsPage updates so HomeScreen reacts immediately.
   static final floatingNavNotifier = ValueNotifier<bool>(true);
+
+  /// Notifier toggled when a notification asks to open & highlight the
+  /// Auto-Balance banner on [TasksPage].
+  static final highlightAutoBalanceNotifier = ValueNotifier<int>(0);
+
+  /// Sticky flag set when a notification asks to open the Auto-Balance
+  /// preview sheet on [TasksPage] (survives cold-start initialization).
+  static final openRebalanceSheetNotifier = ValueNotifier<bool>(false);
+
+  /// Notifier toggled when a shortcut or Share action asks to focus the
+  /// quick-add input on [SmartShoppingListPage].
+  static final focusShoppingQuickAddNotifier = ValueNotifier<int>(0);
+
+  /// Notifier toggled when a shortcut asks to open the New Task sheet on
+  /// [TasksPage].
+  static final openNewTaskSheetNotifier = ValueNotifier<int>(0);
+
+  /// Notifier set when another tab (e.g. Dashboard) asks [TasksPage] to
+  /// select a specific calendar date.
+  static final selectTasksDateNotifier = ValueNotifier<DateTime?>(null);
 
   @override
   State<HomeScreen> createState() => HomeScreenState();
@@ -48,19 +72,23 @@ class HomeScreenState extends State<HomeScreen> {
   bool _updateChecked = false;
   int _currentIndex = 0;
   String? _cachedHouseholdId;
-  bool _useFloatingNav = false;
+  bool _useFloatingNav = true;
   SharedPreferences? _prefs;
   late List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
+    _cachedHouseholdId = widget.householdId;
     _rebuildPages();
     HomeScreen.floatingNavNotifier.addListener(_onFloatingNavChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _checkForUpdates();
-      _loadHouseholdId();
+      if (_cachedHouseholdId == null) {
+        _loadHouseholdId();
+      }
       _loadFloatingNavPreference();
       _loadLastTab();
       _warmUpData();
@@ -69,29 +97,49 @@ class HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _warmUpData() async {
-    final taskCubit = context.read<TaskCubit>();
-    final shoppingCubit = context.read<ShoppingCubit>();
-
-    final taskInit = taskCubit.initializationFuture;
-    if (taskInit != null) {
-      await taskInit;
-    }
-
-    final shoppingInit = shoppingCubit.initializationFuture;
-    if (shoppingInit != null) {
-      await shoppingInit;
-    }
-
-    if (!mounted) return;
-
-    if (taskCubit.state.hasMore) {
-      await taskCubit.loadMore();
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.householdId != oldWidget.householdId &&
+        widget.householdId != _cachedHouseholdId) {
+      _cachedHouseholdId = widget.householdId;
+      _rebuildPages();
     }
   }
 
-  void _rebuildPages() {
-    final user = FirebaseAuth.instance.currentUser;
+  Future<void> _warmUpData() async {
+    try {
+      final taskCubit = context.read<TaskCubit>();
+      final shoppingCubit = context.read<ShoppingCubit>();
+
+      final taskInit = taskCubit.initializationFuture;
+      if (taskInit != null) {
+        await taskInit;
+      }
+
+      final shoppingInit = shoppingCubit.initializationFuture;
+      if (shoppingInit != null) {
+        await shoppingInit;
+      }
+
+      if (!mounted) return;
+
+      if (taskCubit.state.hasMore) {
+        await taskCubit.loadMore();
+      }
+    } catch (e) {
+      debugPrint('Warm up data failed: $e');
+    }
+  }
+
+  void _rebuildPages([User? overrideUser]) {
+    User? user = overrideUser;
+    if (user == null) {
+      try {
+        user = context.read<UserCubit?>()?.state;
+      } catch (_) {}
+    }
+    user ??= FirebaseAuth.instance.currentUser;
     _pages = [
       DashboardPage(currentUser: user, householdId: _cachedHouseholdId),
       TasksPage(currentUser: user, householdId: _cachedHouseholdId),
@@ -101,16 +149,20 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadHouseholdId() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
 
-    final svc = HouseholdService(FirebaseFirestore.instance);
-    final householdId = await svc.findHouseholdForUser(user.uid);
-    if (mounted) {
-      setState(() {
-        _cachedHouseholdId = householdId;
-        _rebuildPages();
-      });
+      final svc = HouseholdService(FirebaseFirestore.instance);
+      final householdId = await svc.findHouseholdForUser(user.uid);
+      if (mounted) {
+        setState(() {
+          _cachedHouseholdId = householdId;
+          _rebuildPages();
+        });
+      }
+    } catch (e) {
+      debugPrint('Failed to load household ID: $e');
     }
   }
 
@@ -165,6 +217,7 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   void _onNavTap(int index) {
+    AppHaptics.instance.segmentTick();
     if (_currentIndex == index) {
       // Already on this tab — scroll its primary scroll view to top
       final controller = PrimaryScrollController.maybeOf(context);
@@ -186,6 +239,7 @@ class HomeScreenState extends State<HomeScreen> {
   Future<void> _loadLastTab() async {
     try {
       _prefs ??= await SharedPreferences.getInstance();
+      if (!mounted) return;
       final idx = _prefs?.getInt('last_home_tab');
       if (idx != null && idx >= 0 && idx < HomeTab.values.length) {
         setState(() => _currentIndex = idx);
@@ -209,21 +263,14 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildClassicNav(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return BottomNavigationBar(
-      currentIndex: _currentIndex,
-      onTap: _onNavTap,
-      selectedItemColor: colorScheme.primary,
-      unselectedItemColor: colorScheme.onSurfaceVariant,
-      showSelectedLabels: true,
-      showUnselectedLabels: true,
-      type: BottomNavigationBarType.fixed,
-      items: HomeTab.values
+    return NavigationBar(
+      selectedIndex: _currentIndex,
+      onDestinationSelected: _onNavTap,
+      destinations: HomeTab.values
           .map(
-            (tab) => BottomNavigationBarItem(
+            (tab) => NavigationDestination(
               icon: Icon(tab.icon),
-              activeIcon: Icon(tab.activeIcon),
+              selectedIcon: Icon(tab.activeIcon),
               label: tab.label,
             ),
           )
@@ -242,7 +289,7 @@ class HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         child: Center(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(32),
             child: BackdropFilter(
               filter: ui.ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
               child: Container(
@@ -250,9 +297,9 @@ class HomeScreenState extends State<HomeScreen> {
                 constraints: const BoxConstraints(maxWidth: 400),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainer.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(30),
+                  borderRadius: BorderRadius.circular(32),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.4),
                   ),
                 ),
                 child: LayoutBuilder(
@@ -323,7 +370,10 @@ class HomeScreenState extends State<HomeScreen> {
     final iconData = isSelected ? tab.activeIcon : tab.icon;
     final labelWidget = Text(
       tab.label,
-      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: color,
+        fontWeight: FontWeight.w600,
+      ),
     );
 
     final content = isWide
@@ -390,16 +440,18 @@ class HomeScreenState extends State<HomeScreen> {
     if (_useFloatingNav) {
       // Use Stack so BackdropFilter can blur the body content beneath it,
       // and add bottom padding so inner FABs aren't hidden behind the pill.
-      const floatingNavTotalHeight = 64.0 + 24.0; // nav height + bottom padding
+      // Slide away while the IME is visible so inputs reclaim vertical space.
       final mediaData = MediaQuery.of(context);
+      final isImeVisible = mediaData.viewInsets.bottom > 0;
+      final floatingNavTotalHeight = isImeVisible ? 0.0 : (64.0 + 24.0);
       final bodyWithPadding = MediaQuery(
         data: mediaData.copyWith(
           viewPadding:
               mediaData.viewPadding +
-              const EdgeInsets.only(bottom: floatingNavTotalHeight),
+              EdgeInsets.only(bottom: floatingNavTotalHeight),
           padding:
               mediaData.padding +
-              const EdgeInsets.only(bottom: floatingNavTotalHeight),
+              EdgeInsets.only(bottom: floatingNavTotalHeight),
         ),
         child: IndexedStack(index: _currentIndex, children: _pages),
       );
@@ -413,7 +465,19 @@ class HomeScreenState extends State<HomeScreen> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: _buildFloatingNav(context),
+              child: IgnorePointer(
+                ignoring: isImeVisible,
+                child: AnimatedSlide(
+                  offset: isImeVisible ? const Offset(0, 1.5) : Offset.zero,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: isImeVisible ? 0.0 : 1.0,
+                    duration: const Duration(milliseconds: 160),
+                    child: _buildFloatingNav(context),
+                  ),
+                ),
+              ),
             ),
           ],
         ),

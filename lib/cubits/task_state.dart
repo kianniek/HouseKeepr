@@ -12,5 +12,5 @@ class TaskState extends Equatable {
       TaskState(tasks: tasks ?? this.tasks, hasMore: hasMore ?? this.hasMore);
 
   @override
-  List<Object?> get props => [tasks];
+  List<Object?> get props => [tasks, hasMore];
 }

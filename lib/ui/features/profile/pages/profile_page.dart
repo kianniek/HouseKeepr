@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, kDebugMode;
+import 'package:flutter/foundation.dart' show kIsWeb, kDebugMode, compute;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image/image.dart' as img;
@@ -11,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../cubits/user_cubit.dart';
 import '../../../../services/profile_apis.dart';
+import '../../../common/widgets/assignee_avatar.dart';
 import '../../../common/widgets/simple_cropper.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -39,17 +41,25 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _nameCtrl.text = widget.user.displayName ?? '';
-    // Load color from Firestore if available
+    // Load displayName and color from Firestore if available
     widget.apis.firestore
         .collection('users')
         .doc(widget.user.uid)
         .get()
         .then((data) {
-          if (data?['personalColor'] != null) {
-            setState(() {
-              _selectedColor = Color(data!['personalColor'] as int);
-            });
-          }
+          if (!mounted || data == null) return;
+          final storedName = (data['displayName'] as String?)?.trim();
+          final storedColor = data['personalColor'];
+          setState(() {
+            if (storedName != null &&
+                storedName.isNotEmpty &&
+                _nameCtrl.text == (widget.user.displayName ?? '')) {
+              _nameCtrl.text = storedName;
+            }
+            if (storedColor is int) {
+              _selectedColor = Color(storedColor);
+            }
+          });
         })
         .catchError((e) {
           debugPrint(
@@ -106,34 +116,52 @@ class _ProfilePageState extends State<ProfilePage> {
         await ref.putData(uploadBytes, null);
       } else if (croppedBytes != null) {
         // compress/resize cropped PNG bytes
-        final decoded = img.decodeImage(croppedBytes)!;
-        final resized = img.copyResize(decoded, width: 800);
-        uploadBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 85));
+        final encoded = await compute(_resizeAndEncodeJpeg, croppedBytes);
+        if (!mounted) return;
+        if (encoded == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not decode selected image.')),
+          );
+          return;
+        }
+        uploadBytes = encoded;
         await ref.putData(
           uploadBytes,
           SettableMetadata(contentType: 'image/jpeg'),
         );
       } else if (kIsWeb) {
-        final bytes = await picked.readAsBytes();
+        final bytes = await picked.readAsBytes() as Uint8List;
         if (!mounted) return;
         // decode and re-encode to control size
-        final decoded = img.decodeImage(bytes)!;
-        final resized = img.copyResize(decoded, width: 800);
-        uploadBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 85));
+        final encoded = await compute<Uint8List, Uint8List?>(
+          _resizeAndEncodeJpeg,
+          bytes,
+        );
+        if (!mounted) return;
+        if (encoded == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not decode selected image.')),
+          );
+          return;
+        }
+        uploadBytes = encoded;
         await ref.putData(
           uploadBytes,
           SettableMetadata(contentType: 'image/jpeg'),
         );
       } else {
         // no crop and not web: read file and compress
-        // `path` is nullable on some platforms, but in this branch we are
-        // not on web and `picked` was non-null. Use a non-null assertion so
-        // the analyzer knows we expect a valid filesystem path here.
         final fileBytes = await File(path!).readAsBytes();
         if (!mounted) return;
-        final decoded = img.decodeImage(fileBytes)!;
-        final resized = img.copyResize(decoded, width: 800);
-        uploadBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 85));
+        final encoded = await compute(_resizeAndEncodeJpeg, fileBytes);
+        if (!mounted) return;
+        if (encoded == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not decode selected image.')),
+          );
+          return;
+        }
+        uploadBytes = encoded;
         await ref.putData(
           uploadBytes,
           SettableMetadata(contentType: 'image/jpeg'),
@@ -200,6 +228,17 @@ class _ProfilePageState extends State<ProfilePage> {
         if (_selectedColor != null) 'personalColor': _selectedColor!.value,
       }, merge: true);
       await widget.user.reload();
+      AssigneeAvatar.updateCache(
+        widget.user.uid,
+        displayName: name,
+        personalColor: _selectedColor,
+      );
+      try {
+        final refreshed = widget.apis.auth.currentUser ?? widget.user;
+        if (mounted) {
+          context.read<UserCubit?>()?.setUser(refreshed);
+        }
+      } catch (_) {}
     } catch (e) {
       if (messenger != null) {
         messenger.showSnackBar(
@@ -251,12 +290,12 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     try {
-      final uid = widget.user.uid;
-      // Delete user document from database
-      await widget.apis.firestore.collection('users').doc(uid).delete();
-
-      // Delete user from Firebase Auth
-      await widget.user.delete();
+      await FirebaseFunctions.instance
+          .httpsCallable('deleteUserAccount')
+          .call<void>();
+      try {
+        await fb.FirebaseAuth.instance.signOut();
+      } catch (_) {}
 
       if (mounted) {
         navigator.popUntil((route) => route.isFirst);
@@ -307,15 +346,14 @@ class _ProfilePageState extends State<ProfilePage> {
     final color = _selectedColor;
     final onColor = color != null
         ? (ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-              ? scheme.onPrimary
-              : scheme.onSurface)
+              ? const Color(0xFFFFFFFF)
+              : const Color(0xFF1F1F1F))
         : scheme.onSurface;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile'),
         backgroundColor: color,
         foregroundColor: onColor,
-        elevation: 0,
       ),
       body: Container(
         decoration: color != null
@@ -330,7 +368,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               )
             : null,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -396,18 +434,26 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  GestureDetector(
+                  InkResponse(
                     onTap: _saving ? null : _pickColor,
-                    child: CircleAvatar(
-                      radius: 16,
-                      backgroundColor: color ?? scheme.surfaceContainerHighest,
-                      child: color == null
-                          ? Icon(
-                              Icons.color_lens,
-                              color: scheme.onSurfaceVariant,
-                              size: 18,
-                            )
-                          : null,
+                    radius: 24,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: CircleAvatar(
+                          radius: 16,
+                          backgroundColor:
+                              color ?? scheme.surfaceContainerHighest,
+                          child: color == null
+                              ? Icon(
+                                  Icons.color_lens,
+                                  color: scheme.onSurfaceVariant,
+                                  size: 18,
+                                )
+                              : null,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -493,19 +539,27 @@ class _ProfilePageState extends State<ProfilePage> {
               .map(
                 (color) => GestureDetector(
                   onTap: () => Navigator.of(context).pop(color),
-                  child: CircleAvatar(
-                    backgroundColor: color,
-                    radius: 18,
-                    child: _selectedColor == color
-                        ? Icon(
-                            Icons.check,
-                            color:
-                                ThemeData.estimateBrightnessForColor(color) ==
-                                    Brightness.dark
-                                ? scheme.onPrimary
-                                : scheme.onSurface,
-                          )
-                        : null,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: CircleAvatar(
+                        backgroundColor: color,
+                        radius: 18,
+                        child: _selectedColor == color
+                            ? Icon(
+                                Icons.check,
+                                color:
+                                    ThemeData.estimateBrightnessForColor(
+                                          color,
+                                        ) ==
+                                        Brightness.dark
+                                    ? const Color(0xFFFFFFFF)
+                                    : const Color(0xFF1F1F1F),
+                              )
+                            : null,
+                      ),
+                    ),
                   ),
                 ),
               )
@@ -517,4 +571,11 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() => _selectedColor = selected);
     }
   }
+}
+
+Uint8List? _resizeAndEncodeJpeg(Uint8List bytes) {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return null;
+  final resized = img.copyResize(decoded, width: 800);
+  return Uint8List.fromList(img.encodeJpg(resized, quality: 85));
 }

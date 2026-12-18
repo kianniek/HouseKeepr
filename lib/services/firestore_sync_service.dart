@@ -17,6 +17,7 @@ class FirestoreSyncService {
 
   String? _userId;
   String? _householdId;
+  int _startToken = 0;
 
   FirestoreSyncService(this.firestore);
 
@@ -26,8 +27,10 @@ class FirestoreSyncService {
     ShoppingCubit shoppingCubit, {
     String? householdId,
   }) async {
+    final token = ++_startToken;
     // Await stop to ensure previous listeners are fully detached
     await stop();
+    if (token != _startToken) return;
     _userId = userId;
     _householdId = householdId;
     debugPrint(
@@ -65,58 +68,36 @@ class FirestoreSyncService {
     );
 
     // 2. Shopping Listener (use household groceries if available, otherwise user groceries)
-    if (householdId != null && householdId.isNotEmpty) {
-      final shoppingCol = firestore
-          .collection('households')
-          .doc(householdId)
-          .collection('groceries');
-      _shoppingSub = shoppingCol.snapshots().listen(
-        (snap) {
-          debugPrint(
-            'FirestoreSyncService: Household groceries snapshot received. Docs: ${snap.docs.length}',
-          );
-          final items = snap.docs.map((d) {
-            final m = Map<String, dynamic>.from(d.data());
-            m['id'] = d.id;
-            final ts = d.data()['serverUpdateTimestamp'];
-            if (ts is Timestamp) {
-              m['serverVersion'] = ts.millisecondsSinceEpoch;
-            }
-            return GroceryItem.fromMap(m);
-          }).toList();
-          shoppingCubit.syncRemoteItems(items);
-        },
-        onError: (e) {
-          debugPrint('FirestoreSyncService ERROR (Household Groceries): $e');
-        },
-      );
-    } else {
-      // Fallback to user groceries if no household (should not happen in normal flow)
-      final shoppingCol = firestore
-          .collection('users')
-          .doc(userId)
-          .collection('groceries');
-      _shoppingSub = shoppingCol.snapshots().listen(
-        (snap) {
-          debugPrint(
-            'FirestoreSyncService: User groceries snapshot received. Docs: ${snap.docs.length}',
-          );
-          final items = snap.docs.map((d) {
-            final m = Map<String, dynamic>.from(d.data());
-            m['id'] = d.id;
-            final ts = d.data()['serverUpdateTimestamp'];
-            if (ts is Timestamp) {
-              m['serverVersion'] = ts.millisecondsSinceEpoch;
-            }
-            return GroceryItem.fromMap(m);
-          }).toList();
-          shoppingCubit.syncRemoteItems(items);
-        },
-        onError: (e) {
-          debugPrint('FirestoreSyncService ERROR (User Groceries): $e');
-        },
-      );
-    }
+    final isHousehold = householdId != null && householdId.isNotEmpty;
+    final shoppingCol = isHousehold
+        ? firestore
+              .collection('households')
+              .doc(householdId)
+              .collection('groceries')
+        : firestore.collection('users').doc(userId).collection('groceries');
+    final shoppingSource = isHousehold
+        ? 'Household Groceries'
+        : 'User Groceries';
+    _shoppingSub = shoppingCol.snapshots().listen(
+      (snap) {
+        debugPrint(
+          'FirestoreSyncService: $shoppingSource snapshot received. Docs: ${snap.docs.length}',
+        );
+        final items = snap.docs.map((d) {
+          final m = Map<String, dynamic>.from(d.data());
+          m['id'] = d.id;
+          final ts = d.data()['serverUpdateTimestamp'];
+          if (ts is Timestamp) {
+            m['serverVersion'] = ts.millisecondsSinceEpoch;
+          }
+          return GroceryItem.fromMap(m);
+        }).toList();
+        shoppingCubit.syncRemoteItems(items);
+      },
+      onError: (e) {
+        debugPrint('FirestoreSyncService ERROR ($shoppingSource): $e');
+      },
+    );
 
     // 3. Household Tasks Listener
     if (householdId != null && householdId.isNotEmpty) {
@@ -199,13 +180,17 @@ class FirestoreSyncService {
       combinedMap[t.id] = t;
     }
 
-    // 2. Add pending local tasks
-    for (final t in pending) {
-      combinedMap[t.id] = t;
+    // 2. Add/Overwrite with new server data unless the local task has pending
+    // un-uploaded edits.
+    final pendingIds = pending.map((t) => t.id).toSet();
+    for (final t in serverTasks) {
+      if (!pendingIds.contains(t.id)) {
+        combinedMap[t.id] = t;
+      }
     }
 
-    // 3. Add/Overwrite with new server data
-    for (final t in serverTasks) {
+    // 3. Ensure pending local tasks take precedence over incoming server data.
+    for (final t in pending) {
       combinedMap[t.id] = t;
     }
 

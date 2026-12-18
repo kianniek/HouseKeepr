@@ -1,16 +1,34 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../../core/extensions.dart';
+import '../../../../core/grocery_parser.dart';
+import '../../../../core/quantity_unit_formatter.dart';
 import '../../../../cubits/shopping_cubit.dart';
+import '../../../../generated/app_localizations.dart';
+import '../../../../home_screen.dart';
 import '../../../../models/grocery_category.dart';
 import '../../../../models/grocery_item.dart';
+import '../../../../services/app_haptics.dart';
 import '../../../../services/firestore_sync_service.dart';
+import '../../../../services/recipe_import_service.dart';
+import '../../../../services/shopping_products_service.dart';
 import '../../../common/widgets/bulk_import_confirmation_dialog.dart';
 import '../../../common/widgets/bulk_import_dialog.dart';
-import '../../../common/widgets/category_picker_dialog.dart';
+import '../../../common/widgets/empty_state.dart';
 import '../../../common/widgets/quantity_picker_dialog.dart';
+import '../../../common/widgets/undo_toast.dart';
+import '../widgets/recipe_import_dialog.dart';
+import '../widgets/recipe_shopping_list_tile.dart';
+import '../widgets/shopping_add_product_dialog.dart';
+import '../widgets/shopping_edit_item_dialog.dart';
 import '../widgets/shopping_list_item_tile.dart';
+import 'recently_deleted_page.dart';
 
 class SmartShoppingListPage extends StatefulWidget {
   const SmartShoppingListPage({super.key});
@@ -20,21 +38,92 @@ class SmartShoppingListPage extends StatefulWidget {
 }
 
 class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
+  static const String _completedExpandedKey = 'shopping_completed_expanded_v1';
+
   final TextEditingController _itemController = TextEditingController();
+  final TextEditingController _ghostController = TextEditingController();
   final FocusNode _itemFocusNode = FocusNode();
   bool _showCategoryChips = false;
+  bool _completedExpanded = true;
+  bool _hasToggledCompletedExpanded = false;
   // Scroll FAB state
   final ScrollController _scrollController = ScrollController();
   bool _showScrollDownFab = false;
   bool _showScrollUpFab = false;
+  bool _canPinShortcuts = false;
   static const Duration _fabAnimDur = Duration(milliseconds: 200);
+  static const MethodChannel _shortcutsChannel = MethodChannel(
+    'housekeepr/shortcuts',
+  );
 
   @override
   void initState() {
     super.initState();
     _itemController.addListener(_onTextChanged);
     _scrollController.addListener(_onScroll);
+    HomeScreen.focusShoppingQuickAddNotifier.addListener(_onFocusQuickAdd);
+    if (context.read<ShoppingCubit>().state.aisleModeEnabled) {
+      WakelockPlus.enable();
+    }
+    _loadCompletedExpandedPreference();
+    _checkPinShortcutSupport();
     WidgetsBinding.instance.addPostFrameCallback((_) => _updateFabVisibility());
+  }
+
+  void _onFocusQuickAdd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _itemFocusNode.requestFocus();
+      }
+    });
+  }
+
+  Future<void> _checkPinShortcutSupport() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final supported =
+          await _shortcutsChannel.invokeMethod<bool>('canPinShortcuts') ??
+          false;
+      if (mounted && supported) {
+        setState(() => _canPinShortcuts = true);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _pinShoppingShortcut(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await _shortcutsChannel.invokeMethod<bool>('pinShortcut', {
+        'id': 'shopping_list',
+        'shortLabel': l10n.shoppingList,
+        'longLabel': l10n.shoppingList,
+        'uri': 'housekeepr://shopping/quick-add',
+        'iconKey': 'shopping',
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadCompletedExpandedPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || _hasToggledCompletedExpanded) return;
+      final saved = prefs.getBool(_completedExpandedKey);
+      if (saved != null && saved != _completedExpanded) {
+        setState(() => _completedExpanded = saved);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleCompletedExpanded() async {
+    final nextValue = !_completedExpanded;
+    setState(() {
+      _hasToggledCompletedExpanded = true;
+      _completedExpanded = nextValue;
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_completedExpandedKey, nextValue);
+    } catch (_) {}
   }
 
   void _onTextChanged() {
@@ -43,8 +132,10 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
 
   @override
   void dispose() {
+    HomeScreen.focusShoppingQuickAddNotifier.removeListener(_onFocusQuickAdd);
     _itemController.removeListener(_onTextChanged);
     _itemController.dispose();
+    _ghostController.dispose();
     _itemFocusNode.dispose();
     _scrollController.dispose();
     // Disable wake lock when leaving the page
@@ -105,32 +196,209 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
   }
 
   void _addItem() {
-    final text = _toPascalCase(_itemController.text);
-    if (text.isEmpty) return;
+    final rawText = _itemController.text.trim();
+    if (rawText.isEmpty) return;
 
-    context.read<ShoppingCubit>().addItem(text);
+    if (RecipeImportService.isRecipeUrl(rawText)) {
+      _importRecipe(context, initialUrl: rawText);
+      return;
+    }
+
+    final cubit = context.read<ShoppingCubit>();
+    final parsed = GroceryParser.parseLine(rawText);
+    if (parsed.name.isEmpty) return;
+
+    final category = cubit.state.manualCategoryOverride
+        ? cubit.state.selectedCategory
+        : parsed.category;
+
+    cubit.addItem(
+      parsed.name,
+      note: parsed.note,
+      quantity: parsed.hasExplicitQuantity ? parsed.quantity : null,
+      unit: parsed.hasExplicitQuantity ? parsed.unit : null,
+      category: category,
+    );
+    AppHaptics.instance.confirm();
 
     _itemController.clear();
     _itemFocusNode.requestFocus();
   }
 
-  String _toPascalCase(String input) {
-    final collapsed = input.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (collapsed.isEmpty) return '';
-    return collapsed
-        .split(' ')
-        .where((word) => word.isNotEmpty)
-        .map(
-          (word) => word.length == 1
-              ? word.toUpperCase()
-              : '${word[0].toUpperCase()}${word.substring(1)}',
-        )
-        .join(' ');
+  Future<void> _importRecipe(BuildContext context, {String? initialUrl}) async {
+    final cubit = context.read<ShoppingCubit>();
+    final result = await showRecipeImportDialog(
+      context,
+      initialUrl: initialUrl,
+    );
+    if (result == null || !mounted) return;
+
+    await cubit.addRecipe(
+      title: result.title,
+      url: result.url,
+      sourceName: result.sourceName,
+      servings: result.servings,
+      imageUrl: result.imageUrl,
+      ingredients: result.ingredients,
+    );
+    AppHaptics.instance.confirm();
+
+    if (initialUrl != null) {
+      _itemController.clear();
+    }
+  }
+
+  Future<void> _editItem(BuildContext context, GroceryItem item) async {
+    final cubit = context.read<ShoppingCubit>();
+    final result = await showShoppingEditItemDialog(context, item: item);
+    if (result == null || !mounted) return;
+    await cubit.updateItemDetails(
+      item.id,
+      name: result.name,
+      note: result.note,
+      quantity: result.quantity,
+      unit: result.unit,
+      category: result.category,
+    );
+  }
+
+  Future<void> _uncheckAllWithUndo(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final cubit = context.read<ShoppingCubit>();
+    final ids = await cubit.uncheckAllCompleted();
+    if (ids.isEmpty || !mounted) return;
+    showUndoToast(
+      this.context,
+      icon: Icons.undo,
+      message: ids.length == 1
+          ? l10n.oneItemUnchecked
+          : l10n.itemsUnchecked(ids.length),
+      onUndo: () => cubit.recheckItems(ids),
+    );
+  }
+
+  void _shareList(BuildContext context, ShoppingState state) {
+    final l10n = AppLocalizations.of(context);
+    final unchecked = state.items.where((i) => !i.checked).toList();
+    if (unchecked.isEmpty) return;
+
+    String formatItemLine(GroceryItem item) {
+      final qtyStr = item.quantity % 1 == 0
+          ? item.quantity.toInt().toString()
+          : item.quantity.toTrimmedFixed(2);
+      final unitLabel = formatQuantityUnit(item.unit, item.quantity);
+      final qtyPart = unitLabel != null && unitLabel.isNotEmpty
+          ? '$qtyStr $unitLabel'
+          : (item.quantity == 1.0 ? '' : '${qtyStr}x');
+      final prefix = qtyPart.isNotEmpty ? '- $qtyPart ' : '- ';
+      final notePart = (item.note != null && item.note!.isNotEmpty)
+          ? ' (${item.note})'
+          : '';
+      return '$prefix${item.name}$notePart';
+    }
+
+    final buffer = StringBuffer('${l10n.shoppingList}\n');
+    if (state.flatViewEnabled) {
+      for (final item in unchecked) {
+        buffer.writeln(formatItemLine(item));
+      }
+    } else {
+      final grouped = <GroceryCategory, List<GroceryItem>>{};
+      for (final item in unchecked) {
+        grouped.putIfAbsent(item.category, () => []).add(item);
+      }
+      for (final entry in grouped.entries) {
+        buffer.writeln('\n${entry.key.emoji} ${entry.key.displayName}');
+        for (final item in entry.value) {
+          buffer.writeln(formatItemLine(item));
+        }
+      }
+    }
+
+    SharePlus.instance.share(ShareParams(text: buffer.toString().trim()));
+  }
+
+  /// Soft-delete an item and offer an undo toast.
+  Future<void> _deleteWithUndo(BuildContext context, String id) async {
+    final l10n = AppLocalizations.of(context);
+    final cubit = context.read<ShoppingCubit>();
+    final deleted = await cubit.deleteItem(id);
+    if (deleted == null || !mounted) return;
+    showUndoToast(
+      this.context,
+      icon: Icons.delete_outline,
+      message: deleted.name.isEmpty
+          ? l10n.itemDeleted
+          : l10n.namedItemDeleted(deleted.name),
+      onUndo: () {
+        AppHaptics.instance.confirm();
+        cubit.restoreItems([id]);
+      },
+    );
+  }
+
+  /// Soft-delete a recipe parent container and all of its child ingredients,
+  /// offering an undo toast that restores the whole group.
+  Future<void> _deleteRecipeWithUndo(
+    BuildContext context,
+    GroceryItem recipe,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final cubit = context.read<ShoppingCubit>();
+    final deleted = await cubit.deleteRecipeWithChildren(recipe.id);
+    if (deleted.isEmpty || !mounted) return;
+    final ids = deleted.map((i) => i.id).toList();
+    showUndoToast(
+      this.context,
+      icon: Icons.delete_outline,
+      message: l10n.recipeDeleted(recipe.name),
+      onUndo: () => cubit.restoreItems(ids),
+    );
+  }
+
+  /// Clear all checked items and offer an undo toast.
+  Future<void> _clearCheckedWithUndo(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final cubit = context.read<ShoppingCubit>();
+    final ids = await cubit.clearCheckedItems();
+    if (ids.isEmpty || !mounted) return;
+    showUndoToast(
+      this.context,
+      icon: Icons.playlist_remove,
+      message: ids.length == 1
+          ? l10n.oneItemCleared
+          : l10n.itemsCleared(ids.length),
+      onUndo: () => cubit.restoreItems(ids),
+    );
+  }
+
+  Future<void> _openAddProductDialog(BuildContext context) async {
+    final prefs = await SharedPreferences.getInstance();
+    final service = ShoppingProductsService.instance;
+    await service.init(prefs);
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ShoppingAddProductDialog(productsService: service),
+    );
+  }
+
+  void _openRecentlyDeleted(BuildContext context) {
+    final cubit = context.read<ShoppingCubit>();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: cubit,
+          child: const RecentlyDeletedPage(),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
+    final l10n = AppLocalizations.of(context);
 
     return BlocListener<ShoppingCubit, ShoppingState>(
       listenWhen: (prev, curr) =>
@@ -143,9 +411,9 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
         }
       },
       child: Scaffold(
-        resizeToAvoidBottomInset: false,
+        resizeToAvoidBottomInset: true,
         appBar: AppBar(
-          title: const Text('Shopping List'),
+          title: Text(l10n.shoppingList),
           elevation: 0,
           actions: [
             BlocBuilder<ShoppingCubit, ShoppingState>(
@@ -163,88 +431,161 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
               },
             ),
             BlocBuilder<ShoppingCubit, ShoppingState>(
-              builder: (context, state) => PopupMenuButton(
-                onSelected: (value) async {
-                  if (value == 'clear') {
-                    context.read<ShoppingCubit>().clearCheckedItems();
-                  } else if (value == 'mode') {
-                    context.read<ShoppingCubit>().toggleAisleMode();
-                  } else if (value == 'flat') {
-                    context.read<ShoppingCubit>().toggleFlatView();
-                  } else if (value == 'refresh') {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final syncService =
-                        RepositoryProvider.of<FirestoreSyncService>(context);
-                    final cubit = context.read<ShoppingCubit>();
-                    try {
-                      await cubit.reloadItemsFromServer(syncService);
-                      messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text('Shopping list reloaded from server'),
-                        ),
-                      );
-                    } catch (e) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text('Failed to reload: $e')),
-                      );
+              builder: (context, state) {
+                final hasChecked = state.items.any((i) => i.checked);
+                final hasUnchecked = state.items.any((i) => !i.checked);
+                return PopupMenuButton(
+                  onSelected: (value) async {
+                    if (value == 'clear') {
+                      _clearCheckedWithUndo(context);
+                    } else if (value == 'share') {
+                      _shareList(context, state);
+                    } else if (value == 'recentlyDeleted') {
+                      _openRecentlyDeleted(context);
+                    } else if (value == 'addProduct') {
+                      _openAddProductDialog(context);
+                    } else if (value == 'pin') {
+                      await _pinShoppingShortcut(context);
+                    } else if (value == 'mode') {
+                      if (state.aisleModeEnabled) {
+                        AppHaptics.instance.toggleOff();
+                      } else {
+                        AppHaptics.instance.toggleOn();
+                      }
+                      context.read<ShoppingCubit>().toggleAisleMode();
+                    } else if (value == 'flat') {
+                      context.read<ShoppingCubit>().toggleFlatView();
+                    } else if (value == 'refresh') {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final syncService =
+                          RepositoryProvider.of<FirestoreSyncService>(context);
+                      final cubit = context.read<ShoppingCubit>();
+                      try {
+                        await cubit.reloadItemsFromServer(syncService);
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(l10n.shoppingListReloaded)),
+                        );
+                      } catch (e) {
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(l10n.failedToReload('$e'))),
+                        );
+                      }
                     }
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'mode',
-                    child: Row(
-                      children: [
-                        Icon(
-                          state.aisleModeEnabled
-                              ? Icons.check_box
-                              : Icons.check_box_outline_blank,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          state.aisleModeEnabled
-                              ? 'Aisle Mode: On'
-                              : 'Aisle Mode: Off',
-                        ),
-                      ],
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'mode',
+                      child: Row(
+                        children: [
+                          Icon(
+                            state.aisleModeEnabled
+                                ? Icons.check_box
+                                : Icons.check_box_outline_blank,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            state.aisleModeEnabled
+                                ? l10n.aisleModeOn
+                                : l10n.aisleModeOff,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: 'flat',
-                    child: Row(
-                      children: [
-                        Icon(
-                          state.flatViewEnabled
-                              ? Icons.check_box
-                              : Icons.check_box_outline_blank,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          state.flatViewEnabled
-                              ? 'Flat View: On'
-                              : 'Flat View: Off',
-                        ),
-                      ],
+                    PopupMenuItem(
+                      value: 'flat',
+                      child: Row(
+                        children: [
+                          Icon(
+                            state.flatViewEnabled
+                                ? Icons.check_box
+                                : Icons.check_box_outline_blank,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            state.flatViewEnabled
+                                ? l10n.flatViewOn
+                                : l10n.flatViewOff,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'refresh',
-                    child: Row(
-                      children: [
-                        Icon(Icons.refresh, size: 20),
-                        SizedBox(width: 8),
-                        Text('Force Reload'),
-                      ],
+                    PopupMenuItem(
+                      value: 'refresh',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.refresh, size: 20),
+                          const SizedBox(width: 8),
+                          Text(l10n.forceReload),
+                        ],
+                      ),
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'clear',
-                    child: Text('Clear Checked Items'),
-                  ),
-                ],
-              ),
+                    PopupMenuItem(
+                      value: 'share',
+                      enabled: hasUnchecked,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.share, size: 20),
+                          const SizedBox(width: 8),
+                          Text(l10n.shareList),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'clear',
+                      enabled: hasChecked,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.clear_all, size: 20),
+                          const SizedBox(width: 8),
+                          Text(l10n.clearCheckedItems),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'recentlyDeleted',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.restore_from_trash, size: 20),
+                          const SizedBox(width: 8),
+                          Text(l10n.recentlyDeleted),
+                          if (state.recentlyDeleted.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Badge(
+                              label: Text('${state.recentlyDeleted.length}'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'addProduct',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.library_add, size: 20),
+                          const SizedBox(width: 8),
+                          Text(l10n.addProductToDatabase),
+                        ],
+                      ),
+                    ),
+                    if (_canPinShortcuts)
+                      PopupMenuItem(
+                        value: 'pin',
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.add_to_home_screen_outlined,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(l10n.pinShoppingList),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -252,6 +593,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusScope.of(context).unfocus(),
           child: SafeArea(
+            bottom: false,
             child: Column(
               children: [
                 // Quick Add Section
@@ -265,20 +607,32 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                       if (state.items.isEmpty) {
                         return RefreshIndicator(
                           onRefresh: () async {
-                            final syncService =
-                                RepositoryProvider.of<FirestoreSyncService>(
-                                  context,
+                            try {
+                              final syncService =
+                                  RepositoryProvider.of<FirestoreSyncService>(
+                                    context,
+                                  );
+                              await context
+                                  .read<ShoppingCubit>()
+                                  .reloadItemsFromServer(syncService);
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Refresh failed: $e')),
                                 );
-                            await context
-                                .read<ShoppingCubit>()
-                                .reloadItemsFromServer(syncService);
+                              }
+                            }
                           },
-                          child: const CustomScrollView(
-                            physics: AlwaysScrollableScrollPhysics(),
+                          child: CustomScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
                             slivers: [
                               SliverFillRemaining(
-                                child: Center(
-                                  child: Text('No items yet. Start adding!'),
+                                child: EmptyStateWidget(
+                                  icon: Icons.shopping_cart_outlined,
+                                  message: l10n.noItemsYet,
+                                  subMessage: l10n.noItemsSubMessage,
                                 ),
                               ),
                             ],
@@ -286,16 +640,43 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                         );
                       }
 
-                      // Group items by category (for unchecked items)
-                      final uncheckedItems = state.items
+                      // Partition recipe child ingredients from top-level items
+                      final childrenByRecipeId = <String, List<GroceryItem>>{};
+                      final topLevelItems = <GroceryItem>[];
+                      for (final item in state.items) {
+                        if (item.parentRecipeId != null) {
+                          childrenByRecipeId
+                              .putIfAbsent(item.parentRecipeId!, () => [])
+                              .add(item);
+                        } else {
+                          topLevelItems.add(item);
+                        }
+                      }
+                      for (final children in childrenByRecipeId.values) {
+                        children.sort((a, b) {
+                          if (a.checked != b.checked) {
+                            return a.checked ? 1 : -1;
+                          }
+                          return a.createdAt.compareTo(b.createdAt);
+                        });
+                      }
+
+                      final uncheckedItems = topLevelItems
                           .where((i) => !i.checked)
                           .toList();
-                      final checkedItems = state.items
+                      final checkedItems = topLevelItems
                           .where((i) => i.checked)
                           .toList();
 
+                      final uncheckedRecipes = uncheckedItems
+                          .where((i) => i.isRecipe)
+                          .toList();
+                      final uncheckedStandalone = uncheckedItems
+                          .where((i) => !i.isRecipe)
+                          .toList();
+
                       final categories = <GroceryCategory, List<GroceryItem>>{};
-                      for (final item in uncheckedItems) {
+                      for (final item in uncheckedStandalone) {
                         categories.putIfAbsent(item.category, () => []);
                         categories[item.category]!.add(item);
                       }
@@ -307,13 +688,21 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
 
                       return RefreshIndicator(
                         onRefresh: () async {
-                          final syncService =
-                              RepositoryProvider.of<FirestoreSyncService>(
-                                context,
+                          try {
+                            final syncService =
+                                RepositoryProvider.of<FirestoreSyncService>(
+                                  context,
+                                );
+                            await context
+                                .read<ShoppingCubit>()
+                                .reloadItemsFromServer(syncService);
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Refresh failed: $e')),
                               );
-                          await context
-                              .read<ShoppingCubit>()
-                              .reloadItemsFromServer(syncService);
+                            }
+                          }
                         },
                         child: Stack(
                           children: [
@@ -322,18 +711,14 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                                 if (notification is ScrollStartNotification ||
                                     notification is UserScrollNotification) {
                                   FocusScope.of(context).unfocus();
-                                  if (_showScrollDownFab || _showScrollUpFab) {
-                                    setState(() {
-                                      _showScrollDownFab = false;
-                                      _showScrollUpFab = false;
-                                    });
-                                  }
                                 }
                                 return false;
                               },
                               child: CustomScrollView(
                                 controller: _scrollController,
                                 physics: const AlwaysScrollableScrollPhysics(),
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
                                 slivers: [
                                   // Unchecked items - flat or grouped
                                   if (state.flatViewEnabled)
@@ -344,58 +729,23 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                                         index,
                                       ) {
                                         final item = flatSortedItems[index];
-                                        return ShoppingListItemTile(
-                                          item: item,
-                                          aisleMode: state.aisleModeEnabled,
-                                          onCheck: () => context
-                                              .read<ShoppingCubit>()
-                                              .toggleItem(item.id),
-                                          onDelete: () => context
-                                              .read<ShoppingCubit>()
-                                              .deleteItem(item.id),
-                                          onQuantity: () => context
-                                              .read<ShoppingCubit>()
-                                              .cycleQuantity(item.id),
-                                          onQuantityLongPress: () async {
-                                            final newQtyUnit =
-                                                await showQuantityPickerDialog(
-                                                  context,
-                                                  currentQuantity:
-                                                      item.quantity,
-                                                  currentUnit: item.unit,
-                                                );
-                                            if (newQtyUnit != null &&
-                                                context.mounted) {
-                                              context
-                                                  .read<ShoppingCubit>()
-                                                  .updateQuantityAndUnit(
-                                                    item.id,
-                                                    newQtyUnit.$1,
-                                                    newQtyUnit.$2,
-                                                  );
-                                            }
-                                          },
-                                          onLongPress: () async {
-                                            final newCat =
-                                                await showCategoryPickerDialog(
-                                                  context,
-                                                  currentCategory:
-                                                      item.category,
-                                                );
-                                            if (newCat != null &&
-                                                context.mounted) {
-                                              context
-                                                  .read<ShoppingCubit>()
-                                                  .updateCategory(
-                                                    item.id,
-                                                    newCat,
-                                                  );
-                                            }
-                                          },
+                                        return _buildTileForItem(
+                                          context,
+                                          item,
+                                          childrenByRecipeId,
+                                          state.aisleModeEnabled,
                                         );
                                       }, childCount: flatSortedItems.length),
                                     )
-                                  else
+                                  else ...[
+                                    // Dedicated Recipes section at top in Category View
+                                    if (uncheckedRecipes.isNotEmpty)
+                                      _buildRecipesSection(
+                                        context,
+                                        uncheckedRecipes,
+                                        childrenByRecipeId,
+                                        state.aisleModeEnabled,
+                                      ),
                                     // Grouped by category
                                     ...categories.entries.map((entry) {
                                       final category = entry.key;
@@ -407,6 +757,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                                         state.aisleModeEnabled,
                                       );
                                     }),
+                                  ],
 
                                   // Checked items section
                                   if (checkedItems.isNotEmpty)
@@ -418,74 +769,47 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                                         ),
                                       ),
                                     ),
-                                  if (checkedItems.isNotEmpty)
+                                  if (checkedItems.isNotEmpty &&
+                                      _completedExpanded)
                                     SliverList(
                                       delegate: SliverChildBuilderDelegate(
-                                        (
+                                        (context, index) => _buildTileForItem(
                                           context,
-                                          index,
-                                        ) => ShoppingListItemTile(
-                                          item: checkedItems[index],
-                                          aisleMode: state.aisleModeEnabled,
-                                          onCheck: () => context
-                                              .read<ShoppingCubit>()
-                                              .toggleItem(
-                                                checkedItems[index].id,
-                                              ),
-                                          onDelete: () => context
-                                              .read<ShoppingCubit>()
-                                              .deleteItem(
-                                                checkedItems[index].id,
-                                              ),
-                                          onQuantity: () => context
-                                              .read<ShoppingCubit>()
-                                              .cycleQuantity(
-                                                checkedItems[index].id,
-                                              ),
-                                          onQuantityLongPress: () async {
-                                            final newQtyUnit =
-                                                await showQuantityPickerDialog(
-                                                  context,
-                                                  currentQuantity:
-                                                      checkedItems[index]
-                                                          .quantity,
-                                                  currentUnit:
-                                                      checkedItems[index].unit,
-                                                );
-                                            if (newQtyUnit != null &&
-                                                context.mounted) {
-                                              context
-                                                  .read<ShoppingCubit>()
-                                                  .updateQuantityAndUnit(
-                                                    checkedItems[index].id,
-                                                    newQtyUnit.$1,
-                                                    newQtyUnit.$2,
-                                                  );
-                                            }
-                                          },
-                                          onLongPress: () async {
-                                            final newCat =
-                                                await showCategoryPickerDialog(
-                                                  context,
-                                                  currentCategory:
-                                                      checkedItems[index]
-                                                          .category,
-                                                );
-                                            if (newCat != null &&
-                                                context.mounted) {
-                                              context
-                                                  .read<ShoppingCubit>()
-                                                  .updateCategory(
-                                                    checkedItems[index].id,
-                                                    newCat,
-                                                  );
-                                            }
-                                          },
+                                          checkedItems[index],
+                                          childrenByRecipeId,
+                                          state.aisleModeEnabled,
+                                          initiallyExpanded: false,
                                         ),
                                         childCount: checkedItems.length,
                                       ),
                                     ),
+                                  if (checkedItems.isNotEmpty &&
+                                      _completedExpanded)
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          12,
+                                          16,
+                                          4,
+                                        ),
+                                        child: Center(
+                                          child: OutlinedButton.icon(
+                                            onPressed: () =>
+                                                _uncheckAllWithUndo(context),
+                                            icon: const Icon(
+                                              Icons.remove_done,
+                                              size: 18,
+                                            ),
+                                            label: Text(l10n.uncheckAll),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   const SliverSafeArea(
+                                    top: false,
+                                    left: false,
+                                    right: false,
                                     sliver: SliverToBoxAdapter(
                                       child: SizedBox(height: 16),
                                     ),
@@ -497,38 +821,44 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                             // Scroll Down FAB (appears when not at bottom)
                             Positioned(
                               right: 16,
-                              bottom: 16,
-                              child: AnimatedSlide(
-                                duration: _fabAnimDur,
-                                offset: _showScrollDownFab
-                                    ? Offset.zero
-                                    : const Offset(0, 1),
-                                child: AnimatedOpacity(
+                              bottom: 16 + MediaQuery.paddingOf(context).bottom,
+                              child: IgnorePointer(
+                                ignoring: !_showScrollDownFab,
+                                child: AnimatedSlide(
                                   duration: _fabAnimDur,
-                                  opacity: _showScrollDownFab ? 1.0 : 0.0,
-                                  child: FloatingActionButton(
-                                    heroTag: 'scrollDownFab',
-                                    onPressed: () async {
-                                      setState(
-                                        () => _showScrollDownFab = false,
-                                      );
-                                      await _scrollController.animateTo(
-                                        _scrollController
-                                            .position
-                                            .maxScrollExtent,
-                                        duration: const Duration(
-                                          milliseconds: 420,
-                                        ),
-                                        curve: Curves.easeOut,
-                                      );
-                                      if (context.mounted) {
-                                        setState(() {
-                                          _showScrollUpFab = true;
-                                          _showScrollDownFab = false;
-                                        });
-                                      }
-                                    },
-                                    child: const Icon(Icons.arrow_downward),
+                                  offset: _showScrollDownFab
+                                      ? Offset.zero
+                                      : const Offset(0, 1),
+                                  child: AnimatedOpacity(
+                                    duration: _fabAnimDur,
+                                    opacity: _showScrollDownFab ? 1.0 : 0.0,
+                                    child: FloatingActionButton(
+                                      heroTag: 'scrollDownFab',
+                                      onPressed: () async {
+                                        if (!_scrollController.hasClients) {
+                                          return;
+                                        }
+                                        setState(
+                                          () => _showScrollDownFab = false,
+                                        );
+                                        await _scrollController.animateTo(
+                                          _scrollController
+                                              .position
+                                              .maxScrollExtent,
+                                          duration: const Duration(
+                                            milliseconds: 420,
+                                          ),
+                                          curve: Curves.easeOut,
+                                        );
+                                        if (context.mounted) {
+                                          setState(() {
+                                            _showScrollUpFab = true;
+                                            _showScrollDownFab = false;
+                                          });
+                                        }
+                                      },
+                                      child: const Icon(Icons.arrow_downward),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -537,38 +867,47 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                             // Scroll Up FAB (appears when at bottom)
                             Positioned(
                               right: 16,
-                              top: 16,
-                              child: AnimatedSlide(
-                                duration: _fabAnimDur,
-                                offset: _showScrollUpFab
-                                    ? Offset.zero
-                                    : const Offset(0, -1),
-                                child: AnimatedOpacity(
+                              bottom: 16 + MediaQuery.paddingOf(context).bottom,
+                              child: IgnorePointer(
+                                ignoring: !_showScrollUpFab,
+                                child: AnimatedSlide(
                                   duration: _fabAnimDur,
-                                  opacity: _showScrollUpFab ? 1.0 : 0.0,
-                                  child: FloatingActionButton(
-                                    heroTag: 'scrollUpFab',
-                                    onPressed: () async {
-                                      setState(() => _showScrollUpFab = false);
-                                      await _scrollController.animateTo(
-                                        0.0,
-                                        duration: const Duration(
-                                          milliseconds: 420,
-                                        ),
-                                        curve: Curves.easeOut,
-                                      );
-                                      if (context.mounted) {
-                                        setState(() {
-                                          _showScrollDownFab =
-                                              _scrollController
-                                                  .position
-                                                  .maxScrollExtent >
-                                              50;
-                                          _showScrollUpFab = false;
-                                        });
-                                      }
-                                    },
-                                    child: const Icon(Icons.arrow_upward),
+                                  offset: _showScrollUpFab
+                                      ? Offset.zero
+                                      : const Offset(0, 1),
+                                  child: AnimatedOpacity(
+                                    duration: _fabAnimDur,
+                                    opacity: _showScrollUpFab ? 1.0 : 0.0,
+                                    child: FloatingActionButton(
+                                      heroTag: 'scrollUpFab',
+                                      onPressed: () async {
+                                        if (!_scrollController.hasClients) {
+                                          return;
+                                        }
+                                        setState(
+                                          () => _showScrollUpFab = false,
+                                        );
+                                        await _scrollController.animateTo(
+                                          0.0,
+                                          duration: const Duration(
+                                            milliseconds: 420,
+                                          ),
+                                          curve: Curves.easeOut,
+                                        );
+                                        if (context.mounted &&
+                                            _scrollController.hasClients) {
+                                          setState(() {
+                                            _showScrollDownFab =
+                                                _scrollController
+                                                    .position
+                                                    .maxScrollExtent >
+                                                50;
+                                            _showScrollUpFab = false;
+                                          });
+                                        }
+                                      },
+                                      child: const Icon(Icons.arrow_upward),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -595,6 +934,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
           prev.suggestionConfidence != curr.suggestionConfidence ||
           prev.manualCategoryOverride != curr.manualCategoryOverride,
       builder: (context, state) {
+        final l10n = AppLocalizations.of(context);
         const inputPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
         final inputTextStyle = Theme.of(context).textTheme.bodyLarge;
 
@@ -612,6 +952,14 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
         if (showGhost) {
           displaySuggestedText =
               currentText + displaySuggestedText.substring(currentLower.length);
+          if (_ghostController.text != displaySuggestedText) {
+            final targetGhost = displaySuggestedText;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _ghostController.text != targetGhost) {
+                _ghostController.text = targetGhost;
+              }
+            });
+          }
         }
 
         return Padding(
@@ -624,9 +972,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                   if (showGhost)
                     IgnorePointer(
                       child: TextField(
-                        controller: TextEditingController(
-                          text: displaySuggestedText,
-                        ),
+                        controller: _ghostController,
                         style: inputTextStyle?.copyWith(
                           color: Theme.of(
                             context,
@@ -678,10 +1024,12 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                               }
                             },
                             decoration: InputDecoration(
-                              hintText: 'Add item...',
+                              hintText: l10n.addItem,
                               suffixText: showGhost
                                   ? null
-                                  : 'in ${state.selectedCategory.displayName}',
+                                  : l10n.inCategory(
+                                      state.selectedCategory.displayName,
+                                    ),
                               suffixStyle: Theme.of(
                                 context,
                               ).textTheme.labelSmall,
@@ -698,6 +1046,12 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                         ),
                         const SizedBox(width: 8),
                         IconButton.filledTonal(
+                          onPressed: () => _importRecipe(context),
+                          icon: const Icon(Icons.restaurant_menu),
+                          tooltip: l10n.importRecipe,
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
                           onPressed: () async {
                             final parsedItems = await showBulkImportDialog(
                               context,
@@ -711,19 +1065,15 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                                     parsedItems,
                                   );
                               if (confirmedItems != null && context.mounted) {
-                                for (final item in confirmedItems) {
-                                  context.read<ShoppingCubit>().addItem(
-                                    item.name,
-                                    category: item.category,
-                                    quantity: item.quantity,
-                                    unit: item.unit,
-                                  );
-                                }
+                                await context.read<ShoppingCubit>().addItems(
+                                  confirmedItems,
+                                );
+                                AppHaptics.instance.confirm();
                               }
                             }
                           },
                           icon: const Icon(Icons.playlist_add),
-                          tooltip: 'Bulk Add',
+                          tooltip: l10n.bulkAdd,
                         ),
                       ],
                     ),
@@ -752,7 +1102,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
   }
 
   Widget _buildCategoryHexGrid(BuildContext context, ShoppingState state) {
-    const chipSize = 44.0;
+    const chipSize = 48.0;
     const hSpacing = chipSize * 0.1;
     const vSpacing = chipSize * 0.1;
 
@@ -833,8 +1183,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
             label: Text(cat.emoji),
             selected: state.selectedCategory == cat,
             showCheckmark: false,
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
             padding: const EdgeInsets.all(0),
             shape: const CircleBorder(),
             onSelected: (_) {
@@ -846,6 +1195,136 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildTileForItem(
+    BuildContext context,
+    GroceryItem item,
+    Map<String, List<GroceryItem>> childrenByRecipeId,
+    bool aisleMode, {
+    bool initiallyExpanded = true,
+  }) {
+    if (item.isRecipe) {
+      return RecipeShoppingListTile(
+        recipe: item,
+        ingredients: childrenByRecipeId[item.id] ?? const [],
+        aisleMode: aisleMode,
+        initiallyExpanded: initiallyExpanded,
+        onToggleRecipe: () => context.read<ShoppingCubit>().toggleItem(item.id),
+        onDeleteRecipe: () => _deleteRecipeWithUndo(context, item),
+        onToggleIngredient: (ing) =>
+            context.read<ShoppingCubit>().toggleItem(ing.id),
+        onDeleteIngredient: (ing) => _deleteWithUndo(context, ing.id),
+        onIngredientQuantity: (ing) =>
+            context.read<ShoppingCubit>().cycleQuantity(ing.id),
+        onIngredientQuantityLongPress: (ing) async {
+          final newQtyUnit = await showQuantityPickerDialog(
+            context,
+            currentQuantity: ing.quantity,
+            currentUnit: ing.unit,
+          );
+          if (newQtyUnit != null && context.mounted) {
+            context.read<ShoppingCubit>().updateQuantityAndUnit(
+              ing.id,
+              newQtyUnit.$1,
+              newQtyUnit.$2,
+            );
+          }
+        },
+        onIngredientLongPress: (ing) => _editItem(context, ing),
+      );
+    }
+
+    return ShoppingListItemTile(
+      item: item,
+      aisleMode: aisleMode,
+      onCheck: () => context.read<ShoppingCubit>().toggleItem(item.id),
+      onDelete: () => _deleteWithUndo(context, item.id),
+      onQuantity: () => context.read<ShoppingCubit>().cycleQuantity(item.id),
+      onQuantityLongPress: () async {
+        final newQtyUnit = await showQuantityPickerDialog(
+          context,
+          currentQuantity: item.quantity,
+          currentUnit: item.unit,
+        );
+        if (newQtyUnit != null && context.mounted) {
+          context.read<ShoppingCubit>().updateQuantityAndUnit(
+            item.id,
+            newQtyUnit.$1,
+            newQtyUnit.$2,
+          );
+        }
+      },
+      onLongPress: () => _editItem(context, item),
+    );
+  }
+
+  Widget _buildRecipesSection(
+    BuildContext context,
+    List<GroceryItem> recipes,
+    Map<String, List<GroceryItem>> childrenByRecipeId,
+    bool aisleMode,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _SectionHeaderDelegate(
+            height: 48,
+            child: Container(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  Text(
+                    '🍳',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleLarge?.copyWith(fontSize: 24),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.recipesSectionTitle,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      recipes.length.toString(),
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        SliverList(
+          delegate: SliverChildBuilderDelegate((context, index) {
+            return _buildTileForItem(
+              context,
+              recipes[index],
+              childrenByRecipeId,
+              aisleMode,
+            );
+          }, childCount: recipes.length),
+        ),
+      ],
     );
   }
 
@@ -911,7 +1390,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
               item: item,
               aisleMode: aisleMode,
               onCheck: () => context.read<ShoppingCubit>().toggleItem(item.id),
-              onDelete: () => context.read<ShoppingCubit>().deleteItem(item.id),
+              onDelete: () => _deleteWithUndo(context, item.id),
               onQuantity: () =>
                   context.read<ShoppingCubit>().cycleQuantity(item.id),
               onQuantityLongPress: () async {
@@ -928,15 +1407,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                   );
                 }
               },
-              onLongPress: () async {
-                final newCat = await showCategoryPickerDialog(
-                  context,
-                  currentCategory: item.category,
-                );
-                if (newCat != null && context.mounted) {
-                  context.read<ShoppingCubit>().updateCategory(item.id, newCat);
-                }
-              },
+              onLongPress: () => _editItem(context, item),
             );
           }, childCount: items.length),
         ),
@@ -945,24 +1416,34 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
   }
 
   Widget _buildCompletedHeader(int count) {
-    return Container(
-      color: Theme.of(context).colorScheme.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Icon(
-            Icons.check_circle,
-            color: Theme.of(context).colorScheme.primary,
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: InkWell(
+        onTap: _toggleCompletedExpanded,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Icon(Icons.check_circle, color: scheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.completedCount(count),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+              Icon(
+                _completedExpanded ? Icons.expand_less : Icons.expand_more,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Text(
-            'Completed ($count)',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

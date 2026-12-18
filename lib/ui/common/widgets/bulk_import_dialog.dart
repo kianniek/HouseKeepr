@@ -1,22 +1,33 @@
 import 'package:flutter/material.dart';
 import '../../../core/grocery_parser.dart';
+import '../../../generated/app_localizations.dart';
 
-Future<List<ParsedGroceryItem>?> showBulkImportDialog(BuildContext context) {
+Future<List<ParsedGroceryItem>?> showBulkImportDialog(
+  BuildContext context, {
+  String? initialText,
+}) {
   return showDialog<List<ParsedGroceryItem>>(
     context: context,
-    builder: (context) => const _BulkImportDialog(),
+    builder: (context) => _BulkImportDialog(initialText: initialText),
   );
 }
 
 class _BulkImportDialog extends StatefulWidget {
-  const _BulkImportDialog();
+  final String? initialText;
+  const _BulkImportDialog({this.initialText});
 
   @override
   State<_BulkImportDialog> createState() => _BulkImportDialogState();
 }
 
 class _BulkImportDialogState extends State<_BulkImportDialog> {
-  final _textController = TextEditingController();
+  late final TextEditingController _textController;
+
+  @override
+  void initState() {
+    super.initState();
+    _textController = TextEditingController(text: widget.initialText ?? '');
+  }
 
   @override
   void dispose() {
@@ -35,36 +46,55 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
   }
 
   List<ParsedGroceryItem> _parseInput(String input) {
-    return input
-        .split(RegExp(r'[\n,]'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
+    final lines = input.split(RegExp(r'\r?\n'));
+    final rawItems = <String>[];
+
+    for (final rawLine in lines) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+
+      // If the entire input is on a single line and has comma separation:
+      if (lines.length == 1 && line.contains(',')) {
+        // Split by commas not preceded or followed by digits to preserve decimals like 1,5 kg
+        final parts = line.split(RegExp(r'(?<!\d),(?!\d)'));
+        for (final part in parts) {
+          final trimmed = part.trim();
+          if (trimmed.isNotEmpty) rawItems.add(trimmed);
+        }
+      } else {
+        rawItems.add(line);
+      }
+    }
+
+    return rawItems
         .map((line) => GroceryParser.parseLine(line))
+        .where((item) => item.name.isNotEmpty)
         .toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return AlertDialog(
-      title: const Text('Bulk Import Groceries'),
+      title: Text(l10n.bulkImportGroceries),
       content: SizedBox(
         width: double.maxFinite,
         child: TextField(
           controller: _textController,
           maxLines: 10,
           minLines: 5,
-          decoration: const InputDecoration(
-            hintText: 'e.g. 1 middelgrote ui\n1 teenknoflook\n...',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            hintText: l10n.bulkImportHint,
+            border: const OutlineInputBorder(),
           ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
-        FilledButton(onPressed: _onNext, child: const Text('Next')),
+        FilledButton(onPressed: _onNext, child: Text(l10n.next)),
       ],
     );
   }

@@ -13,9 +13,14 @@ class TaskRepository {
   TaskRepository(this.prefs);
 
   static const _kLegacyKey = 'tasks_v1';
+  Future<void>? _migrationFuture;
 
   /// Migrate legacy SharedPreferences storage (string-list JSON) into Hive.
-  Future<void> _migrateFromPrefsIfNeeded() async {
+  Future<void> _migrateFromPrefsIfNeeded() {
+    return _migrationFuture ??= _runMigrationFromPrefs();
+  }
+
+  Future<void> _runMigrationFromPrefs() async {
     try {
       if (prefs.getStringList(_kLegacyKey) != null) {
         final raw = prefs.getStringList(_kLegacyKey) ?? <String>[];
@@ -68,11 +73,20 @@ class TaskRepository {
     final order = _meta.get('order') as List<dynamic>?;
     final out = <Task>[];
     if (order != null && order.isNotEmpty) {
+      final seenIds = <String>{};
       for (final id in order.whereType<String>()) {
         final raw = _box.get(id);
         if (raw == null) continue;
         try {
           out.add(Task.fromMap(Map<String, dynamic>.from(raw)));
+          seenIds.add(id);
+        } catch (_) {}
+      }
+      for (final entry in _box.toMap().entries) {
+        final key = entry.key?.toString();
+        if (key == null || seenIds.contains(key)) continue;
+        try {
+          out.add(Task.fromMap(Map<String, dynamic>.from(entry.value)));
         } catch (_) {}
       }
     } else {
@@ -110,16 +124,20 @@ class TaskRepository {
     final incomingIds = tasks.map((t) => t.id).toSet();
 
     // Remove entries that are not in the incoming set.
-    final existingKeys = _box.keys.cast<String>().toList();
-    for (final k in existingKeys) {
-      if (!incomingIds.contains(k)) {
-        await _box.delete(k);
-      }
+    final toDelete = _box.keys
+        .cast<String>()
+        .where((k) => !incomingIds.contains(k))
+        .toList();
+    if (toDelete.isNotEmpty) {
+      await _box.deleteAll(toDelete);
     }
 
-    // Put/update incoming tasks
-    for (final t in tasks) {
-      await _box.put(t.id, t.toMap());
+    // Put/update incoming tasks in a single batch
+    final toPut = <String, Map<String, dynamic>>{
+      for (final t in tasks) t.id: t.toMap(),
+    };
+    if (toPut.isNotEmpty) {
+      await _box.putAll(toPut);
     }
 
     // 2. Update the stored order to match exactly the incoming tasks' ids.
@@ -165,12 +183,60 @@ class TaskRepository {
     }
   }
 
+  /// Inserts or updates [task] without removing unrelated/unpaginated/archived
+  /// tasks from Hive. Appends [task.id] to `tasks_meta['order']` if absent.
+  Future<void> upsertTask(Task task) async {
+    await _box.put(task.id, task.toMap());
+    final order =
+        (_meta.get('order') as List<dynamic>?)?.whereType<String>().toList() ??
+        <String>[];
+    if (!order.contains(task.id)) {
+      order.add(task.id);
+      await _meta.put('order', order);
+    }
+  }
+
+  /// Inserts or updates [tasks] in batch without removing unrelated/unpaginated/
+  /// archived tasks from Hive.
+  Future<void> upsertTasks(List<Task> tasks) async {
+    if (tasks.isEmpty) return;
+    final entries = <String, Map<String, dynamic>>{
+      for (final t in tasks) t.id: t.toMap(),
+    };
+    await _box.putAll(entries);
+    final order =
+        (_meta.get('order') as List<dynamic>?)?.whereType<String>().toList() ??
+        <String>[];
+    final seen = order.toSet();
+    var orderChanged = false;
+    for (final t in tasks) {
+      if (seen.add(t.id)) {
+        order.add(t.id);
+        orderChanged = true;
+      }
+    }
+    if (orderChanged) {
+      await _meta.put('order', order);
+    }
+  }
+
   Future<void> deleteTask(String id) async {
     await _box.delete(id);
     final order =
         (_meta.get('order') as List<dynamic>?)?.whereType<String>().toList() ??
         <String>[];
     order.removeWhere((s) => s == id);
+    await _meta.put('order', order);
+  }
+
+  Future<void> deleteTasks(Iterable<String> ids) async {
+    final idSet = ids.toSet();
+    if (idSet.isEmpty) return;
+    await _box.deleteAll(idSet);
+    final order =
+        (_meta.get('order') as List<dynamic>?)?.whereType<String>().toList() ??
+        <String>[];
+    order.removeWhere(idSet.contains);
     await _meta.put('order', order);
   }
 }

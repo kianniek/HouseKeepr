@@ -1,18 +1,28 @@
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:health_keepr/health_keepr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/locale_provider.dart';
 import '../../../../core/settings_repository.dart';
-import '../../../../cubits/user_cubit.dart';
+import '../../../../cubits/task_cubit.dart';
 import '../../../../generated/app_localizations.dart';
 import '../../../../home_screen.dart';
+import '../../../../repositories/local_medication_repository.dart';
+import '../../../../repositories/task_repository.dart';
+import '../../../../services/app_haptics.dart';
 import '../../../../services/notification_service.dart';
-import 'profile_page.dart';
+import '../widgets/settings/settings_account_section.dart';
+import '../widgets/settings/settings_diagnostics_section.dart';
+import '../widgets/settings/settings_notifications_section.dart';
+import '../widgets/settings/settings_preferences_section.dart';
+import '../widgets/settings/settings_section_card.dart';
 
-/// Settings page exposing notification controls, UI preferences, and language selection.
-/// Changes are persisted via [SettingsRepository] and applied immediately.
-
+/// Settings page exposing account actions, UI preferences, notification
+/// controls, and diagnostics. Changes are persisted via [SettingsRepository]
+/// and applied immediately.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -23,7 +33,14 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   SettingsRepository? _settings;
   bool _enabled = true;
+  bool _tasksDigest = false;
+  bool _tasksReminders = false;
+  bool _tasksPileup = false;
+  bool _medications = true;
+  bool _household = true;
+  bool _foodLogReminders = false;
   bool _useFloatingNav = true;
+  bool _hapticsEnabled = true;
   TimeOfDay _start = const TimeOfDay(hour: 7, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 17, minute: 0);
   bool _loading = true;
@@ -36,49 +53,131 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _init() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     final s = SettingsRepository(prefs);
     setState(() {
       _settings = s;
       _enabled = s.notificationsEnabled();
+      _tasksDigest = s.taskDailyDigestEnabled(respectMaster: false);
+      _tasksReminders = s.taskRemindersEnabled(respectMaster: false);
+      _tasksPileup = s.taskPileupNudgeEnabled(respectMaster: false);
+      _medications = s.medicationNotificationsEnabled(respectMaster: false);
+      _household = s.householdNotificationsEnabled(respectMaster: false);
+      _foodLogReminders = s.foodLogRemindersEnabled(respectMaster: false);
       _useFloatingNav = s.useFloatingNav();
+      _hapticsEnabled = s.hapticsEnabled();
       _start = s.notificationStart();
       _end = s.notificationEnd();
       _loading = false;
     });
   }
 
+  Future<void> _rescheduleNotifications() async {
+    final s = _settings;
+    if (s == null || !mounted) return;
+    final taskCubit = context.read<TaskCubit?>();
+    final tasks = taskCubit?.state.tasks ?? TaskRepository(s.prefs).loadTasks();
+    await NotificationService.instance.syncTaskNotifications(
+      tasks: tasks,
+      settings: s,
+    );
+  }
+
+  Future<void> _syncMedicationNotifications() async {
+    final s = _settings;
+    if (s == null) return;
+    if (s.medicationNotificationsEnabled()) {
+      final repo = LocalMedicationRepository(prefs: s.prefs);
+      final meds = await repo.getMedications();
+      await NotificationService.instance.rescheduleAllMedications(meds);
+    } else {
+      await NotificationService.instance.cancelAllMedicationReminders();
+    }
+  }
+
   Future<void> _pickStart() async {
     final t = await showTimePicker(context: context, initialTime: _start);
-    if (t == null) return;
+    if (!mounted || t == null) return;
     setState(() => _start = t);
     await _settings?.setNotificationStart(t);
-    await NotificationService.instance.scheduleDailyStartEnd(
-      enabled: _enabled,
-      start: _start,
-      end: _end,
-    );
+    await _rescheduleNotifications();
   }
 
   Future<void> _pickEnd() async {
     final t = await showTimePicker(context: context, initialTime: _end);
-    if (t == null) return;
+    if (!mounted || t == null) return;
     setState(() => _end = t);
     await _settings?.setNotificationEnd(t);
-    await NotificationService.instance.scheduleDailyStartEnd(
-      enabled: _enabled,
-      start: _start,
-      end: _end,
-    );
+    await _rescheduleNotifications();
   }
 
   Future<void> _toggleEnabled(bool v) async {
     setState(() => _enabled = v);
     await _settings?.setNotificationsEnabled(v);
-    await NotificationService.instance.scheduleDailyStartEnd(
-      enabled: _enabled,
-      start: _start,
-      end: _end,
-    );
+    await _rescheduleNotifications();
+    await _syncMedicationNotifications();
+    await _syncFoodLogReminders();
+  }
+
+  Future<void> _toggleTasksDigest(bool v) async {
+    setState(() => _tasksDigest = v);
+    await _settings?.setTaskDailyDigestEnabled(v);
+    await _rescheduleNotifications();
+  }
+
+  Future<void> _toggleTasksReminders(bool v) async {
+    setState(() => _tasksReminders = v);
+    await _settings?.setTaskRemindersEnabled(v);
+    if (!v) {
+      await NotificationService.instance.cancelAllTaskReminders();
+    } else {
+      await _rescheduleNotifications();
+    }
+  }
+
+  Future<void> _toggleTasksPileup(bool v) async {
+    setState(() => _tasksPileup = v);
+    await _settings?.setTaskPileupNudgeEnabled(v);
+    await _rescheduleNotifications();
+  }
+
+  Future<void> _toggleMedications(bool v) async {
+    setState(() => _medications = v);
+    await _settings?.setMedicationNotificationsEnabled(v);
+    await _syncMedicationNotifications();
+  }
+
+  Future<void> _toggleHousehold(bool v) async {
+    setState(() => _household = v);
+    await _settings?.setHouseholdNotificationsEnabled(v);
+  }
+
+  Future<void> _syncFoodLogReminders() async {
+    final s = _settings;
+    if (s == null) return;
+    if (!s.foodLogRemindersEnabled()) {
+      await NotificationService.instance.cancelAllFoodReminders();
+      return;
+    }
+    final store = LocalHealthDataStore();
+    try {
+      final repo = FoodTrackerRepository(store);
+      final reminderSettings = await repo.loadFoodReminderSettings();
+      final todayLogs = await repo.loadMealLogsForDate(DateTime.now());
+      final loggedTypes = todayLogs.map((l) => l.mealType).toSet();
+      await NotificationService.instance.syncFoodReminders(
+        settings: reminderSettings,
+        loggedMealTypesToday: loggedTypes,
+      );
+    } finally {
+      await store.close();
+    }
+  }
+
+  Future<void> _toggleFoodLogReminders(bool v) async {
+    setState(() => _foodLogReminders = v);
+    await _settings?.setFoodLogRemindersEnabled(v);
+    await _syncFoodLogReminders();
   }
 
   Future<void> _toggleFloatingNav(bool v) async {
@@ -88,9 +187,57 @@ class _SettingsPageState extends State<SettingsPage> {
     HomeScreen.floatingNavNotifier.value = v;
   }
 
+  Future<void> _toggleHaptics(bool v) async {
+    setState(() => _hapticsEnabled = v);
+    await AppHaptics.instance.setEnabled(v, prefsOverride: _settings?.prefs);
+    if (v) {
+      AppHaptics.instance.toggleOn();
+    }
+  }
+
   Future<void> _onLocaleChanged(Locale? locale) async {
-    if (locale == null) return;
     await LocaleProvider.instance.setLocale(locale);
+  }
+
+  Future<void> _confirmLogout() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(l10n.logout),
+        content: Text(l10n.logoutConfirmation),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogCtx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(l10n.logout),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final navigator = Navigator.of(context);
+      await fb.FirebaseAuth.instance.signOut();
+      try {
+        await GoogleSignIn().signOut();
+      } catch (_) {}
+      if (!mounted) return;
+      navigator.popUntil((route) => route.isFirst);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(l10n.failedToLogout('$e'))));
+    }
   }
 
   @override
@@ -100,93 +247,52 @@ class _SettingsPageState extends State<SettingsPage> {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
-          // ── Language ─────────────────────────────────────────────────────
-          ListenableBuilder(
-            listenable: LocaleProvider.instance,
-            builder: (context, _) {
-              final currentLocale = LocaleProvider.instance.locale;
-              return ListTile(
-                leading: const Icon(Icons.language),
-                title: Text(l10n.language),
-                trailing: DropdownButton<Locale>(
-                  value: currentLocale,
-                  underline: const SizedBox.shrink(),
-                  items: [
-                    DropdownMenuItem(
-                      value: const Locale('en'),
-                      child: Text(l10n.languageEnglish),
-                    ),
-                    DropdownMenuItem(
-                      value: const Locale('nl'),
-                      child: Text(l10n.languageDutch),
-                    ),
-                  ],
-                  onChanged: _onLocaleChanged,
-                ),
-              );
-            },
+          SettingsSectionHeader(title: l10n.accountSection),
+          SettingsAccountSection(onLogout: _confirmLogout),
+          const SizedBox(height: 20),
+          SettingsSectionHeader(title: l10n.preferencesSection),
+          SettingsPreferencesSection(
+            useFloatingNav: _useFloatingNav,
+            hapticsEnabled: _hapticsEnabled,
+            onLocaleChanged: _onLocaleChanged,
+            onFloatingNavChanged: _toggleFloatingNav,
+            onHapticsChanged: _toggleHaptics,
           ),
-          const Divider(height: 1),
-          // ── Navigation ───────────────────────────────────────────────────
-          SwitchListTile(
-            title: Text(l10n.floatingNavTitle),
-            subtitle: Text(l10n.floatingNavSubtitle),
-            value: _useFloatingNav,
-            onChanged: _toggleFloatingNav,
+          const SizedBox(height: 20),
+          SettingsSectionHeader(title: l10n.notificationsSection),
+          SettingsNotificationsSection(
+            enabled: _enabled,
+            tasksDigest: _tasksDigest,
+            tasksReminders: _tasksReminders,
+            tasksPileup: _tasksPileup,
+            medications: _medications,
+            household: _household,
+            foodLogReminders: _foodLogReminders,
+            start: _start,
+            end: _end,
+            onEnabledChanged: _toggleEnabled,
+            onPickStart: _pickStart,
+            onPickEnd: _pickEnd,
+            onTasksDigestChanged: _toggleTasksDigest,
+            onTasksRemindersChanged: _toggleTasksReminders,
+            onTasksPileupChanged: _toggleTasksPileup,
+            onMedicationsChanged: _toggleMedications,
+            onHouseholdChanged: _toggleHousehold,
+            onFoodLogRemindersChanged: _toggleFoodLogReminders,
           ),
-          // ── Notifications ─────────────────────────────────────────────────
-          SwitchListTile(
-            title: Text(l10n.dailyNotificationsTitle),
-            subtitle: Text(l10n.dailyNotificationsSubtitle),
-            value: _enabled,
-            onChanged: _toggleEnabled,
-          ),
-          ListTile(
-            title: Text(l10n.startOfDayTime),
-            subtitle: Text(_start.format(context)),
-            trailing: const Icon(Icons.access_time),
-            onTap: _pickStart,
-          ),
-          ListTile(
-            title: Text(l10n.endOfDayTime),
-            subtitle: Text(_end.format(context)),
-            trailing: const Icon(Icons.access_time),
-            onTap: _pickEnd,
-          ),
-          // ── Profile ───────────────────────────────────────────────────────
-          ListTile(
-            title: Text(l10n.profile),
-            subtitle: Text(l10n.profileSubtitle),
-            leading: const Icon(Icons.person),
-            onTap: () {
-              final userCubit = context.read<UserCubit?>();
-              final user = userCubit?.state;
-              if (user != null) {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => ProfilePage(user: user)),
-                );
-              }
-            },
-          ),
-          // ── Diagnostics ───────────────────────────────────────────────────
-          ExpansionTile(
-            title: Text(l10n.diagnostics),
-            leading: const Icon(Icons.bug_report),
-            children: [
-              ListTile(
-                title: Text(l10n.testNotification),
-                subtitle: Text(l10n.testNotificationSubtitle),
-                trailing: const Icon(Icons.notifications_active),
-                onTap: () async {
-                  await NotificationService.instance.showTestNotification();
-                },
-              ),
-            ],
-          ),
+          const SizedBox(height: 20),
+          const SettingsDiagnosticsSection(),
         ],
       ),
     );

@@ -7,8 +7,32 @@
   "settingsTitle": "Settings",
   "@settingsTitle": { "description": "Settings screen title" },
 
+  "preferencesSection": "Preferences",
+  "@preferencesSection": { "description": "Preferences section header in settings" },
+
+  "notificationsSection": "Notifications",
+  "@notificationsSection": { "description": "Notifications section header in settings" },
+
+  "homeScreenWidgetsTitle": "Home Screen Widgets",
+  "@homeScreenWidgetsTitle": { "description": "Home screen widgets settings tile title" },
+
+  "homeScreenWidgetsSubtitle": "Customize Pill Reminder, Shopping List & Coffee widgets",
+  "@homeScreenWidgetsSubtitle": { "description": "Home screen widgets settings tile subtitle" },
+
+  "themeTitle": "Theme",
+  "@themeTitle": { "description": "Theme setting label" },
+
+  "selectTheme": "Select theme",
+  "@selectTheme": { "description": "Theme picker sheet title" },
+
+  "themeDynamic": "Wallpaper",
+  "@themeDynamic": { "description": "Material You dynamic wallpaper color palette label" },
+
   "language": "Language",
   "@language": { "description": "Language setting label" },
+
+  "languageSystemDefault": "System default",
+  "@languageSystemDefault": { "description": "Follow system language setting label" },
 
   "languageEnglish": "English",
   "@languageEnglish": { "description": "English language label" },
@@ -21,6 +45,12 @@
 
   "floatingNavSubtitle": "Use a floating navigation bar style",
   "@floatingNavSubtitle": { "description": "Floating nav toggle subtitle" },
+
+  "hapticsTitle": "Haptic feedback",
+  "@hapticsTitle": { "description": "Haptic feedback toggle label" },
+
+  "hapticsSubtitle": "Subtle touch vibrations for taps, swipes and timers",
+  "@hapticsSubtitle": { "description": "Haptic feedback toggle subtitle" },
 
   "dailyNotificationsTitle": "Daily notifications",
   "@dailyNotificationsTitle": { "description": "Daily notifications toggle label" },
@@ -39,6 +69,32 @@
 
   "profileSubtitle": "Manage your account and data",
   "@profileSubtitle": { "description": "Profile list tile subtitle" },
+
+  "accountSection": "Account",
+  "@accountSection": { "description": "Account section header in settings" },
+
+  "viewAccount": "View Account",
+  "@viewAccount": { "description": "View account title" },
+
+  "viewAccountSubtitle": "View and edit profile details",
+  "@viewAccountSubtitle": { "description": "View account subtitle" },
+
+  "logout": "Log Out",
+  "@logout": { "description": "Logout button title" },
+
+  "logoutConfirmation": "Are you sure you want to log out?",
+  "@logoutConfirmation": { "description": "Logout confirmation message" },
+
+  "failedToLogout": "Failed to logout: {error}",
+  "@failedToLogout": {
+    "description": "Error message shown when logout fails",
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+
+  "cancel": "Cancel",
+  "@cancel": { "description": "Cancel button label" },
 
   "diagnostics": "Diagnostics",
   "@diagnostics": { "description": "Diagnostics section label" },
@@ -103,5 +159,395 @@
   "@shopping": { "description": "Shopping tab label" },
 
   "tools": "Tools",
-  "@tools": { "description": "Tools tab label" }
+  "@tools": { "description": "Tools tab label" },
+
+  "medicationReminders": "Medication Reminders",
+  "@medicationReminders": { "description": "Medication reminders tool title" },
+
+  "pillWidgetTitle": "Pills",
+  "@pillWidgetTitle": { "description": "Widget header title in English" },
+
+  "daytimeDoses": "Daytime",
+  "@daytimeDoses": { "description": "Morning/daytime dose section" },
+
+  "eveningDoses": "Evening",
+  "@eveningDoses": { "description": "Evening/night dose section" },
+
+  "recentlyDeleted": "Recently Deleted",
+  "@recentlyDeleted": { "description": "Recently deleted page and menu title" },
+
+  "completedCount": "Completed ({count})",
+  "@completedCount": {
+    "description": "Completed items section header",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "inCategory": "in {category}",
+  "@inCategory": {
+    "description": "Suffix showing active category in quick add",
+    "placeholders": { "category": { "type": "String" } }
+  },
+
+  "itemDeleted": "Item deleted",
+  "@itemDeleted": { "description": "Undo toast message when unnamed item deleted" },
+
+  "namedItemDeleted": "\"{name}\" deleted",
+  "@namedItemDeleted": {
+    "description": "Undo toast message when named item deleted",
+    "placeholders": { "name": { "type": "String" } }
+  },
+
+  "oneItemCleared": "1 item cleared",
+  "@oneItemCleared": { "description": "Undo toast when 1 checked item cleared" },
+
+  "itemsCleared": "{count} items cleared",
+  "@itemsCleared": {
+    "description": "Undo toast when multiple checked items cleared",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "noItemsSubMessage": "Type an item above or use Bulk Add to get started.",
+  "@noItemsSubMessage": { "description": "Empty shopping list sub-message" },
+
+  "addProductToDatabase": "Add Product to Database",
+  "@addProductToDatabase": { "description": "Title for add product dialog" },
+
+  "chooseSectionAndEnterProduct": "Choose a section and enter product names.",
+  "@chooseSectionAndEnterProduct": { "description": "Helper text in add product dialog" },
+
+  "productNameEn": "Product Name (EN)",
+  "@productNameEn": { "description": "English product name field label" },
+
+  "productNameEnHint": "e.g., Apple",
+  "@productNameEnHint": { "description": "English product name hint" },
+
+  "productNameNlOptional": "Product Name (NL) - Optional",
+  "@productNameNlOptional": { "description": "Dutch product name field label" },
+
+  "productNameNlHint": "e.g., Appel",
+  "@productNameNlHint": { "description": "Dutch product name hint" },
+
+  "pleaseFillRequiredFields": "Please fill in all required fields",
+  "@pleaseFillRequiredFields": { "description": "Validation message in add product dialog" },
+
+  "productAdded": "Product added!",
+  "@productAdded": { "description": "Confirmation snackbar when product added" },
+
+  "add": "Add",
+  "@add": { "description": "Generic Add button label" },
+
+  "restoreAll": "Restore all",
+  "@restoreAll": { "description": "Restore all recently deleted items" },
+
+  "empty": "Empty",
+  "@empty": { "description": "Empty recently deleted list action" },
+
+  "emptyRecentlyDeletedTitle": "Empty Recently Deleted?",
+  "@emptyRecentlyDeletedTitle": { "description": "Confirmation dialog title for emptying trash" },
+
+  "emptyRecentlyDeletedSingle": "1 item will be permanently deleted. This cannot be undone.",
+  "@emptyRecentlyDeletedSingle": { "description": "Confirmation text for 1 item" },
+
+  "emptyRecentlyDeletedMultiple": "{count} items will be permanently deleted. This cannot be undone.",
+  "@emptyRecentlyDeletedMultiple": {
+    "description": "Confirmation text for multiple items",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "deleteForever": "Delete forever",
+  "@deleteForever": { "description": "Permanent delete button/label" },
+
+  "deleteItemForeverTitle": "Delete item forever?",
+  "@deleteItemForeverTitle": { "description": "Confirmation dialog title for single permanent delete" },
+
+  "deleteItemForeverMessage": "\"{name}\" will be permanently deleted. This cannot be undone.",
+  "@deleteItemForeverMessage": {
+    "description": "Confirmation dialog body for single permanent delete",
+    "placeholders": { "name": { "type": "String" } }
+  },
+
+  "recentlyDeletedRetentionBanner": "Items are permanently deleted after 7 days.",
+  "@recentlyDeletedRetentionBanner": { "description": "Retention banner in recently deleted page" },
+
+  "noRecentlyDeletedItems": "No recently deleted items",
+  "@noRecentlyDeletedItems": { "description": "Empty state title in recently deleted page" },
+
+  "noRecentlyDeletedSubMessage": "Items you delete from your shopping list show up here for 7 days.",
+  "@noRecentlyDeletedSubMessage": { "description": "Empty state subtitle in recently deleted page" },
+
+  "itemRestored": "Item restored",
+  "@itemRestored": { "description": "Undo toast when unnamed item restored" },
+
+  "namedItemRestored": "\"{name}\" restored to your list",
+  "@namedItemRestored": {
+    "description": "Undo toast when named item restored",
+    "placeholders": { "name": { "type": "String" } }
+  },
+
+  "oneItemRestored": "1 item restored",
+  "@oneItemRestored": { "description": "Undo toast when 1 item restored" },
+
+  "itemsRestored": "{count} items restored",
+  "@itemsRestored": {
+    "description": "Undo toast when multiple items restored",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "restore": "Restore",
+  "@restore": { "description": "Restore button tooltip" },
+
+  "unnamedItem": "(unnamed)",
+  "@unnamedItem": { "description": "Fallback label for unnamed item" },
+
+  "deletedTimeAgo": "Deleted {time}",
+  "@deletedTimeAgo": {
+    "description": "Relative deletion timestamp",
+    "placeholders": { "time": { "type": "String" } }
+  },
+
+  "justNow": "just now",
+  "@justNow": { "description": "Relative time: just now" },
+
+  "minutesAgo": "{count} min ago",
+  "@minutesAgo": {
+    "description": "Relative time: minutes ago",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "hoursAgo": "{count} h ago",
+  "@hoursAgo": {
+    "description": "Relative time: hours ago",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "oneDayAgo": "1 day ago",
+  "@oneDayAgo": { "description": "Relative time: 1 day ago" },
+
+  "daysAgo": "{count} days ago",
+  "@daysAgo": {
+    "description": "Relative time: days ago",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "oneDayLeft": "1 day left",
+  "@oneDayLeft": { "description": "Retention countdown: 1 day left" },
+
+  "daysLeft": "{count} days left",
+  "@daysLeft": {
+    "description": "Retention countdown: days left",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "hoursLeft": "{count} h left",
+  "@hoursLeft": {
+    "description": "Retention countdown: hours left",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "lessThanHourLeft": "less than an hour left",
+  "@lessThanHourLeft": { "description": "Retention countdown: less than an hour left" },
+
+  "setQuantityAndUnit": "Set Quantity & Unit",
+  "@setQuantityAndUnit": { "description": "Quantity picker dialog title" },
+
+  "unit": "Unit",
+  "@unit": { "description": "Unit dropdown label" },
+
+  "none": "None",
+  "@none": { "description": "No unit selected option" },
+
+  "ok": "OK",
+  "@ok": { "description": "OK button label" },
+
+  "changeCategory": "Change category",
+  "@changeCategory": { "description": "Category picker dialog title" },
+
+  "bulkImportGroceries": "Bulk Import Groceries",
+  "@bulkImportGroceries": { "description": "Bulk import dialog title" },
+
+  "bulkImportHint": "e.g.\n2 cartons milk\n1.5 kg apples\n2 cloves garlic\n500g minced meat",
+  "@bulkImportHint": { "description": "Bulk import text field hint" },
+
+  "next": "Next",
+  "@next": { "description": "Next button label" },
+
+  "reviewItems": "Review Items",
+  "@reviewItems": { "description": "Bulk import confirmation dialog title" },
+
+  "addAll": "Add All",
+  "@addAll": { "description": "Add all items button label" },
+
+  "editItem": "Edit Item",
+  "@editItem": { "description": "Edit shopping item dialog title" },
+
+  "itemName": "Name",
+  "@itemName": { "description": "Item name field label" },
+
+  "itemNameRequired": "Please enter an item name",
+  "@itemNameRequired": { "description": "Validation error when item name is empty" },
+
+  "noteOptional": "Note (optional)",
+  "@noteOptional": { "description": "Optional note field label" },
+
+  "noteHint": "e.g., organic, brand, etc.",
+  "@noteHint": { "description": "Hint for item note field" },
+
+  "category": "Category",
+  "@category": { "description": "Category field label" },
+
+  "quantity": "Quantity",
+  "@quantity": { "description": "Quantity field label" },
+
+  "save": "Save",
+  "@save": { "description": "Save button label" },
+
+  "uncheckAll": "Uncheck all",
+  "@uncheckAll": { "description": "Uncheck all completed items action" },
+
+  "oneItemUnchecked": "1 item unchecked",
+  "@oneItemUnchecked": { "description": "Undo toast when 1 completed item is unchecked" },
+
+  "itemsUnchecked": "{count} items unchecked",
+  "@itemsUnchecked": {
+    "description": "Undo toast when multiple completed items are unchecked",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "shareList": "Share List",
+  "@shareList": { "description": "Share shopping list menu item" },
+
+  "importRecipe": "Import Recipe",
+  "@importRecipe": { "description": "Button or dialog title to import a recipe from a URL" },
+
+  "recipeUrlHint": "Paste a recipe link (e.g. ah.nl, jumbo.com, ...)",
+  "@recipeUrlHint": { "description": "Hint text for recipe URL input" },
+
+  "fetchRecipe": "Fetch Recipe",
+  "@fetchRecipe": { "description": "Button label to fetch and parse recipe URL" },
+
+  "fetchingRecipe": "Fetching recipe...",
+  "@fetchingRecipe": { "description": "Loading label while fetching recipe webpage" },
+
+  "recipeTitleLabel": "Recipe name",
+  "@recipeTitleLabel": { "description": "Label for recipe title field" },
+
+  "servingsCount": "{count} servings",
+  "@servingsCount": {
+    "description": "Servings count label",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "addRecipe": "Add Recipe",
+  "@addRecipe": { "description": "Confirm button to add recipe and ingredients to shopping list" },
+
+  "recipesSectionTitle": "Recipes",
+  "@recipesSectionTitle": { "description": "Section header for recipe parent containers" },
+
+  "openRecipeLink": "Open recipe",
+  "@openRecipeLink": { "description": "Tooltip for button to open original recipe URL" },
+
+  "recipeIngredientsProgress": "{checked}/{total}",
+  "@recipeIngredientsProgress": {
+    "description": "Checked out of total ingredients counter",
+    "placeholders": {
+      "checked": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+
+  "recipeDeleted": "{name} deleted",
+  "@recipeDeleted": {
+    "description": "Undo toast message when a recipe container is deleted",
+    "placeholders": { "name": { "type": "String" } }
+  },
+
+  "recipeImportFailed": "Could not import recipe: {error}",
+  "@recipeImportFailed": {
+    "description": "Error message when recipe import fails",
+    "placeholders": { "error": { "type": "String" } }
+  },
+
+  "selectAllIngredients": "Select all",
+  "@selectAllIngredients": { "description": "Select all ingredients toggle" },
+
+  "pasteIngredientsManually": "Paste ingredients manually",
+  "@pasteIngredientsManually": { "description": "Fallback button when recipe URL returns 403 or fails" },
+
+  "pasteIngredientsHint": "Paste the recipe's ingredients here, one per line",
+  "@pasteIngredientsHint": { "description": "Hint for manual ingredient paste field" },
+
+  "parseIngredients": "Continue",
+  "@parseIngredients": { "description": "Button to parse manually pasted ingredients" },
+
+  "extractRecipe": "Extract Recipe",
+  "@extractRecipe": { "description": "Button in WebView extractor to parse the loaded recipe page" },
+
+  "openInWebView": "Open in browser view",
+  "@openInWebView": { "description": "Button to open recipe URL in in-app WebView" },
+
+  "allNotificationsTitle": "All Notifications",
+  "@allNotificationsTitle": { "description": "Master switch for all notifications" },
+
+  "allNotificationsSubtitle": "Enable or pause all reminders and digests",
+  "@allNotificationsSubtitle": { "description": "Subtitle for master notifications switch" },
+
+  "morningBriefing": "Morning Briefing",
+  "@morningBriefing": { "description": "Morning briefing time picker label" },
+
+  "eveningCheckIn": "Evening Check-in",
+  "@eveningCheckIn": { "description": "Evening check-in time picker label" },
+
+  "appChannels": "App Channels",
+  "@appChannels": { "description": "Expandable section title for per-domain notification channels" },
+
+  "notifTasksDigestTitle": "Tasks — Morning Digest",
+  "@notifTasksDigestTitle": { "description": "Toggle title for morning task digest" },
+
+  "notifTasksDigestSubtitle": "Daily count of tasks due today",
+  "@notifTasksDigestSubtitle": { "description": "Toggle subtitle for morning task digest" },
+
+  "notifTasksRemindersTitle": "Tasks — Individual Reminders",
+  "@notifTasksRemindersTitle": { "description": "Toggle title for per-task reminders" },
+
+  "notifTasksRemindersSubtitle": "Alerts for tasks with a specific reminder time",
+  "@notifTasksRemindersSubtitle": { "description": "Toggle subtitle for per-task reminders" },
+
+  "notifTasksPileupTitle": "Tasks — Pile-up Auto-Balance Nudge",
+  "@notifTasksPileupTitle": { "description": "Toggle title for evening pile-up nudge" },
+
+  "notifTasksPileupSubtitle": "Evening prompt to spread unfinished tasks when overwhelmed",
+  "@notifTasksPileupSubtitle": { "description": "Toggle subtitle for evening pile-up nudge" },
+
+  "notifMedicationsTitle": "Medications",
+  "@notifMedicationsTitle": { "description": "Toggle title for medication notifications" },
+
+  "notifMedicationsSubtitle": "Scheduled daytime and evening dose reminders",
+  "@notifMedicationsSubtitle": { "description": "Toggle subtitle for medication notifications" },
+
+  "notifHouseholdTitle": "Household Updates",
+  "@notifHouseholdTitle": { "description": "Toggle title for household activity notifications" },
+
+  "notifHouseholdSubtitle": "Shared list and chore updates from household members",
+  "@notifHouseholdSubtitle": { "description": "Toggle subtitle for household activity notifications" },
+
+  "pinShoppingList": "Pin to home screen",
+  "@pinShoppingList": { "description": "Overflow action to pin Shopping List launcher shortcut" },
+
+  "pinToHomeScreen": "Pin to home screen",
+  "@pinToHomeScreen": { "description": "Action label to pin a shortcut onto the device home screen" },
+
+  "shortcutPinRequested": "Shortcut pin prompt opened",
+  "@shortcutPinRequested": { "description": "Confirmation snackbar after requesting a pinned shortcut" },
+
+  "shareActionTitle": "Add shared content to HouseKeepr",
+  "@shareActionTitle": { "description": "Bottom sheet title for inbound ACTION_SEND share intent" },
+
+  "shareToShoppingList": "Add to Shopping List",
+  "@shareToShoppingList": { "description": "Share chooser option for adding item(s) to Shopping List" },
+
+  "shareImportRecipe": "Import Recipe",
+  "@shareImportRecipe": { "description": "Share chooser option for importing recipe URL" },
+
+  "shareCreateTask": "Create Task",
+  "@shareCreateTask": { "description": "Share chooser option for creating a Task" }
 }

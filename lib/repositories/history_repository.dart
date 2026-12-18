@@ -15,10 +15,8 @@ class HistoryRepository {
   }
 
   Future<void> saveAll(List<CompletionRecord> records) async {
-    // store each record under its id
-    for (final r in records) {
-      await _box.put(r.id, r.toMap());
-    }
+    if (records.isEmpty) return;
+    await _box.putAll({for (final r in records) r.id: r.toMap()});
   }
 
   Future<void> add(CompletionRecord r) async {
