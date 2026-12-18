@@ -1594,11 +1594,8 @@ try {
 
         Start-Sleep -Seconds 1
 
-        # $flutterBuildArgs = @(
-        #     "build", "appbundle", "--release", "--split-debug-info=./debug_info", "--dart-define-from-file=.env"#, "--obfuscate"
-        # )
         $flutterBuildArgs = @(
-            "build", "appbundle", "--release", "--dart-define-from-file=.env", "--no-validate-deferred-components"
+            "build", "appbundle", "--release", "--obfuscate", "--split-debug-info=./debug_info", "--dart-define-from-file=.env", "--no-validate-deferred-components"
         )
         $null = Invoke-StepWithSpinner -Title "Building release App Bundle" -StepKey "build_appbundle" -FilePath "flutter" -ArgumentList $flutterBuildArgs
     }

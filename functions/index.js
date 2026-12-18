@@ -48,6 +48,11 @@ exports.joinHouseholdByInviteCode = functions.https.onCall(async (data, context)
         throw new functions.https.HttpsError("not-found", "Invite code is no longer valid.");
       }
 
+      const expiresAt = householdData.inviteCodeExpiresAt;
+      if (expiresAt && typeof expiresAt.toMillis === "function" && expiresAt.toMillis() <= Date.now()) {
+        throw new functions.https.HttpsError("failed-precondition", "Invite code has expired.");
+      }
+
       const userSnapshot = await transaction.get(userRef);
       const previousHouseholdId = userSnapshot.exists ? userSnapshot.data()?.householdId : null;
       let prevHouseholdRef = null;
@@ -139,6 +144,16 @@ exports.onGroceryListUpdate = onDocumentWritten(
       data: {
         action: "update_shopping_list",
         type: "shopping_update",
+      },
+      apns: {
+        headers: {
+          "apns-priority": "5",
+        },
+        payload: {
+          aps: {
+            "content-available": 1,
+          },
+        },
       },
       topic: `household_${householdId}`
     };
