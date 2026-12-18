@@ -11,6 +11,7 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../cubits/user_cubit.dart';
+import '../../../../generated/app_localizations.dart';
 import '../../../../services/profile_apis.dart';
 import '../../../common/widgets/assignee_avatar.dart';
 import '../../../common/widgets/simple_cropper.dart';
@@ -259,26 +260,27 @@ class _ProfilePageState extends State<ProfilePage> {
 
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Account'),
-        content: const Text(
-          'Are you sure you want to permanently delete your account and all associated data? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
+      builder: (context) {
+        final l10n = AppLocalizations.of(context);
+        return AlertDialog(
+          title: Text(l10n.deleteAccount),
+          content: Text(l10n.deleteAccountConfirm),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.cancel),
             ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.delete),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirm != true) return;
@@ -353,9 +355,10 @@ class _ProfilePageState extends State<ProfilePage> {
               ? const Color(0xFFFFFFFF)
               : const Color(0xFF1F1F1F))
         : scheme.onSurface;
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profile'),
+        title: Text(l10n.profile),
         backgroundColor: color,
         foregroundColor: onColor,
       ),
@@ -403,13 +406,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 onPressed: _saving ? null : _pickAndUploadPhoto,
                 icon: const Icon(Icons.photo_camera),
-                label: const Text('Change photo'),
+                label: Text(l10n.changePhoto),
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: _nameCtrl,
                 decoration: InputDecoration(
-                  labelText: 'Display name',
+                  labelText: l10n.displayName,
                   labelStyle: theme.textTheme.bodyMedium?.copyWith(
                     color: color ?? scheme.onSurfaceVariant,
                   ),
@@ -494,7 +497,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 onPressed: _saving ? null : _saveProfile,
                 child: _saving
                     ? const CircularProgressIndicator()
-                    : const Text('Save'),
+                    : Text(l10n.save),
               ),
               const SizedBox(height: 32),
               OutlinedButton.icon(
@@ -507,7 +510,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 onPressed: _saving ? null : _deleteAccount,
                 icon: const Icon(Icons.delete_forever),
-                label: const Text('Delete Account'),
+                label: Text(l10n.deleteAccount),
               ),
             ],
           ),
@@ -535,7 +538,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final selected = await showDialog<Color>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Select your personal color'),
+        title: Text(AppLocalizations.of(context).selectPersonalColor),
         content: Wrap(
           spacing: 8,
           runSpacing: 8,

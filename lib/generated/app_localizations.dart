@@ -1117,6 +1117,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Crop photo'**
   String get cropPhoto;
+
+  /// Button to pick a new profile photo
+  ///
+  /// In en, this message translates to:
+  /// **'Change photo'**
+  String get changePhoto;
+
+  /// Text field label for user display name
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get displayName;
+
+  /// Button and dialog title to permanently delete user account
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Account'**
+  String get deleteAccount;
+
+  /// Confirmation message before deleting user account
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to permanently delete your account and all associated data? This action cannot be undone.'**
+  String get deleteAccountConfirm;
+
+  /// Generic delete button label
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// Dialog title for choosing a personal accent color
+  ///
+  /// In en, this message translates to:
+  /// **'Select your personal color'**
+  String get selectPersonalColor;
+
+  /// AppBar title for the household info screen
+  ///
+  /// In en, this message translates to:
+  /// **'About household'**
+  String get aboutHousehold;
+
+  /// Household member count label
+  ///
+  /// In en, this message translates to:
+  /// **'Members: {count}'**
+  String membersCount(int count);
+
+  /// Heading above the household member list
+  ///
+  /// In en, this message translates to:
+  /// **'Member list:'**
+  String get memberList;
+
+  /// Household creation date label
+  ///
+  /// In en, this message translates to:
+  /// **'Created: {date}'**
+  String createdDate(String date);
+
+  /// Prefix label before household invite code
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code: '**
+  String get inviteCodeLabel;
+
+  /// Tooltip for copy invite code button
+  ///
+  /// In en, this message translates to:
+  /// **'Copy invite code'**
+  String get copyInviteCode;
+
+  /// Snackbar shown after copying invite code
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code copied'**
+  String get inviteCodeCopied;
+
+  /// Button label to share household invite link
+  ///
+  /// In en, this message translates to:
+  /// **'Share invite'**
+  String get shareInvite;
+
+  /// Error snackbar when share sheet fails to open
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to open share dialog'**
+  String get shareDialogFailed;
+
+  /// Hint text below household invite QR code
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this QR from the Join screen to accept the invite'**
+  String get scanQrHint;
+
+  /// Fallback text when household has no invite code
+  ///
+  /// In en, this message translates to:
+  /// **'No invite code available for this household.'**
+  String get noInviteCodeAvailable;
+
+  /// Button label to reload data
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get refresh;
 }
 
 class _AppLocalizationsDelegate

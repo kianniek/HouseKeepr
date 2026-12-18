@@ -579,5 +579,65 @@
   "@select": { "description": "Confirm/select button label in pickers" },
 
   "cropPhoto": "Crop photo",
-  "@cropPhoto": { "description": "AppBar title on the photo cropper screen" }
+  "@cropPhoto": { "description": "AppBar title on the photo cropper screen" },
+
+  "changePhoto": "Change photo",
+  "@changePhoto": { "description": "Button to pick a new profile photo" },
+
+  "displayName": "Display name",
+  "@displayName": { "description": "Text field label for user display name" },
+
+  "deleteAccount": "Delete Account",
+  "@deleteAccount": { "description": "Button and dialog title to permanently delete user account" },
+
+  "deleteAccountConfirm": "Are you sure you want to permanently delete your account and all associated data? This action cannot be undone.",
+  "@deleteAccountConfirm": { "description": "Confirmation message before deleting user account" },
+
+  "delete": "Delete",
+  "@delete": { "description": "Generic delete button label" },
+
+  "selectPersonalColor": "Select your personal color",
+  "@selectPersonalColor": { "description": "Dialog title for choosing a personal accent color" },
+
+  "aboutHousehold": "About household",
+  "@aboutHousehold": { "description": "AppBar title for the household info screen" },
+
+  "membersCount": "Members: {count}",
+  "@membersCount": {
+    "description": "Household member count label",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "memberList": "Member list:",
+  "@memberList": { "description": "Heading above the household member list" },
+
+  "createdDate": "Created: {date}",
+  "@createdDate": {
+    "description": "Household creation date label",
+    "placeholders": { "date": { "type": "String" } }
+  },
+
+  "inviteCodeLabel": "Invite code: ",
+  "@inviteCodeLabel": { "description": "Prefix label before household invite code" },
+
+  "copyInviteCode": "Copy invite code",
+  "@copyInviteCode": { "description": "Tooltip for copy invite code button" },
+
+  "inviteCodeCopied": "Invite code copied",
+  "@inviteCodeCopied": { "description": "Snackbar shown after copying invite code" },
+
+  "shareInvite": "Share invite",
+  "@shareInvite": { "description": "Button label to share household invite link" },
+
+  "shareDialogFailed": "Failed to open share dialog",
+  "@shareDialogFailed": { "description": "Error snackbar when share sheet fails to open" },
+
+  "scanQrHint": "Scan this QR from the Join screen to accept the invite",
+  "@scanQrHint": { "description": "Hint text below household invite QR code" },
+
+  "noInviteCodeAvailable": "No invite code available for this household.",
+  "@noInviteCodeAvailable": { "description": "Fallback text when household has no invite code" },
+
+  "refresh": "Refresh",
+  "@refresh": { "description": "Button label to reload data" }
 }

@@ -575,4 +575,65 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cropPhoto => 'Crop photo';
+
+  @override
+  String get changePhoto => 'Change photo';
+
+  @override
+  String get displayName => 'Display name';
+
+  @override
+  String get deleteAccount => 'Delete Account';
+
+  @override
+  String get deleteAccountConfirm =>
+      'Are you sure you want to permanently delete your account and all associated data? This action cannot be undone.';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get selectPersonalColor => 'Select your personal color';
+
+  @override
+  String get aboutHousehold => 'About household';
+
+  @override
+  String membersCount(int count) {
+    return 'Members: $count';
+  }
+
+  @override
+  String get memberList => 'Member list:';
+
+  @override
+  String createdDate(String date) {
+    return 'Created: $date';
+  }
+
+  @override
+  String get inviteCodeLabel => 'Invite code: ';
+
+  @override
+  String get copyInviteCode => 'Copy invite code';
+
+  @override
+  String get inviteCodeCopied => 'Invite code copied';
+
+  @override
+  String get shareInvite => 'Share invite';
+
+  @override
+  String get shareDialogFailed => 'Failed to open share dialog';
+
+  @override
+  String get scanQrHint =>
+      'Scan this QR from the Join screen to accept the invite';
+
+  @override
+  String get noInviteCodeAvailable =>
+      'No invite code available for this household.';
+
+  @override
+  String get refresh => 'Refresh';
 }

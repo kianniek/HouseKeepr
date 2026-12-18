@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../generated/app_localizations.dart';
+
 class AboutHouseholdPage extends StatefulWidget {
   const AboutHouseholdPage({super.key});
 
@@ -166,13 +168,16 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
             children: [
               const Icon(Icons.group),
               const SizedBox(width: 8),
-              Text('Members: $memberCount'),
+              Text(AppLocalizations.of(context).membersCount(memberCount)),
             ],
           ),
           const SizedBox(height: 8),
           if (_members != null) ...[
             const SizedBox(height: 8),
-            Text('Member list:', style: Theme.of(context).textTheme.bodyLarge),
+            Text(
+              AppLocalizations.of(context).memberList,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
             const SizedBox(height: 8),
             // show each member with avatar if available
             ListView.separated(
@@ -199,7 +204,7 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
             children: [
               const Icon(Icons.calendar_today),
               const SizedBox(width: 8),
-              Text('Created: $createdStr'),
+              Text(AppLocalizations.of(context).createdDate(createdStr)),
             ],
           ),
           const SizedBox(height: 16),
@@ -209,7 +214,7 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
             // Invite code with copy button
             Row(
               children: [
-                const Text('Invite code: '),
+                Text(AppLocalizations.of(context).inviteCodeLabel),
                 Expanded(
                   child: SelectableText(
                     inviteCode,
@@ -219,12 +224,16 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Copy invite code',
+                  tooltip: AppLocalizations.of(context).copyInviteCode,
                   icon: const Icon(Icons.copy),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: inviteCode));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Invite code copied')),
+                      SnackBar(
+                        content: Text(
+                          AppLocalizations.of(context).inviteCodeCopied,
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -257,7 +266,7 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
             Center(
               child: ElevatedButton.icon(
                 icon: const Icon(Icons.share),
-                label: const Text('Share invite'),
+                label: Text(AppLocalizations.of(context).shareInvite),
                 onPressed: () {
                   final link = Uri.https('housekeepr.app', '/join', {
                     'code': inviteCode,
@@ -273,8 +282,10 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
                     );
                   } catch (_) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Failed to open share dialog'),
+                      SnackBar(
+                        content: Text(
+                          AppLocalizations.of(context).shareDialogFailed,
+                        ),
                       ),
                     );
                   }
@@ -282,20 +293,16 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
               ),
             ),
             const SizedBox(height: 8),
-            Center(
-              child: Text(
-                'Scan this QR from the Join screen to accept the invite',
-              ),
-            ),
+            Center(child: Text(AppLocalizations.of(context).scanQrHint)),
           ] else ...[
             const SizedBox(height: 8),
-            Text('No invite code available for this household.'),
+            Text(AppLocalizations.of(context).noInviteCodeAvailable),
           ],
           const SizedBox(height: 24),
           ElevatedButton.icon(
             onPressed: _loadHousehold,
             icon: const Icon(Icons.refresh),
-            label: const Text('Refresh'),
+            label: Text(AppLocalizations.of(context).refresh),
           ),
         ],
       ),
@@ -305,7 +312,7 @@ class _AboutHouseholdPageState extends State<AboutHouseholdPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('About household')),
+      appBar: AppBar(title: Text(AppLocalizations.of(context).aboutHousehold)),
       body: _buildBody(),
     );
   }

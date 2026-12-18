@@ -575,4 +575,65 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get cropPhoto => 'Foto bijsnijden';
+
+  @override
+  String get changePhoto => 'Foto wijzigen';
+
+  @override
+  String get displayName => 'Weergavenaam';
+
+  @override
+  String get deleteAccount => 'Account verwijderen';
+
+  @override
+  String get deleteAccountConfirm =>
+      'Weet je zeker dat je je account en alle bijbehorende gegevens permanent wilt verwijderen? Dit kan niet ongedaan worden gemaakt.';
+
+  @override
+  String get delete => 'Verwijderen';
+
+  @override
+  String get selectPersonalColor => 'Kies je persoonlijke kleur';
+
+  @override
+  String get aboutHousehold => 'Over huishouden';
+
+  @override
+  String membersCount(int count) {
+    return 'Leden: $count';
+  }
+
+  @override
+  String get memberList => 'Ledenlijst:';
+
+  @override
+  String createdDate(String date) {
+    return 'Aangemaakt: $date';
+  }
+
+  @override
+  String get inviteCodeLabel => 'Uitnodigingscode: ';
+
+  @override
+  String get copyInviteCode => 'Uitnodigingscode kopiëren';
+
+  @override
+  String get inviteCodeCopied => 'Uitnodigingscode gekopieerd';
+
+  @override
+  String get shareInvite => 'Uitnodiging delen';
+
+  @override
+  String get shareDialogFailed => 'Delen mislukt';
+
+  @override
+  String get scanQrHint =>
+      'Scan deze QR-code op het scherm Deelnemen om de uitnodiging te accepteren';
+
+  @override
+  String get noInviteCodeAvailable =>
+      'Geen uitnodigingscode beschikbaar voor dit huishouden.';
+
+  @override
+  String get refresh => 'Vernieuwen';
 }
