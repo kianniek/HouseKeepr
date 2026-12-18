@@ -42,6 +42,7 @@ service cloud.firestore {
                       request.auth.uid == resource.data.createdBy
                       || (
                         request.resource.data.get('inviteCode', null) == resource.data.get('inviteCode', null)
+                        && request.resource.data.members.hasOnly(resource.data.members)
                         && request.resource.data.members.hasAll(resource.data.members.removeAll([request.auth.uid]))
                       )
                     );
@@ -57,8 +58,7 @@ service cloud.firestore {
       // household document's members array. Use `get()` to read the parent
       // household document and verify the caller is a member.
       match /{subCollection=**} {
-        allow read, write: if isSignedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/households/$(homeId)).data.members;
+        allow read, write: if isSignedIn() && isHouseholdMember(homeId);
       }
     }
 

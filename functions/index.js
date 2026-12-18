@@ -110,8 +110,10 @@ exports.deleteUserAccount = functions.https.onCall(async (data, context) => {
         members: admin.firestore.FieldValue.arrayRemove(uid),
       });
     }
-    batch.delete(firestore.collection("users").doc(uid));
     await batch.commit();
+
+    // Recursively delete users/{uid} and any nested subcollections (e.g., groceries, tasks).
+    await firestore.recursiveDelete(firestore.collection("users").doc(uid));
 
     try {
       await admin.storage().bucket().file(`users/${uid}/profile.jpg`).delete();
