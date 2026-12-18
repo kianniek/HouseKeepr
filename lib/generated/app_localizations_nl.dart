@@ -545,4 +545,34 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get shareCreateTask => 'Taak aanmaken';
+
+  @override
+  String get welcomeToHouseKeepr => 'Welkom bij HouseKeepr';
+
+  @override
+  String get signInWithGoogle => 'Inloggen met Google';
+
+  @override
+  String get themeModeSystem => 'Systeem';
+
+  @override
+  String get themeModeLight => 'Licht';
+
+  @override
+  String get themeModeDark => 'Donker';
+
+  @override
+  String get pickCustomColor => 'Kies aangepaste kleur';
+
+  @override
+  String get chooseColor => 'Kies kleur';
+
+  @override
+  String get chooseLayerColor => 'Kies laagkleur';
+
+  @override
+  String get select => 'Selecteren';
+
+  @override
+  String get cropPhoto => 'Foto bijsnijden';
 }

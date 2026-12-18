@@ -220,9 +220,11 @@ class _HouseholdAppState extends State<HouseholdApp> {
     final pillSummary = await medicationRepo.getWidgetSummary(DateTime.now());
     await WidgetService.instance.updateMedicationWidget(pillSummary);
 
-    FirebaseMessagingService.instance.init(
-      shoppingCubit: shoppingCubit,
-      householdId: widget.householdId,
+    unawaited(
+      FirebaseMessagingService.instance.init(
+        shoppingCubit: shoppingCubit,
+        householdId: widget.householdId,
+      ),
     );
 
     final remoteTask = FirestoreTaskRepository(

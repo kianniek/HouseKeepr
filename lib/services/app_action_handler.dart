@@ -352,12 +352,14 @@ class AppActionHandler {
         final rawLine = plan.lines.isNotEmpty ? plan.lines.first : trimmed;
         final parsed = GroceryParser.parseLine(rawLine);
         if (parsed.name.isEmpty) return;
-        context.read<ShoppingCubit>().addItem(
-          parsed.name,
-          note: parsed.note,
-          quantity: parsed.hasExplicitQuantity ? parsed.quantity : null,
-          unit: parsed.hasExplicitQuantity ? parsed.unit : null,
-          category: parsed.category,
+        unawaited(
+          context.read<ShoppingCubit>().addItem(
+            parsed.name,
+            note: parsed.note,
+            quantity: parsed.hasExplicitQuantity ? parsed.quantity : null,
+            unit: parsed.hasExplicitQuantity ? parsed.unit : null,
+            category: parsed.category,
+          ),
         );
         AppHaptics.instance.confirm();
         ScaffoldMessenger.of(context).showSnackBar(

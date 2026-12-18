@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:hive/hive.dart';
@@ -96,7 +97,7 @@ class LocalHealthDataStore implements HealthDataStore {
         await _registerCollectionForModule(moduleId, name);
         return box;
       } finally {
-        _openingBoxes.remove(name);
+        unawaited(_openingBoxes.remove(name));
       }
     }();
     _openingBoxes[name] = openFuture;

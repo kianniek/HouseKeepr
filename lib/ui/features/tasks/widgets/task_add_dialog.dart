@@ -1,5 +1,3 @@
-// ignore_for_file: use_build_context_synchronously
-
 import 'dart:developer';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -77,9 +75,7 @@ Future<void> showTaskAddEditDialog(
     }
   }
 
-  // Calling showModalBottomSheet after awaiting potential async work above can
-  // trigger `use_build_context_synchronously` analyzer warnings. The builder
-  // receives the provided context intentionally; it's safe in this flow.
+  if (!context.mounted) return;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

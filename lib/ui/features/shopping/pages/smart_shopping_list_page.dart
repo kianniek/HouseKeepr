@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -437,13 +439,13 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                 return PopupMenuButton(
                   onSelected: (value) async {
                     if (value == 'clear') {
-                      _clearCheckedWithUndo(context);
+                      unawaited(_clearCheckedWithUndo(context));
                     } else if (value == 'share') {
                       _shareList(context, state);
                     } else if (value == 'recentlyDeleted') {
                       _openRecentlyDeleted(context);
                     } else if (value == 'addProduct') {
-                      _openAddProductDialog(context);
+                      unawaited(_openAddProductDialog(context));
                     } else if (value == 'pin') {
                       await _pinShoppingShortcut(context);
                     } else if (value == 'mode') {
@@ -1225,10 +1227,12 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
             currentUnit: ing.unit,
           );
           if (newQtyUnit != null && context.mounted) {
-            context.read<ShoppingCubit>().updateQuantityAndUnit(
-              ing.id,
-              newQtyUnit.$1,
-              newQtyUnit.$2,
+            unawaited(
+              context.read<ShoppingCubit>().updateQuantityAndUnit(
+                ing.id,
+                newQtyUnit.$1,
+                newQtyUnit.$2,
+              ),
             );
           }
         },
@@ -1249,10 +1253,12 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
           currentUnit: item.unit,
         );
         if (newQtyUnit != null && context.mounted) {
-          context.read<ShoppingCubit>().updateQuantityAndUnit(
-            item.id,
-            newQtyUnit.$1,
-            newQtyUnit.$2,
+          unawaited(
+            context.read<ShoppingCubit>().updateQuantityAndUnit(
+              item.id,
+              newQtyUnit.$1,
+              newQtyUnit.$2,
+            ),
           );
         }
       },
@@ -1400,10 +1406,12 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                   currentUnit: item.unit,
                 );
                 if (newQtyUnit != null && context.mounted) {
-                  context.read<ShoppingCubit>().updateQuantityAndUnit(
-                    item.id,
-                    newQtyUnit.$1,
-                    newQtyUnit.$2,
+                  unawaited(
+                    context.read<ShoppingCubit>().updateQuantityAndUnit(
+                      item.id,
+                      newQtyUnit.$1,
+                      newQtyUnit.$2,
+                    ),
                   );
                 }
               },

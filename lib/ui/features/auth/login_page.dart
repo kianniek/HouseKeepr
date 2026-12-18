@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../generated/app_localizations.dart';
+
 class LoginPage extends StatefulWidget {
   final dynamic auth;
   final dynamic googleSignIn;
@@ -42,6 +44,7 @@ class _LoginPageState extends State<LoginPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final textTheme = theme.textTheme;
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: Column(
         children: [
@@ -50,11 +53,11 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text('Welcome to HouseKeepr'),
+                  Text(l10n.welcomeToHouseKeepr),
                   const SizedBox(height: 32),
                   ElevatedButton.icon(
                     icon: const Icon(Icons.login),
-                    label: const Text('Sign in with Google'),
+                    label: Text(l10n.signInWithGoogle),
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(220, 48),
                       textStyle: textTheme.titleMedium?.copyWith(fontSize: 18),

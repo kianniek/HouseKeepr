@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -106,7 +108,7 @@ class _AssigneeAvatarState extends State<AssigneeAvatar> {
           _cache[uid] = entry;
           return entry;
         } finally {
-          _inFlight.remove(uid);
+          unawaited(_inFlight.remove(uid));
         }
       });
 

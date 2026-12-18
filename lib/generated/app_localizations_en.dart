@@ -545,4 +545,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareCreateTask => 'Create Task';
+
+  @override
+  String get welcomeToHouseKeepr => 'Welcome to HouseKeepr';
+
+  @override
+  String get signInWithGoogle => 'Sign in with Google';
+
+  @override
+  String get themeModeSystem => 'System';
+
+  @override
+  String get themeModeLight => 'Light';
+
+  @override
+  String get themeModeDark => 'Dark';
+
+  @override
+  String get pickCustomColor => 'Pick custom color';
+
+  @override
+  String get chooseColor => 'Choose Color';
+
+  @override
+  String get chooseLayerColor => 'Choose Layer Color';
+
+  @override
+  String get select => 'Select';
+
+  @override
+  String get cropPhoto => 'Crop photo';
 }

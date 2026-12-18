@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -81,7 +81,6 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!mounted) return;
     // Optionally crop on non-web platforms using our SimpleCropper
     Uint8List? croppedBytes;
-    String? path = picked.path;
     if (!kIsWeb && widget.apis.useCropper) {
       // open simple cropper which returns bytes
       final bytes = await navigator.push(
@@ -98,10 +97,12 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!mounted) return;
     // Show modal progress
     setState(() => _saving = true);
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      ),
     );
     try {
       final uid = widget.user.uid;
@@ -151,7 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
         );
       } else {
         // no crop and not web: read file and compress
-        final fileBytes = await File(path!).readAsBytes();
+        final fileBytes = await picked.readAsBytes() as Uint8List;
         if (!mounted) return;
         final encoded = await compute(_resizeAndEncodeJpeg, fileBytes);
         if (!mounted) return;
@@ -212,10 +213,12 @@ class _ProfilePageState extends State<ProfilePage> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final navigator = Navigator.of(context);
     setState(() => _saving = true);
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      ),
     );
     try {
       await widget.user.updateProfile(
@@ -224,8 +227,7 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       await widget.apis.firestore.collection('users').doc(widget.user.uid).set({
         'displayName': name,
-        // ignore: deprecated_member_use
-        if (_selectedColor != null) 'personalColor': _selectedColor!.value,
+        if (_selectedColor != null) 'personalColor': _selectedColor!.toARGB32(),
       }, merge: true);
       await widget.user.reload();
       AssigneeAvatar.updateCache(
@@ -283,10 +285,12 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!mounted) return;
 
     setState(() => _saving = true);
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      ),
     );
 
     try {

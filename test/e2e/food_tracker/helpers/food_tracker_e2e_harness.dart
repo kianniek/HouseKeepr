@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_keepr/health_keepr.dart';
+import 'package:housekeepr/generated/app_localizations.dart';
 import 'package:housekeepr/ui/common/widgets/simple_cropper.dart';
 import 'package:housekeepr/ui/features/tools/pages/tools_library_page.dart';
 import 'package:image/image.dart' as img;
@@ -363,6 +364,8 @@ Future<Uint8List?> pumpSimpleCropperAndConfirm(
 
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(
@@ -429,6 +432,8 @@ Future<Uint8List?> pumpSimpleCropperAndCancel(
 
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(

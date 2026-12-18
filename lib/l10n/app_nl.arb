@@ -211,5 +211,15 @@
   "shareActionTitle": "Gedeelde inhoud toevoegen aan HouseKeepr",
   "shareToShoppingList": "Toevoegen aan boodschappenlijst",
   "shareImportRecipe": "Recept importeren",
-  "shareCreateTask": "Taak aanmaken"
+  "shareCreateTask": "Taak aanmaken",
+  "welcomeToHouseKeepr": "Welkom bij HouseKeepr",
+  "signInWithGoogle": "Inloggen met Google",
+  "themeModeSystem": "Systeem",
+  "themeModeLight": "Licht",
+  "themeModeDark": "Donker",
+  "pickCustomColor": "Kies aangepaste kleur",
+  "chooseColor": "Kies kleur",
+  "chooseLayerColor": "Kies laagkleur",
+  "select": "Selecteren",
+  "cropPhoto": "Foto bijsnijden"
 }

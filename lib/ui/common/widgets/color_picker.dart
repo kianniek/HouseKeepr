@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
+import '../../../generated/app_localizations.dart';
+
 Future<Color?> showColorPicker(
   BuildContext context, {
   required Color color,
@@ -10,8 +12,9 @@ Future<Color?> showColorPicker(
   return showDialog<Color>(
     context: context,
     builder: (BuildContext context) {
+      final l10n = AppLocalizations.of(context);
       return AlertDialog(
-        title: const Text('Choose Color'),
+        title: Text(l10n.chooseColor),
         content: SingleChildScrollView(
           child: ColorPicker(
             pickerColor: tempColor,
@@ -26,11 +29,11 @@ Future<Color?> showColorPicker(
         ),
         actions: <Widget>[
           TextButton(
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
             onPressed: () => Navigator.of(context).pop(null),
           ),
           ElevatedButton(
-            child: const Text('Select'),
+            child: Text(l10n.select),
             onPressed: () => Navigator.of(context).pop(tempColor),
           ),
         ],
@@ -49,8 +52,9 @@ Future<Color?> showRestrictedColorPicker(
   return showDialog<Color>(
     context: context,
     builder: (BuildContext context) {
+      final l10n = AppLocalizations.of(context);
       return AlertDialog(
-        title: const Text('Choose Layer Color'),
+        title: Text(l10n.chooseLayerColor),
         content: SingleChildScrollView(
           child: BlockPicker(
             pickerColor: tempColor,
@@ -62,11 +66,11 @@ Future<Color?> showRestrictedColorPicker(
         ),
         actions: <Widget>[
           TextButton(
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
             onPressed: () => Navigator.of(context).pop(null),
           ),
           ElevatedButton(
-            child: const Text('Select'),
+            child: Text(l10n.select),
             onPressed: () => Navigator.of(context).pop(tempColor),
           ),
         ],

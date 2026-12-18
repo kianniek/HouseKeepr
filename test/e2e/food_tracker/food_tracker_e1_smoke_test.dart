@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:housekeepr/generated/app_localizations.dart';
 import 'package:housekeepr/ui/common/widgets/simple_cropper.dart';
 import 'package:image/image.dart' as img;
 
@@ -114,7 +115,11 @@ void main() {
         final plateFile = createTempPlatePng(width: 64, height: 64);
 
         await tester.pumpWidget(
-          MaterialApp(home: SimpleCropper(imagePath: plateFile.path)),
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: SimpleCropper(imagePath: plateFile.path),
+          ),
         );
         await tester.pump();
         await tester.runAsync(

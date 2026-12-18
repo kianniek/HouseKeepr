@@ -1057,6 +1057,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create Task'**
   String get shareCreateTask;
+
+  /// Greeting shown on the sign-in screen
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to HouseKeepr'**
+  String get welcomeToHouseKeepr;
+
+  /// Button label for Google Sign-In
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Google'**
+  String get signInWithGoogle;
+
+  /// Segmented button label for system theme mode
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystem;
+
+  /// Segmented button label for light theme mode
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// Segmented button label for dark theme mode
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeModeDark;
+
+  /// Tooltip for custom theme color picker button
+  ///
+  /// In en, this message translates to:
+  /// **'Pick custom color'**
+  String get pickCustomColor;
+
+  /// Dialog title for choosing a color
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Color'**
+  String get chooseColor;
+
+  /// Dialog title for choosing a layer color
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Layer Color'**
+  String get chooseLayerColor;
+
+  /// Confirm/select button label in pickers
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get select;
+
+  /// AppBar title on the photo cropper screen
+  ///
+  /// In en, this message translates to:
+  /// **'Crop photo'**
+  String get cropPhoto;
 }
 
 class _AppLocalizationsDelegate

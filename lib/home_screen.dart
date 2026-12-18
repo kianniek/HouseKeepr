@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:housekeepr/ui/features/dashboard/dashboard_page.dart';
@@ -191,7 +191,11 @@ class HomeScreenState extends State<HomeScreen> {
     if (_updateChecked) return;
     _updateChecked = true;
 
-    if (kIsWeb || !Platform.isAndroid || !kReleaseMode) return;
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        !kReleaseMode) {
+      return;
+    }
 
     try {
       final info = await InAppUpdate.checkForUpdate();

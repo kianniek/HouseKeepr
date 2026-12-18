@@ -41,21 +41,27 @@ class ThemePickerSheet extends StatelessWidget {
                   child: SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<ThemeMode>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: ThemeMode.system,
-                          icon: Icon(Icons.brightness_auto_outlined),
-                          label: Text('System'),
+                          icon: const Icon(Icons.brightness_auto_outlined),
+                          label: Text(
+                            AppLocalizations.of(context).themeModeSystem,
+                          ),
                         ),
                         ButtonSegment(
                           value: ThemeMode.light,
-                          icon: Icon(Icons.light_mode_outlined),
-                          label: Text('Light'),
+                          icon: const Icon(Icons.light_mode_outlined),
+                          label: Text(
+                            AppLocalizations.of(context).themeModeLight,
+                          ),
                         ),
                         ButtonSegment(
                           value: ThemeMode.dark,
-                          icon: Icon(Icons.dark_mode_outlined),
-                          label: Text('Dark'),
+                          icon: const Icon(Icons.dark_mode_outlined),
+                          label: Text(
+                            AppLocalizations.of(context).themeModeDark,
+                          ),
                         ),
                       ],
                       selected: {controller.themeMode},
@@ -105,7 +111,9 @@ class ThemePickerSheet extends StatelessWidget {
                                 children: [
                                   IconButton(
                                     icon: const Icon(Icons.colorize_outlined),
-                                    tooltip: 'Pick custom color',
+                                    tooltip: AppLocalizations.of(
+                                      context,
+                                    ).pickCustomColor,
                                     onPressed: () async {
                                       final picked = await showColorPicker(
                                         context,

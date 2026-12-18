@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -177,11 +178,13 @@ class _ExerciseAnimationViewState extends State<ExerciseAnimationView> {
     );
     _videoController = vc;
 
-    stillFuture.then((bytes) {
-      if (mounted && widget.exerciseId == requestedId && bytes != null) {
-        setState(() => _stillBytes = bytes);
-      }
-    });
+    unawaited(
+      stillFuture.then((bytes) {
+        if (mounted && widget.exerciseId == requestedId && bytes != null) {
+          setState(() => _stillBytes = bytes);
+        }
+      }),
+    );
 
     try {
       await vc.initialize();

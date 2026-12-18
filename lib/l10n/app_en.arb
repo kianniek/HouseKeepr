@@ -549,5 +549,35 @@
   "@shareImportRecipe": { "description": "Share chooser option for importing recipe URL" },
 
   "shareCreateTask": "Create Task",
-  "@shareCreateTask": { "description": "Share chooser option for creating a Task" }
+  "@shareCreateTask": { "description": "Share chooser option for creating a Task" },
+
+  "welcomeToHouseKeepr": "Welcome to HouseKeepr",
+  "@welcomeToHouseKeepr": { "description": "Greeting shown on the sign-in screen" },
+
+  "signInWithGoogle": "Sign in with Google",
+  "@signInWithGoogle": { "description": "Button label for Google Sign-In" },
+
+  "themeModeSystem": "System",
+  "@themeModeSystem": { "description": "Segmented button label for system theme mode" },
+
+  "themeModeLight": "Light",
+  "@themeModeLight": { "description": "Segmented button label for light theme mode" },
+
+  "themeModeDark": "Dark",
+  "@themeModeDark": { "description": "Segmented button label for dark theme mode" },
+
+  "pickCustomColor": "Pick custom color",
+  "@pickCustomColor": { "description": "Tooltip for custom theme color picker button" },
+
+  "chooseColor": "Choose Color",
+  "@chooseColor": { "description": "Dialog title for choosing a color" },
+
+  "chooseLayerColor": "Choose Layer Color",
+  "@chooseLayerColor": { "description": "Dialog title for choosing a layer color" },
+
+  "select": "Select",
+  "@select": { "description": "Confirm/select button label in pickers" },
+
+  "cropPhoto": "Crop photo",
+  "@cropPhoto": { "description": "AppBar title on the photo cropper screen" }
 }

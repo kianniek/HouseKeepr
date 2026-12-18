@@ -1409,6 +1409,8 @@ class _FakeLiveNotificationService extends OpenGymLiveNotificationService {
   Future<void> openLiveUpdateSettings() async {
     openSettingsCalls++;
   }
+
+  Future<void> close() => actionController.close();
 }
 
 class _MemoryHealthDataStore implements HealthDataStore {

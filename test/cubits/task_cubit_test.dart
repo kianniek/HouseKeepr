@@ -46,17 +46,17 @@ void main() {
       when(() => mockRepo.deleteTasks(any())).thenAnswer((_) async {});
     });
 
-    test('initial state is correct', () {
+    test('initial state is correct', () async {
       final cubit = TaskCubit(mockRepo, settings: mockSettings);
       expect(cubit.state, TaskState.initial());
-      cubit.close();
+      await cubit.close();
     });
 
     test('emits loaded tasks on initialization', () async {
       final cubit = TaskCubit(mockRepo, settings: mockSettings);
       await cubit.initializationFuture;
       expect(cubit.state.tasks, isEmpty);
-      cubit.close();
+      await cubit.close();
     });
 
     test(
@@ -71,7 +71,7 @@ void main() {
         expect(cubit.state.tasks.first.title, 'Test Task');
         verify(() => mockRepo.upsertTask(any())).called(1);
         verifyNever(() => mockRepo.saveTasks(any()));
-        cubit.close();
+        await cubit.close();
       },
     );
 
@@ -87,7 +87,7 @@ void main() {
       expect(cubit.state.tasks.length, 2);
       verify(() => mockRepo.upsertTasks(any())).called(1);
       verifyNever(() => mockRepo.saveTasks(any()));
-      cubit.close();
+      await cubit.close();
     });
 
     test('TaskState.props includes hasMore', () {

@@ -1266,9 +1266,11 @@ class OpenGymController extends ChangeNotifier {
     );
 
     await _repository.saveWorkout(completed);
-    _soundService.playWorkoutFinish(
-      soundEnabled: _preferences.soundEnabled,
-      hapticsEnabled: _preferences.hapticsEnabled,
+    unawaited(
+      _soundService.playWorkoutFinish(
+        soundEnabled: _preferences.soundEnabled,
+        hapticsEnabled: _preferences.hapticsEnabled,
+      ),
     );
     _history = <WorkoutLog>[completed, ..._history];
 

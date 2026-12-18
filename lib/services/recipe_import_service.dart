@@ -1,11 +1,13 @@
 import 'dart:convert';
-import 'dart:io' show InternetAddress, InternetAddressType;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../core/grocery_parser.dart';
+import 'recipe_host_guard_stub.dart'
+    if (dart.library.io) 'recipe_host_guard_io.dart'
+    as host_guard;
 
 class ImportedRecipe extends Equatable {
   final String title;
@@ -99,33 +101,40 @@ class RecipeImportService {
         normalized.endsWith('.local')) {
       return true;
     }
-    final ip = InternetAddress.tryParse(normalized);
-    if (ip != null) {
-      return isDisallowedAddress(ip);
+    final stripped = normalized.startsWith('[') && normalized.endsWith(']')
+        ? normalized.substring(1, normalized.length - 1)
+        : normalized;
+    try {
+      final ipv4 = Uri.parseIPv4Address(stripped);
+      return isDisallowedIpBytes(ipv4);
+    } on FormatException {
+      // Not IPv4; try IPv6 below.
     }
-    return false;
+    try {
+      final ipv6 = Uri.parseIPv6Address(stripped);
+      return isDisallowedIpBytes(ipv6);
+    } on FormatException {
+      return false;
+    }
   }
 
   @visibleForTesting
-  static bool isDisallowedAddress(InternetAddress ip) {
-    if (ip.isLoopback || ip.isLinkLocal || ip.isMulticast) return true;
-    if (ip.type == InternetAddressType.IPv4) {
-      final b = ip.rawAddress;
-      if (b.length == 4) {
-        if (b[0] == 0) return true; // 0.0.0.0/8
-        if (b[0] == 10) return true; // 10.0.0.0/8
-        if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return true; // CGNAT
-        if (b[0] == 127) return true; // 127.0.0.0/8
-        if (b[0] == 169 && b[1] == 254) return true; // 169.254.0.0/16
-        if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true; // 172.16/12
-        if (b[0] == 192 && b[1] == 168) return true; // 192.168.0.0/16
-      }
-    } else if (ip.type == InternetAddressType.IPv6) {
-      final b = ip.rawAddress;
-      if (b.length == 16) {
-        if ((b[0] & 0xfe) == 0xfc) return true; // fc00::/7 ULA
-        if (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) return true; // fe80::/10
-      }
+  static bool isDisallowedIpBytes(List<int> b) {
+    if (b.length == 4) {
+      if (b[0] == 0) return true; // 0.0.0.0/8
+      if (b[0] == 10) return true; // 10.0.0.0/8
+      if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return true; // CGNAT
+      if (b[0] == 127) return true; // 127.0.0.0/8 loopback
+      if (b[0] == 169 && b[1] == 254) return true; // 169.254.0.0/16 link-local
+      if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true; // 172.16/12
+      if (b[0] == 192 && b[1] == 168) return true; // 192.168.0.0/16
+      if (b[0] >= 224) return true; // multicast / reserved
+    } else if (b.length == 16) {
+      final isAllZero = b.take(15).every((v) => v == 0);
+      if (isAllZero && (b[15] == 0 || b[15] == 1)) return true; // :: / ::1
+      if ((b[0] & 0xfe) == 0xfc) return true; // fc00::/7 ULA
+      if (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) return true; // fe80::/10
+      if (b[0] == 0xff) return true; // ff00::/8 multicast
     }
     return false;
   }
@@ -139,14 +148,9 @@ class RecipeImportService {
     }
     if (kIsWeb || !performDnsLookup) return;
     try {
-      final addrs = await InternetAddress.lookup(uri.host);
-      if (addrs.isEmpty || addrs.any(isDisallowedAddress)) {
-        throw const RecipeFetchException(
-          'Blocked recipe URL resolving to private/local address.',
-        );
-      }
-    } on RecipeFetchException {
-      rethrow;
+      await host_guard.lookupAndValidateHost(uri.host, isDisallowedIpBytes);
+    } on FormatException catch (e) {
+      throw RecipeFetchException(e.message);
     } catch (e) {
       throw RecipeFetchException('Failed to resolve recipe host: $e');
     }

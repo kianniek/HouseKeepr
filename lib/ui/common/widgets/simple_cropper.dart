@@ -1,8 +1,12 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+
+import '../../../generated/app_localizations.dart';
+import 'platform_image_stub.dart'
+    if (dart.library.io) 'platform_image_io.dart'
+    as platform_image;
 
 class SimpleCropper extends StatefulWidget {
   final String imagePath;
@@ -29,7 +33,7 @@ class _SimpleCropperState extends State<SimpleCropper> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Crop photo')),
+      appBar: AppBar(title: Text(AppLocalizations.of(context).cropPhoto)),
       body: Center(
         child: Container(
           width: 320,
@@ -57,7 +61,9 @@ class _SimpleCropperState extends State<SimpleCropper> {
                           height: 320,
                           child: FittedBox(
                             fit: BoxFit.cover,
-                            child: Image.file(File(widget.imagePath)),
+                            child: platform_image.buildLocalFileImage(
+                              widget.imagePath,
+                            ),
                           ),
                         ),
                       ),

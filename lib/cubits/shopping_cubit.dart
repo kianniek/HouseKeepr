@@ -983,7 +983,7 @@ class ShoppingCubit extends Cubit<ShoppingState> {
     // We'll trust the repository to handle order saving if we save all items?
     // Or we explicitly save order.
     // GroceryRepository has updateOrder.
-    _repository.updateOrder(items.map((e) => e.id).toList());
+    unawaited(_repository.updateOrder(items.map((e) => e.id).toList()));
 
     emit(state.copyWith(items: items));
   }
