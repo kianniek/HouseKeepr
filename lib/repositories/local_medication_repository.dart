@@ -90,11 +90,33 @@ class LocalMedicationRepository {
     await _saveMedicationsList(updated);
   }
 
-  /// Delete a medication by ID.
+  /// Delete a medication by ID and remove its dose records.
   Future<void> deleteMedication(String id) async {
     final list = await getMedications();
     final updated = list.where((m) => m.id != id).toList();
     await _saveMedicationsList(updated);
+
+    final prefs = await _preferences;
+    final jsonStr = prefs.getString(_kDoseRecordsKey);
+    if (jsonStr != null && jsonStr.isNotEmpty) {
+      try {
+        final decoded = json.decode(jsonStr);
+        if (decoded is Map) {
+          final rawMap = Map<String, dynamic>.from(decoded);
+          rawMap.removeWhere((_, v) {
+            if (v is Map) {
+              return v['medicationId'] == id;
+            }
+            return false;
+          });
+          await prefs.setString(_kDoseRecordsKey, json.encode(rawMap));
+        }
+      } catch (e) {
+        debugPrint(
+          'LocalMedicationRepository.deleteMedication dose cleanup error: $e',
+        );
+      }
+    }
   }
 
   /// Set the active status of a medication.
@@ -140,9 +162,17 @@ class LocalMedicationRepository {
   }) async {
     final prefs = await _preferences;
     final jsonStr = prefs.getString(_kDoseRecordsKey);
-    final Map<String, dynamic> rawMap = jsonStr != null && jsonStr.isNotEmpty
-        ? json.decode(jsonStr)
-        : {};
+    Map<String, dynamic> rawMap = {};
+    if (jsonStr != null && jsonStr.isNotEmpty) {
+      try {
+        final decoded = json.decode(jsonStr);
+        if (decoded is Map) {
+          rawMap = Map<String, dynamic>.from(decoded);
+        }
+      } catch (e) {
+        debugPrint('LocalMedicationRepository.recordDoseStatus error: $e');
+      }
+    }
 
     if (status == DoseStatus.pending) {
       // Removing the record treats it as pending (default state)
@@ -210,16 +240,39 @@ class LocalMedicationRepository {
   }) async {
     final doses = await getDosesForDate(date);
     final slotDoses = doses.where((d) => d.slot == slot).toList();
-    final dateKey = Medication.dateToKey(date);
+    if (slotDoses.isEmpty) return;
 
-    for (final dose in slotDoses) {
-      await recordDoseStatus(
-        doseId: dose.id,
-        medicationId: dose.medicationId,
-        dateKey: dateKey,
-        status: status,
-      );
+    final dateKey = Medication.dateToKey(date);
+    final prefs = await _preferences;
+    final jsonStr = prefs.getString(_kDoseRecordsKey);
+    Map<String, dynamic> rawMap = {};
+    if (jsonStr != null && jsonStr.isNotEmpty) {
+      try {
+        final decoded = json.decode(jsonStr);
+        if (decoded is Map) {
+          rawMap = Map<String, dynamic>.from(decoded);
+        }
+      } catch (e) {
+        debugPrint('LocalMedicationRepository.setSlotDosesStatus error: $e');
+      }
     }
+
+    final now = DateTime.now();
+    for (final dose in slotDoses) {
+      if (status == DoseStatus.pending) {
+        rawMap.remove(dose.id);
+      } else {
+        rawMap[dose.id] = DoseRecord(
+          doseId: dose.id,
+          medicationId: dose.medicationId,
+          dateKey: dateKey,
+          status: status,
+          timestamp: now,
+        ).toMap();
+      }
+    }
+
+    await prefs.setString(_kDoseRecordsKey, json.encode(rawMap));
   }
 
   /// Toggle an individual dose between taken and pending (or set explicit status).

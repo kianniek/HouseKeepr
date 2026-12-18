@@ -101,9 +101,9 @@ class SettingsRepository {
   TimeOfDay notificationStart() {
     final raw = prefs.getString(_kNotificationStart) ?? '07:00';
     final parts = raw.split(':');
-    final h = int.tryParse(parts[0]) ?? 7;
-    final m = int.tryParse(parts.elementAt(1)) ?? 0;
-    return TimeOfDay(hour: h, minute: m);
+    final h = (parts.isNotEmpty ? int.tryParse(parts[0]) : null) ?? 7;
+    final m = (parts.length >= 2 ? int.tryParse(parts[1]) : null) ?? 0;
+    return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
   }
 
   Future<void> setNotificationStart(TimeOfDay t) async {
@@ -115,9 +115,9 @@ class SettingsRepository {
   TimeOfDay notificationEnd() {
     final raw = prefs.getString(_kNotificationEnd) ?? '17:00';
     final parts = raw.split(':');
-    final h = int.tryParse(parts[0]) ?? 17;
-    final m = int.tryParse(parts.elementAt(1)) ?? 0;
-    return TimeOfDay(hour: h, minute: m);
+    final h = (parts.isNotEmpty ? int.tryParse(parts[0]) : null) ?? 17;
+    final m = (parts.length >= 2 ? int.tryParse(parts[1]) : null) ?? 0;
+    return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
   }
 
   Future<void> setNotificationEnd(TimeOfDay t) async {

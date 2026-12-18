@@ -21,7 +21,10 @@ class GroceryRepository {
     // Sort by checking order meta if needed, or just let Cubit sort.
     // Ideally we preserve some order.
     if (_meta.containsKey('order')) {
-      final order = List<String>.from(_meta.get('order'));
+      final rawOrder = _meta.get('order');
+      final order = rawOrder is List
+          ? rawOrder.whereType<String>().toList()
+          : <String>[];
       final map = {for (var i in items) i.id: i};
       final sorted = <GroceryItem>[];
       for (final id in order) {
@@ -40,7 +43,7 @@ class GroceryRepository {
 
   Future<void> saveItem(GroceryItem item) async {
     await _box.put(item.id, item.toMap());
-    await _updateOrder();
+    await _updateOrder(addId: item.id);
   }
 
   Future<void> deleteItem(String id) async {
@@ -61,20 +64,30 @@ class GroceryRepository {
     await _meta.put('order', order);
   }
 
-  Future<void> _updateOrder({String? removeId, List<String>? newOrder}) async {
+  Future<void> _updateOrder({
+    String? addId,
+    String? removeId,
+    List<String>? newOrder,
+  }) async {
     if (newOrder != null) {
       await _meta.put('order', newOrder);
       return;
     }
 
-    // If just modifying one item, we might not need to reorder unless it's new
-    // But maintaining order ensures consistency.
-    // For now, let's just make sure the ID list is consistent with box keys.
-    final currentOrder =
-        _meta.get('order', defaultValue: <String>[])?.cast<String>() ?? [];
+    final rawOrder = _meta.get('order');
+    final currentOrder = rawOrder is List
+        ? rawOrder.whereType<String>().toList()
+        : <String>[];
 
+    var changed = false;
+    if (addId != null && !currentOrder.contains(addId)) {
+      currentOrder.add(addId);
+      changed = true;
+    }
     if (removeId != null) {
-      currentOrder.remove(removeId);
+      changed = currentOrder.remove(removeId) || changed;
+    }
+    if (changed) {
       await _meta.put('order', currentOrder);
     }
   }

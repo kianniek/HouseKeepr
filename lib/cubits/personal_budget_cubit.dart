@@ -15,6 +15,8 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   static const _electricityKey = 'pb_electricity';
   static const _waterKey = 'pb_water';
 
+  bool _isDirty = false;
+
   PersonalBudgetCubit() : super(PersonalBudgetState.initial()) {
     _loadState();
   }
@@ -22,6 +24,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   Future<void> _loadState() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (isClosed || _isDirty) return;
 
       final salary = prefs.getDouble(_salaryKey);
       final fixedCosts = prefs.getDouble(_fixedCostsKey);
@@ -35,6 +38,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
       final electricity = prefs.getDouble(_electricityKey);
       final water = prefs.getDouble(_waterKey);
 
+      if (isClosed || _isDirty) return;
       emit(
         state.copyWith(
           salary: salary,
@@ -56,6 +60,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateSalary(double value) async {
+    _isDirty = true;
     emit(state.copyWith(salary: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -64,6 +69,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateFixedCosts(double value) async {
+    _isDirty = true;
     emit(state.copyWith(fixedCosts: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -72,6 +78,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateHouseholdExpenses(double value) async {
+    _isDirty = true;
     emit(state.copyWith(householdExpenses: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -80,6 +87,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateHouseholdMembers(int value) async {
+    _isDirty = true;
     emit(state.copyWith(householdMembers: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -103,6 +111,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateRent(double value) async {
+    _isDirty = true;
     emit(state.copyWith(rent: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -112,6 +121,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateServices(double value) async {
+    _isDirty = true;
     emit(state.copyWith(services: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -121,6 +131,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateInsurance(double value) async {
+    _isDirty = true;
     emit(state.copyWith(insurance: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -130,6 +141,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateInternet(double value) async {
+    _isDirty = true;
     emit(state.copyWith(internet: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -139,6 +151,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateElectricity(double value) async {
+    _isDirty = true;
     emit(state.copyWith(electricity: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -148,6 +161,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateWater(double value) async {
+    _isDirty = true;
     emit(state.copyWith(water: value));
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -157,6 +171,7 @@ class PersonalBudgetCubit extends Cubit<PersonalBudgetState> {
   }
 
   Future<void> updateFormula(String formula) async {
+    _isDirty = true;
     emit(state.copyWith(formula: formula));
     try {
       final prefs = await SharedPreferences.getInstance();

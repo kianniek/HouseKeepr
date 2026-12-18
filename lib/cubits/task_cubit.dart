@@ -477,23 +477,41 @@ class TaskCubit extends Cubit<TaskState> {
 
   void subscribeToTasksStream(Stream<QuerySnapshot> tasksStream) {
     _tasksSubscription?.cancel();
-    _tasksSubscription = tasksStream.listen((snapshot) async {
-      try {
-        final items = snapshot.docs
-            .map((d) => Task.fromMap(d.data() as Map<String, dynamic>))
-            .toList();
+    _tasksSubscription = tasksStream.listen(
+      (snapshot) async {
+        try {
+          final items = <Task>[];
+          for (final d in snapshot.docs) {
+            try {
+              final data = d.data();
+              if (data is Map) {
+                final map = Map<String, dynamic>.from(data);
+                map['id'] ??= d.id;
+                items.add(Task.fromMap(map));
+              }
+            } catch (e) {
+              debugPrint('Failed to parse task ${d.id}: $e');
+            }
+          }
 
-        // Apply pendinng deletes filter here too just in case
-        final filtered = items
-            .where((t) => !_pendingDeletes.contains(t.id))
-            .toList();
-        _pendingDeletes.removeWhere((id) => !items.any((t) => t.id == id));
+          // Apply pending deletes filter here too just in case
+          final filtered = items
+              .where((t) => !_pendingDeletes.contains(t.id))
+              .toList();
+          _pendingDeletes.removeWhere((id) => !items.any((t) => t.id == id));
 
-        await repo.saveTasks(filtered);
-        emit(state.copyWith(tasks: filtered));
-        await _syncNotifications(filtered, debounce: true);
-      } catch (_) {}
-    });
+          await repo.saveTasks(filtered);
+          if (isClosed) return;
+          emit(state.copyWith(tasks: filtered));
+          await _syncNotifications(filtered, debounce: true);
+        } catch (e) {
+          debugPrint('subscribeToTasksStream error: $e');
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        debugPrint('Tasks stream error: $error');
+      },
+    );
   }
 
   @override

@@ -72,7 +72,7 @@ class HomeScreenState extends State<HomeScreen> {
   bool _updateChecked = false;
   int _currentIndex = 0;
   String? _cachedHouseholdId;
-  bool _useFloatingNav = false;
+  bool _useFloatingNav = true;
   SharedPreferences? _prefs;
   late List<Widget> _pages;
 
@@ -84,6 +84,7 @@ class HomeScreenState extends State<HomeScreen> {
     HomeScreen.floatingNavNotifier.addListener(_onFloatingNavChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _checkForUpdates();
       if (_cachedHouseholdId == null) {
         _loadHouseholdId();
@@ -96,24 +97,38 @@ class HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.householdId != oldWidget.householdId &&
+        widget.householdId != _cachedHouseholdId) {
+      _cachedHouseholdId = widget.householdId;
+      _rebuildPages();
+    }
+  }
+
   Future<void> _warmUpData() async {
-    final taskCubit = context.read<TaskCubit>();
-    final shoppingCubit = context.read<ShoppingCubit>();
+    try {
+      final taskCubit = context.read<TaskCubit>();
+      final shoppingCubit = context.read<ShoppingCubit>();
 
-    final taskInit = taskCubit.initializationFuture;
-    if (taskInit != null) {
-      await taskInit;
-    }
+      final taskInit = taskCubit.initializationFuture;
+      if (taskInit != null) {
+        await taskInit;
+      }
 
-    final shoppingInit = shoppingCubit.initializationFuture;
-    if (shoppingInit != null) {
-      await shoppingInit;
-    }
+      final shoppingInit = shoppingCubit.initializationFuture;
+      if (shoppingInit != null) {
+        await shoppingInit;
+      }
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (taskCubit.state.hasMore) {
-      await taskCubit.loadMore();
+      if (taskCubit.state.hasMore) {
+        await taskCubit.loadMore();
+      }
+    } catch (e) {
+      debugPrint('Warm up data failed: $e');
     }
   }
 
@@ -134,16 +149,20 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadHouseholdId() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
 
-    final svc = HouseholdService(FirebaseFirestore.instance);
-    final householdId = await svc.findHouseholdForUser(user.uid);
-    if (mounted) {
-      setState(() {
-        _cachedHouseholdId = householdId;
-        _rebuildPages();
-      });
+      final svc = HouseholdService(FirebaseFirestore.instance);
+      final householdId = await svc.findHouseholdForUser(user.uid);
+      if (mounted) {
+        setState(() {
+          _cachedHouseholdId = householdId;
+          _rebuildPages();
+        });
+      }
+    } catch (e) {
+      debugPrint('Failed to load household ID: $e');
     }
   }
 
@@ -220,6 +239,7 @@ class HomeScreenState extends State<HomeScreen> {
   Future<void> _loadLastTab() async {
     try {
       _prefs ??= await SharedPreferences.getInstance();
+      if (!mounted) return;
       final idx = _prefs?.getInt('last_home_tab');
       if (idx != null && idx >= 0 && idx < HomeTab.values.length) {
         setState(() => _currentIndex = idx);

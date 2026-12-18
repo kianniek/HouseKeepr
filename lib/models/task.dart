@@ -127,66 +127,98 @@ class Task extends Equatable {
     this.inactiveUntil,
   }) : initialPriority = initialPriority ?? priority;
 
+  static const Object _unset = Object();
+
   Task copyWith({
     String? id,
     String? title,
-    String? description,
-    String? assignedToId,
-    String? assignedToName,
+    Object? description = _unset,
+    Object? assignedToId = _unset,
+    Object? assignedToName = _unset,
     List<SubTask>? subTasks,
     TaskPriority? priority,
     bool? completed,
-    String? photoPath,
-    DateTime? deadline,
-    String? room,
+    Object? photoPath = _unset,
+    Object? deadline = _unset,
+    Object? room = _unset,
     bool? isRepeating,
-    String? repeatRule,
-    List<int>? repeatDays,
-    List<String>? completedDates,
+    Object? repeatRule = _unset,
+    Object? repeatDays = _unset,
+    Object? completedDates = _unset,
     bool? isHouseholdTask,
-    String? householdId,
+    Object? householdId = _unset,
     bool? reminderEnabled,
-    int? reminderOffsetMinutes,
+    Object? reminderOffsetMinutes = _unset,
     SyncStatus? syncStatus,
-    String? lastSyncError,
-    DateTime? lastSyncedAt,
-    int? localVersion,
-    int? serverVersion,
+    Object? lastSyncError = _unset,
+    Object? lastSyncedAt = _unset,
+    Object? localVersion = _unset,
+    Object? serverVersion = _unset,
     bool? isRetrying,
     bool? archived,
     TaskPriority? initialPriority,
     int? putOffCount,
-    DateTime? inactiveUntil,
+    Object? inactiveUntil = _unset,
   }) => Task(
     id: id ?? this.id,
     title: title ?? this.title,
-    description: description ?? this.description,
-    assignedToId: assignedToId ?? this.assignedToId,
-    assignedToName: assignedToName ?? this.assignedToName,
+    description: identical(description, _unset)
+        ? this.description
+        : description as String?,
+    assignedToId: identical(assignedToId, _unset)
+        ? this.assignedToId
+        : assignedToId as String?,
+    assignedToName: identical(assignedToName, _unset)
+        ? this.assignedToName
+        : assignedToName as String?,
     subTasks: subTasks ?? this.subTasks,
     priority: priority ?? this.priority,
     completed: completed ?? this.completed,
-    photoPath: photoPath ?? this.photoPath,
-    deadline: deadline ?? this.deadline,
-    room: room ?? this.room,
+    photoPath: identical(photoPath, _unset)
+        ? this.photoPath
+        : photoPath as String?,
+    deadline: identical(deadline, _unset)
+        ? this.deadline
+        : deadline as DateTime?,
+    room: identical(room, _unset) ? this.room : room as String?,
     isRepeating: isRepeating ?? this.isRepeating,
-    repeatRule: repeatRule ?? this.repeatRule,
-    repeatDays: repeatDays ?? this.repeatDays,
-    completedDates: completedDates ?? this.completedDates,
+    repeatRule: identical(repeatRule, _unset)
+        ? this.repeatRule
+        : repeatRule as String?,
+    repeatDays: identical(repeatDays, _unset)
+        ? this.repeatDays
+        : repeatDays as List<int>?,
+    completedDates: identical(completedDates, _unset)
+        ? this.completedDates
+        : completedDates as List<String>?,
     isHouseholdTask: isHouseholdTask ?? this.isHouseholdTask,
-    householdId: householdId ?? this.householdId,
+    householdId: identical(householdId, _unset)
+        ? this.householdId
+        : householdId as String?,
     syncStatus: syncStatus ?? this.syncStatus,
-    lastSyncError: lastSyncError ?? this.lastSyncError,
-    lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
-    localVersion: localVersion ?? this.localVersion,
-    serverVersion: serverVersion ?? this.serverVersion,
+    lastSyncError: identical(lastSyncError, _unset)
+        ? this.lastSyncError
+        : lastSyncError as String?,
+    lastSyncedAt: identical(lastSyncedAt, _unset)
+        ? this.lastSyncedAt
+        : lastSyncedAt as DateTime?,
+    localVersion: identical(localVersion, _unset)
+        ? this.localVersion
+        : localVersion as int?,
+    serverVersion: identical(serverVersion, _unset)
+        ? this.serverVersion
+        : serverVersion as int?,
     isRetrying: isRetrying ?? this.isRetrying,
     archived: archived ?? this.archived,
     initialPriority: initialPriority ?? this.initialPriority,
     putOffCount: putOffCount ?? this.putOffCount,
-    inactiveUntil: inactiveUntil ?? this.inactiveUntil,
+    inactiveUntil: identical(inactiveUntil, _unset)
+        ? this.inactiveUntil
+        : inactiveUntil as DateTime?,
     reminderEnabled: reminderEnabled ?? this.reminderEnabled,
-    reminderOffsetMinutes: reminderOffsetMinutes ?? this.reminderOffsetMinutes,
+    reminderOffsetMinutes: identical(reminderOffsetMinutes, _unset)
+        ? this.reminderOffsetMinutes
+        : reminderOffsetMinutes as int?,
   );
 
   Map<String, dynamic> toMap() => {
@@ -360,13 +392,13 @@ class Task extends Equatable {
         if (idx != null && idx >= 0 && idx < TaskPriority.values.length) {
           return TaskPriority.values[idx];
         }
-        final byName = TaskPriority.values.firstWhere(
-          (v) => v.toString().split('.').last.toLowerCase() == p.toLowerCase(),
-          orElse: () => TaskPriority.medium,
-        );
-        return byName;
+        for (final v in TaskPriority.values) {
+          if (v.toString().split('.').last.toLowerCase() == p.toLowerCase()) {
+            return v;
+          }
+        }
       }
-      return TaskPriority.medium;
+      return null;
     }(),
     putOffCount: () {
       final v = map['putOffCount'];

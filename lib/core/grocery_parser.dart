@@ -288,19 +288,65 @@ class GroceryParser {
     return double.tryParse(normalized) ?? 1.0;
   }
 
+  static final _mixedHalfRegex = RegExp(r'(\d+)\s*½');
+  static final _mixedQuarterRegex = RegExp(r'(\d+)\s*¼');
+  static final _mixedThreeQuarterRegex = RegExp(r'(\d+)\s*¾');
+  static final _mixedThirdRegex = RegExp(r'(\d+)\s*⅓');
+  static final _mixedTwoThirdRegex = RegExp(r'(\d+)\s*⅔');
+  static final _mixedEighthRegex = RegExp(r'(\d+)\s*⅛');
+  static final _mixedThreeEighthRegex = RegExp(r'(\d+)\s*⅜');
+  static final _mixedFiveEighthRegex = RegExp(r'(\d+)\s*⅝');
+  static final _mixedSevenEighthRegex = RegExp(r'(\d+)\s*⅞');
+  static final _mixedSlashFractionRegex = RegExp(
+    r'^(\d+)\s+(\d+)\s*/\s*(\d+)\b',
+  );
+  static final _standaloneSlashFractionRegex = RegExp(r'^(\d+)\s*/\s*(\d+)\b');
+  static final _trailingZerosRegex = RegExp(r'\.?0+$');
+
+  static final _garlicCompoundRegex = RegExp(
+    r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?(?:teen|tenen|teentjes?)\s*knoflook$',
+    caseSensitive: false,
+  );
+  static final _garlicReverseRegex = RegExp(
+    r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?knoflook\s*(?:teen|tenen|teentjes?)$',
+    caseSensitive: false,
+  );
+  static final _startWithUnitRegex = RegExp(
+    r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?(' +
+        _unitPattern +
+        r')(?:\b|\s+|$)\s*(?:van\s+|of\s+)?(.*)$',
+    caseSensitive: false,
+  );
+  static final _startQtyOnlyRegex = RegExp(
+    r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?\s*(.*)$',
+    caseSensitive: false,
+  );
+  static final _endWithUnitRegex = RegExp(
+    r'^(.*?)\s+(\d+(?:[\.,]\d+)?)\s*(' + _unitPattern + r')(?:\b|$)$',
+    caseSensitive: false,
+  );
+  static final _endQtyOnlyRegex = RegExp(
+    r'^(.*?)\s+(\d+(?:[\.,]\d+)?)\s*(?:x)?$',
+    caseSensitive: false,
+  );
+  static final _standaloneWordUnitRegex = RegExp(
+    r'^(' + _wordUnitsPattern + r')\s+(?:van\s+|of\s+)?(.*)$',
+    caseSensitive: false,
+  );
+
   static String _normalizeFractions(String input) {
     var s = input;
 
     // Mixed unicode fractions (e.g. "1 ½" -> "1.5")
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*½'), (m) => '${m[1]}.5');
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*¼'), (m) => '${m[1]}.25');
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*¾'), (m) => '${m[1]}.75');
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*⅓'), (m) => '${m[1]}.33');
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*⅔'), (m) => '${m[1]}.67');
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*⅛'), (m) => '${m[1]}.125');
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*⅜'), (m) => '${m[1]}.375');
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*⅝'), (m) => '${m[1]}.625');
-    s = s.replaceAllMapped(RegExp(r'(\d+)\s*⅞'), (m) => '${m[1]}.875');
+    s = s.replaceAllMapped(_mixedHalfRegex, (m) => '${m[1]}.5');
+    s = s.replaceAllMapped(_mixedQuarterRegex, (m) => '${m[1]}.25');
+    s = s.replaceAllMapped(_mixedThreeQuarterRegex, (m) => '${m[1]}.75');
+    s = s.replaceAllMapped(_mixedThirdRegex, (m) => '${m[1]}.33');
+    s = s.replaceAllMapped(_mixedTwoThirdRegex, (m) => '${m[1]}.67');
+    s = s.replaceAllMapped(_mixedEighthRegex, (m) => '${m[1]}.125');
+    s = s.replaceAllMapped(_mixedThreeEighthRegex, (m) => '${m[1]}.375');
+    s = s.replaceAllMapped(_mixedFiveEighthRegex, (m) => '${m[1]}.625');
+    s = s.replaceAllMapped(_mixedSevenEighthRegex, (m) => '${m[1]}.875');
 
     // Standalone unicode fractions
     s = s.replaceAll('½', '0.5');
@@ -314,20 +360,20 @@ class GroceryParser {
     s = s.replaceAll('⅞', '0.875');
 
     // Mixed slash fractions at start (e.g. "1 1/2" -> "1.5")
-    s = s.replaceAllMapped(RegExp(r'^(\d+)\s+(\d+)\s*/\s*(\d+)\b'), (m) {
+    s = s.replaceAllMapped(_mixedSlashFractionRegex, (m) {
       final whole = double.tryParse(m[1]!) ?? 0;
       final num = double.tryParse(m[2]!) ?? 0;
       final den = double.tryParse(m[3]!) ?? 1;
       final val = den != 0 ? whole + (num / den) : whole;
-      return val.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
+      return val.toStringAsFixed(2).replaceAll(_trailingZerosRegex, '');
     });
 
     // Standalone slash fractions at start (e.g. "1/2" -> "0.5")
-    s = s.replaceAllMapped(RegExp(r'^(\d+)\s*/\s*(\d+)\b'), (m) {
+    s = s.replaceAllMapped(_standaloneSlashFractionRegex, (m) {
       final num = double.tryParse(m[1]!) ?? 0;
       final den = double.tryParse(m[2]!) ?? 1;
       final val = den != 0 ? num / den : 0.0;
-      return val.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
+      return val.toStringAsFixed(2).replaceAll(_trailingZerosRegex, '');
     });
 
     return s;
@@ -354,42 +400,14 @@ class GroceryParser {
     var hasExplicitQuantity = true;
 
     // Check compound garlic: "1 teenknoflook", "2 tenen knoflook", "1 knoflookteen"
-    final garlicCompoundMatch = RegExp(
-      r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?(?:teen|tenen|teentjes?)\s*knoflook$',
-      caseSensitive: false,
-    ).firstMatch(processed);
+    final garlicCompoundMatch = _garlicCompoundRegex.firstMatch(processed);
+    final garlicReverseMatch = _garlicReverseRegex.firstMatch(processed);
 
-    final garlicReverseMatch = RegExp(
-      r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?knoflook\s*(?:teen|tenen|teentjes?)$',
-      caseSensitive: false,
-    ).firstMatch(processed);
-
-    final startWithUnitRegex = RegExp(
-      r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?(' +
-          _unitPattern +
-          r')(?:\b|\s+|$)\s*(?:van\s+|of\s+)?(.*)$',
-      caseSensitive: false,
-    );
-
-    final startQtyOnlyRegex = RegExp(
-      r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?\s*(.*)$',
-      caseSensitive: false,
-    );
-
-    final endWithUnitRegex = RegExp(
-      r'^(.*?)\s+(\d+(?:[\.,]\d+)?)\s*(' + _unitPattern + r')(?:\b|$)$',
-      caseSensitive: false,
-    );
-
-    final endQtyOnlyRegex = RegExp(
-      r'^(.*?)\s+(\d+(?:[\.,]\d+)?)\s*(?:x)?$',
-      caseSensitive: false,
-    );
-
-    final standaloneWordUnitRegex = RegExp(
-      r'^(' + _wordUnitsPattern + r')\s+(?:van\s+|of\s+)?(.*)$',
-      caseSensitive: false,
-    );
+    final startWithUnitRegex = _startWithUnitRegex;
+    final startQtyOnlyRegex = _startQtyOnlyRegex;
+    final endWithUnitRegex = _endWithUnitRegex;
+    final endQtyOnlyRegex = _endQtyOnlyRegex;
+    final standaloneWordUnitRegex = _standaloneWordUnitRegex;
 
     if (garlicCompoundMatch != null) {
       qty = _parseNum(garlicCompoundMatch.group(1));

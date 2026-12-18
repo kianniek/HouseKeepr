@@ -37,6 +37,7 @@ class HouseholdAppContent extends StatefulWidget {
 class _HouseholdAppContentState extends State<HouseholdAppContent>
     with WidgetsBindingObserver {
   StreamSubscription? shoppingWidgetSub;
+  Timer? _shoppingWidgetDebounce;
   late MethodChannel widgetActionChannel;
   Timer? _healthConnectSyncTimer;
   bool _processingPendingToggles = false;
@@ -49,7 +50,12 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
     // Listen to ShoppingCubit and push changes to the widget with debounce
     final shoppingCubit = context.read<ShoppingCubit>();
     shoppingWidgetSub = shoppingCubit.stream.listen((state) {
-      WidgetService.instance.updateWidgetImmediate(state.items);
+      _shoppingWidgetDebounce?.cancel();
+      _shoppingWidgetDebounce = Timer(const Duration(milliseconds: 300), () {
+        if (mounted) {
+          WidgetService.instance.updateWidgetImmediate(state.items);
+        }
+      });
     });
 
     // Set up widget action channel
@@ -100,7 +106,9 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
       unawaited(_syncHealthConnect());
     }
 
-    if (mounted) {
+    if (mounted &&
+        (state == AppLifecycleState.resumed ||
+            state == AppLifecycleState.paused)) {
       final items = context.read<ShoppingCubit>().state.items;
       WidgetService.instance.updateWidgetImmediate(items);
     }
@@ -134,6 +142,7 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
 
   @override
   void dispose() {
+    _shoppingWidgetDebounce?.cancel();
     _healthConnectSyncTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     shoppingWidgetSub?.cancel();
