@@ -94,6 +94,14 @@ class OpenGymServerClient {
     Object? body,
   }) async {
     final uri = Uri.parse(url);
+    if (headers != null &&
+        (headers.containsKey('Authorization') ||
+            headers.containsKey('CF-Access-Client-Secret')) &&
+        isPlainHttpRemote(url)) {
+      throw ArgumentError(
+        'Refusing to send credentials over cleartext http:// to a remote server.',
+      );
+    }
     late http.Response response;
     final encodedBody = body != null ? jsonEncode(body) : null;
 

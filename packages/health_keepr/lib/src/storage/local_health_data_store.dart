@@ -33,6 +33,10 @@ class LocalHealthDataStore implements HealthDataStore {
   String? _dbPath;
   bool _initialized = false;
   final Map<String, Box<String>> _openBoxes = <String, Box<String>>{};
+  final Map<String, Future<Box<String>>> _openingBoxes =
+      <String, Future<Box<String>>>{};
+  final Map<String, Set<String>> _manifestCache = <String, Set<String>>{};
+  Future<void> _manifestWriteChain = Future<void>.value();
   Box<String>? _manifestBox;
   Future<void>? _initFuture;
   late final FoodTrackerRepository _foodTrackerRepository =
@@ -41,8 +45,16 @@ class LocalHealthDataStore implements HealthDataStore {
   /// Whether the underlying `health_keepr.db` store has been initialized.
   bool get isInitialized => _initialized;
 
-  Future<void> _ensureInitialized() {
-    return _initFuture ??= _init();
+  Future<void> _ensureInitialized() async {
+    final future = _initFuture ??= _init();
+    try {
+      await future;
+    } catch (_) {
+      if (identical(_initFuture, future)) {
+        _initFuture = null;
+      }
+      rethrow;
+    }
   }
 
   Future<void> _init() async {
@@ -70,23 +82,40 @@ class LocalHealthDataStore implements HealthDataStore {
     if (existing != null && existing.isOpen) {
       return existing;
     }
-    final box = await _backend.openBox(name, _dbPath);
-    _openBoxes[name] = box;
-    await _registerCollectionForModule(moduleId, name);
-    return box;
+    final inFlight = _openingBoxes[name];
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final openFuture = () async {
+      try {
+        final box = await _backend.openBox(name, _dbPath);
+        _openBoxes[name] = box;
+        await _registerCollectionForModule(moduleId, name);
+        return box;
+      } finally {
+        _openingBoxes.remove(name);
+      }
+    }();
+    _openingBoxes[name] = openFuture;
+    return openFuture;
   }
 
   Future<void> _registerCollectionForModule(
     String moduleId,
     String boxName,
-  ) async {
-    final manifest = _manifestBox;
-    if (manifest == null) return;
-    final raw = manifest.get(moduleId);
-    final collections = _decodeManifestSet(raw);
-    if (collections.add(boxName) || (raw != null && collections.length == 1)) {
-      await manifest.put(moduleId, jsonEncode(collections.toList()));
-    }
+  ) {
+    final next = _manifestWriteChain.then((_) async {
+      final manifest = _manifestBox;
+      if (manifest == null) return;
+      final cached = _manifestCache[moduleId] ??
+          _decodeManifestSet(manifest.get(moduleId));
+      _manifestCache[moduleId] = cached;
+      if (cached.add(boxName)) {
+        await manifest.put(moduleId, jsonEncode(cached.toList()));
+      }
+    });
+    _manifestWriteChain = next.catchError((_) {});
+    return next;
   }
 
   Set<String> _decodeManifestSet(String? raw) {

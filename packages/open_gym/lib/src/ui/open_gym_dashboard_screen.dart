@@ -444,7 +444,10 @@ class _HomeTab extends StatelessWidget {
       final now = DateTime.now();
       final date =
           '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      await controller.saveWeighIn(WeighIn.create(date: date, weightKg: w));
+      final weightKg = controller.preferences.usePounds ? w * 0.45359237 : w;
+      await controller.saveWeighIn(
+        WeighIn.create(date: date, weightKg: weightKg),
+      );
     }
   }
 

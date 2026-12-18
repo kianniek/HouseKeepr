@@ -323,6 +323,8 @@ void main() {
         client: webdavClient,
       );
       expect(uploadedBody, contains('open_gym_flutter_backup_v1'));
+      final progId = controller.programmes.first.id;
+      await controller.deleteProgramme(progId);
       final restored = await controller.restoreFromWebDav(
         fileUrl: 'https://dav.example.com/opengym.json',
         username: 'u',

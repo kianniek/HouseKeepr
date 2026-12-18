@@ -68,12 +68,12 @@ class ServerConnectionConfig with HealthRecordMetadata {
     );
   }
 
-  Map<String, dynamic> toJson() => <String, dynamic>{
+  Map<String, dynamic> toJson({bool includeSecrets = true}) => <String, dynamic>{
         ...metadataToJson(),
         'serverUrl': serverUrl,
-        if (authToken != null) 'authToken': authToken,
+        if (includeSecrets && authToken != null) 'authToken': authToken,
         if (cfAccessClientId != null) 'cfAccessClientId': cfAccessClientId,
-        if (cfAccessClientSecret != null)
+        if (includeSecrets && cfAccessClientSecret != null)
           'cfAccessClientSecret': cfAccessClientSecret,
         if (lastSyncedAt != null) 'lastSyncedAt': lastSyncedAt,
         'autoSync': autoSync,

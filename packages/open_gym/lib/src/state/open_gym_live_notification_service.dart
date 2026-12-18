@@ -98,8 +98,8 @@ class OpenGymLiveWorkoutPayload {
           workoutStartedAtMs == other.workoutStartedAtMs &&
           isPaused == other.isPaused &&
           pausedAtMs == other.pausedAtMs &&
-          restEndsAtMs == restEndsAtMs &&
-          restTotalSeconds == restTotalSeconds &&
+          restEndsAtMs == other.restEndsAtMs &&
+          restTotalSeconds == other.restTotalSeconds &&
           hasNextIncompleteSet == other.hasNextIncompleteSet &&
           accentColor == other.accentColor &&
           listEquals(nextSetsQueue, other.nextSetsQueue);

@@ -272,11 +272,19 @@ class FoodTrackerRepository {
     );
   }
 
+  Future<void> _importChain = Future<void>.value();
+
   /// Imports [MealLog]s from Health Connect (both external apps and missing
   /// HouseKeepr records), deduplicating by `healthConnectId` and `id` and
   /// skipping dismissed IDs. Returns the count imported.
-  Future<int> importExternalMealLogs(List<MealLog> externalLogs) async {
-    if (externalLogs.isEmpty) return 0;
+  Future<int> importExternalMealLogs(List<MealLog> externalLogs) {
+    if (externalLogs.isEmpty) return Future<int>.value(0);
+    final run = _importChain.then((_) => _importExternalMealLogsImpl(externalLogs));
+    _importChain = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<int> _importExternalMealLogsImpl(List<MealLog> externalLogs) async {
     final existing = await loadMealLogs();
     final knownHcIds = existing
         .map((l) => l.healthConnectId)
@@ -290,14 +298,18 @@ class FoodTrackerRepository {
     for (final log in externalLogs) {
       final hcId = log.healthConnectId;
       if (hcId == null || hcId.isEmpty) continue;
+      final deterministicId = 'hc_$hcId';
       if (knownHcIds.contains(hcId) ||
           knownLocalIds.contains(log.id) ||
+          knownLocalIds.contains(deterministicId) ||
           dismissedIds.contains(hcId)) {
         continue;
       }
+      final normalized =
+          log.id == deterministicId ? log : log.copyWith(id: deterministicId);
       knownHcIds.add(hcId);
-      knownLocalIds.add(log.id);
-      await saveMealLog(log);
+      knownLocalIds.add(normalized.id);
+      await saveMealLog(normalized);
       importedCount++;
     }
     return importedCount;

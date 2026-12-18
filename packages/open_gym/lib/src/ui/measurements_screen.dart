@@ -59,10 +59,12 @@ class MeasurementsScreen extends StatelessWidget {
             onPressed: () {
               final w = double.tryParse(weightCtrl.text.replaceAll(',', '.'));
               if (w == null || w <= 0) return;
+              final weightKg =
+                  controller.preferences.usePounds ? w * 0.45359237 : w;
               Navigator.of(dialogContext).pop(
                 WeighIn.create(
                   date: _todayIso(),
-                  weightKg: w,
+                  weightKg: weightKg,
                   note: noteCtrl.text.trim().isEmpty
                       ? null
                       : noteCtrl.text.trim(),

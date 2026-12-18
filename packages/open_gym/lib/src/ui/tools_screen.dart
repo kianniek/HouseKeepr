@@ -182,7 +182,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
     final bfPct =
         double.tryParse(_bodyFatCtrl.text.trim().replaceAll(',', '.'));
 
-    final toKg = unit == 'lbs' ? 0.45359237 : 1.0;
+    final toKg = unit == 'lb' ? 0.45359237 : 1.0;
     final bwKg = (bwInput != null && bwInput > 0) ? bwInput * toKg : null;
     final totalKg =
         (totalInput != null && totalInput > 0) ? totalInput * toKg : null;

@@ -70,8 +70,12 @@ class OpenGymSyncService {
       if (list is! List) continue;
       for (final item in list) {
         if (item is Map) {
-          await _mergeRecord(col, Map<String, dynamic>.from(item), markSynced: false);
-          imported++;
+          final merged = await _mergeRecord(
+            col,
+            Map<String, dynamic>.from(item),
+            markSynced: false,
+          );
+          if (merged) imported++;
         }
       }
     }
@@ -100,7 +104,13 @@ class OpenGymSyncService {
       });
       for (final entry in unsyncedPayload.entries) {
         for (final record in entry.value) {
-          final updated = Map<String, dynamic>.from(record)
+          final id = record['id'] as String?;
+          if (id == null || id.isEmpty) continue;
+          final current = await _store.readRecord(moduleId, entry.key, id);
+          if (current != null && current['updatedAt'] != record['updatedAt']) {
+            continue;
+          }
+          final updated = Map<String, dynamic>.from(current ?? record)
             ..['isSynced'] = true;
           await _store.upsertRecord(moduleId, entry.key, updated);
         }
@@ -127,10 +137,13 @@ class OpenGymSyncService {
       }
     }
 
+    final serverSyncedAt = remote['syncedAt'] as String?;
     return SyncResult(
       pushedCount: pushedCount,
       pulledCount: pulledCount,
-      syncedAt: HealthRecordMetadata.nowUtcIso(),
+      syncedAt: (serverSyncedAt != null && serverSyncedAt.isNotEmpty)
+          ? serverSyncedAt
+          : HealthRecordMetadata.nowUtcIso(),
     );
   }
 
@@ -145,7 +158,7 @@ class OpenGymSyncService {
     if (existing != null) {
       final localTs = DateTime.tryParse(existing['updatedAt'] as String? ?? '');
       final remoteTs = DateTime.tryParse(incoming['updatedAt'] as String? ?? '');
-      if (localTs != null && remoteTs != null && !remoteTs.isAfter(localTs)) {
+      if (localTs != null && (remoteTs == null || !remoteTs.isAfter(localTs))) {
         return false;
       }
     }

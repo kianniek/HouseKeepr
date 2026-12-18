@@ -12,9 +12,17 @@ import '../models/weigh_in.dart';
 import '../models/workout_log.dart';
 import '../models/workout_template.dart';
 
+/// Abstraction for storing server credentials outside plaintext Hive storage.
+abstract class OpenGymSecretStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
 /// Persists all OpenGym data locally in `health_keepr.db` under `open_gym`.
 class OpenGymRepository {
-  OpenGymRepository(this._store);
+  OpenGymRepository(this._store, {OpenGymSecretStore? secretStore})
+      : _secretStore = secretStore;
 
   static const String moduleId = 'open_gym';
   static const String _exercisesCollection = 'exercises';
@@ -30,6 +38,9 @@ class OpenGymRepository {
   static const String _activeSessionCollection = 'active_session';
 
   final HealthDataStore _store;
+  final OpenGymSecretStore? _secretStore;
+  static const String _authTokenSecretKey = 'opengym_server_auth_token';
+  static const String _cfSecretKey = 'opengym_cf_access_secret';
 
   /// Loads the full bundled exercise catalogue merged with custom exercises.
   Future<List<Exercise>> loadExercises() async {
@@ -171,22 +182,55 @@ class OpenGymRepository {
       'default_server_connection',
     );
     if (raw == null) return null;
-    final config = ServerConnectionConfig.fromJson(raw);
+    var config = ServerConnectionConfig.fromJson(raw);
+    if (_secretStore != null) {
+      final token = await _secretStore.read(_authTokenSecretKey);
+      final cfSecret = await _secretStore.read(_cfSecretKey);
+      config = ServerConnectionConfig(
+        id: config.id,
+        serverUrl: config.serverUrl,
+        authToken: token ?? config.authToken,
+        cfAccessClientId: config.cfAccessClientId,
+        cfAccessClientSecret: cfSecret ?? config.cfAccessClientSecret,
+        lastSyncedAt: config.lastSyncedAt,
+        autoSync: config.autoSync,
+        updatedAt: config.updatedAt,
+        isSynced: config.isSynced,
+      );
+    }
     return config.serverUrl.isEmpty ? null : config;
   }
 
-  Future<void> saveServerConnection(ServerConnectionConfig config) =>
-      _store.upsertRecord(
-        moduleId,
-        _settingsCollection,
-        config.toJson(),
-      );
+  Future<void> saveServerConnection(ServerConnectionConfig config) async {
+    if (_secretStore != null) {
+      if (config.authToken != null && config.authToken!.isNotEmpty) {
+        await _secretStore.write(_authTokenSecretKey, config.authToken!);
+      } else {
+        await _secretStore.delete(_authTokenSecretKey);
+      }
+      if (config.cfAccessClientSecret != null &&
+          config.cfAccessClientSecret!.isNotEmpty) {
+        await _secretStore.write(_cfSecretKey, config.cfAccessClientSecret!);
+      } else {
+        await _secretStore.delete(_cfSecretKey);
+      }
+    }
+    await _store.upsertRecord(
+      moduleId,
+      _settingsCollection,
+      config.toJson(includeSecrets: _secretStore == null),
+    );
+  }
 
-  Future<void> clearServerConnection() => _store.deleteRecord(
-        moduleId,
-        _settingsCollection,
-        'default_server_connection',
-      );
+  Future<void> clearServerConnection() async {
+    await _secretStore?.delete(_authTokenSecretKey);
+    await _secretStore?.delete(_cfSecretKey);
+    await _store.deleteRecord(
+      moduleId,
+      _settingsCollection,
+      'default_server_connection',
+    );
+  }
 
   Future<List<ProgressPhoto>> loadProgressPhotos() async {
     final raw = await _store.readCollection(moduleId, _progressPhotosCollection);

@@ -49,6 +49,19 @@ class OnDeviceLlmModelManager extends ChangeNotifier {
   double _progress = 1.0;
   int _downloadedBytes = 20 * 1024 * 1024;
   String? _errorMessage;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _notifyIfAlive() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   LlmModelState get state => _state;
   double get progress => _progress;
@@ -59,7 +72,7 @@ class OnDeviceLlmModelManager extends ChangeNotifier {
   Future<void> refreshStatus() async {
     if (kIsWeb) {
       _state = LlmModelState.notDownloaded;
-      notifyListeners();
+      _notifyIfAlive();
       return;
     }
     try {
@@ -81,7 +94,7 @@ class OnDeviceLlmModelManager extends ChangeNotifier {
       _state = LlmModelState.error;
       _errorMessage = error.toString();
     }
-    notifyListeners();
+    _notifyIfAlive();
   }
 
   Future<void> downloadModel() async {
@@ -90,7 +103,7 @@ class OnDeviceLlmModelManager extends ChangeNotifier {
     _progress = 0.0;
     _downloadedBytes = 0;
     _errorMessage = null;
-    notifyListeners();
+    _notifyIfAlive();
 
     try {
       if (modelInfo.downloadUrl.isNotEmpty) {
@@ -102,7 +115,7 @@ class OnDeviceLlmModelManager extends ChangeNotifier {
             if (total > 0) {
               _progress = (received / total).clamp(0.0, 1.0);
             }
-            notifyListeners();
+            _notifyIfAlive();
           },
         );
         final fileSize = await _backend.fileSizeBytes(modelInfo.fileName);
@@ -119,7 +132,7 @@ class OnDeviceLlmModelManager extends ChangeNotifier {
       _state = LlmModelState.error;
       _errorMessage = 'Download failed: $error';
     }
-    notifyListeners();
+    _notifyIfAlive();
   }
 
   Future<void> deleteModel() async {
@@ -134,6 +147,6 @@ class OnDeviceLlmModelManager extends ChangeNotifier {
       _state = LlmModelState.error;
       _errorMessage = 'Could not delete model: $error';
     }
-    notifyListeners();
+    _notifyIfAlive();
   }
 }

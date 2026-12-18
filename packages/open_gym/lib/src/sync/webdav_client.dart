@@ -18,6 +18,25 @@ class WebDavClient {
     };
   }
 
+  static Uri _validatedUri(String fileUrl) {
+    final uri = Uri.tryParse(fileUrl.trim());
+    if (uri == null || uri.host.isEmpty) {
+      throw ArgumentError.value(fileUrl, 'fileUrl', 'Invalid WebDAV URL');
+    }
+    final scheme = uri.scheme.toLowerCase();
+    final host = uri.host.toLowerCase();
+    final isLocalhost =
+        host == 'localhost' || host == '127.0.0.1' || host == '::1';
+    if (scheme != 'https' && !(scheme == 'http' && isLocalhost)) {
+      throw ArgumentError.value(
+        fileUrl,
+        'fileUrl',
+        'WebDAV URL must use https:// (http:// is only allowed for localhost)',
+      );
+    }
+    return uri;
+  }
+
   /// Uploads [jsonPayload] to [fileUrl] via HTTP `PUT`.
   Future<void> uploadBackup({
     required String fileUrl,
@@ -25,7 +44,7 @@ class WebDavClient {
     required String password,
     required String jsonPayload,
   }) async {
-    final uri = Uri.parse(fileUrl.trim());
+    final uri = _validatedUri(fileUrl);
     final res = await _client
         .put(
           uri,
@@ -44,7 +63,7 @@ class WebDavClient {
     required String username,
     required String password,
   }) async {
-    final uri = Uri.parse(fileUrl.trim());
+    final uri = _validatedUri(fileUrl);
     final res = await _client
         .get(uri, headers: _authHeaders(username, password))
         .timeout(_timeout);

@@ -540,8 +540,21 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     }
   }
 
+  Future<({int importedMeals, double activeBurnedKcal})?>? _inFlightInboundSync;
+
   Future<({int importedMeals, double activeBurnedKcal})?>
-      _syncInboundForDate(DateTime date) async {
+      _syncInboundForDate(DateTime date) {
+    final existing = _inFlightInboundSync;
+    if (existing != null) return existing;
+    final future = _runSyncInboundForDate(date).whenComplete(() {
+      _inFlightInboundSync = null;
+    });
+    _inFlightInboundSync = future;
+    return future;
+  }
+
+  Future<({int importedMeals, double activeBurnedKcal})?>
+      _runSyncInboundForDate(DateTime date) async {
     if (!_canReadFromHealthConnect) return null;
     final dayStart = DateTime(date.year, date.month, date.day);
     final dayEnd = dayStart.add(const Duration(days: 1));
@@ -565,6 +578,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
 
   Future<({int importedMeals, double activeBurnedKcal})?>
       _syncBidirectionalHealthConnect({required DateTime date}) async {
+    if (_isPullSyncing) return _inFlightInboundSync;
     if (mounted) {
       setState(() => _isPullSyncing = true);
     }

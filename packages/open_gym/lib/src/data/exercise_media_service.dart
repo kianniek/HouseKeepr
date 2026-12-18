@@ -25,22 +25,38 @@ class ExerciseMediaService {
   final http.Client _client;
   final Map<String, Uint8List> _memoryStillCache = <String, Uint8List>{};
 
+  static final RegExp _safeIdRegex = RegExp(r'^[A-Za-z0-9_-]+$');
+
+  static String _sanitizeExerciseId(String exerciseId) {
+    final trimmed = exerciseId.trim();
+    if (!_safeIdRegex.hasMatch(trimmed)) {
+      throw ArgumentError.value(
+        exerciseId,
+        'exerciseId',
+        'Invalid exerciseId format',
+      );
+    }
+    return Uri.encodeComponent(trimmed);
+  }
+
   /// Returns the `.webp` still URL for [exerciseId].
   static String stillUrlFor(String exerciseId, {String? serverUrl}) {
+    final safeId = _sanitizeExerciseId(exerciseId);
     if (serverUrl != null && serverUrl.trim().isNotEmpty) {
       final base = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
-      return '$base/exercise-media/still/$exerciseId.webp';
+      return '$base/exercise-media/still/$safeId.webp';
     }
-    return '$_publicMediaBase/still/$exerciseId.webp';
+    return '$_publicMediaBase/still/$safeId.webp';
   }
 
   /// Returns the looping `.mp4` animation clip URL for [exerciseId].
   static String clipUrlFor(String exerciseId, {String? serverUrl}) {
+    final safeId = _sanitizeExerciseId(exerciseId);
     if (serverUrl != null && serverUrl.trim().isNotEmpty) {
       final base = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
-      return '$base/exercise-media/clip/$exerciseId.mp4';
+      return '$base/exercise-media/clip/$safeId.mp4';
     }
-    return '$_publicMediaBase/clip/$exerciseId.mp4';
+    return '$_publicMediaBase/clip/$safeId.mp4';
   }
 
   /// Loads the `.webp` still bytes from local cache, or fetches & caches them.

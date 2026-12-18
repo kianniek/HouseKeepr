@@ -250,7 +250,7 @@ class MethodChannelNutritionHealthConnectGateway
         final nowIso = HealthRecordMetadata.nowUtcIso();
         externalMeals.add(
           MealLog(
-            id: HealthRecordMetadata.generateId(),
+            id: 'hc_$hcId',
             foodName: (name != null && name.isNotEmpty) ? name : 'Meal',
             mealType: MealType.fromString(item['mealType'] as String?),
             servingGrams: 100.0,

@@ -46,11 +46,12 @@ class _ExerciseStillThumbnailState extends State<ExerciseStillThumbnail> {
   }
 
   Future<void> _load() async {
+    final requestedId = widget.exerciseId;
     final bytes = await widget.mediaService.loadStillBytes(
-      widget.exerciseId,
+      requestedId,
       serverUrl: widget.serverUrl,
     );
-    if (mounted && bytes != null) {
+    if (mounted && widget.exerciseId == requestedId && bytes != null) {
       setState(() => _bytes = bytes);
     }
   }
@@ -159,14 +160,15 @@ class _ExerciseAnimationViewState extends State<ExerciseAnimationView> {
   }
 
   Future<void> _initMedia() async {
+    final requestedId = widget.exerciseId;
     final serverUrl = widget.controller.serverConnection?.serverUrl;
     final stillFuture = widget.controller.mediaService.loadStillBytes(
-      widget.exerciseId,
+      requestedId,
       serverUrl: serverUrl,
     );
 
     final clipUrl = ExerciseMediaService.clipUrlFor(
-      widget.exerciseId,
+      requestedId,
       serverUrl: serverUrl,
     );
     final vc = VideoPlayerController.networkUrl(
@@ -176,23 +178,27 @@ class _ExerciseAnimationViewState extends State<ExerciseAnimationView> {
     _videoController = vc;
 
     stillFuture.then((bytes) {
-      if (mounted && bytes != null) {
+      if (mounted && widget.exerciseId == requestedId && bytes != null) {
         setState(() => _stillBytes = bytes);
       }
     });
 
     try {
       await vc.initialize();
+      if (!mounted || _videoController != vc) {
+        await vc.dispose();
+        return;
+      }
       await vc.setLooping(true);
       await vc.setVolume(0);
       if (widget.isPlaying) {
         await vc.play();
       }
-      if (mounted) {
+      if (mounted && _videoController == vc) {
         setState(() => _videoReady = true);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _videoController == vc) {
         setState(() => _videoFailed = true);
       }
     }
