@@ -57,4 +57,44 @@ void main() {
     expect(parsed.localVersion, 7);
     expect(parsed.serverVersion, 9);
   });
+
+  test('Task.copyWith can explicitly clear nullable fields to null', () {
+    final t = Task(
+      id: 't2',
+      title: 'With fields',
+      description: 'desc',
+      assignedToId: 'u1',
+      assignedToName: 'Alice',
+      deadline: DateTime.utc(2026, 1, 1),
+      lastSyncError: 'Network error',
+      repeatRule: 'daily',
+    );
+
+    final cleared = t.copyWith(
+      description: null,
+      assignedToId: null,
+      assignedToName: null,
+      deadline: null,
+      lastSyncError: null,
+      repeatRule: null,
+    );
+
+    expect(cleared.description, isNull);
+    expect(cleared.assignedToId, isNull);
+    expect(cleared.assignedToName, isNull);
+    expect(cleared.deadline, isNull);
+    expect(cleared.lastSyncError, isNull);
+    expect(cleared.repeatRule, isNull);
+  });
+
+  test('Task.fromMap preserves priority as initialPriority when missing', () {
+    final parsed = Task.fromMap({
+      'id': 't3',
+      'title': 'High prio',
+      'priority': TaskPriority.high.index,
+    });
+
+    expect(parsed.priority, TaskPriority.high);
+    expect(parsed.initialPriority, TaskPriority.high);
+  });
 }

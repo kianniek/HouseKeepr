@@ -184,5 +184,39 @@ void main() {
         throwsA(isA<RecipeFetchException>()),
       );
     });
+
+    test('isRecipeUrl blocks loopback and private IP hosts', () {
+      expect(RecipeImportService.isRecipeUrl('http://127.0.0.1/a'), isFalse);
+      expect(RecipeImportService.isRecipeUrl('http://192.168.1.10/a'), isFalse);
+      expect(RecipeImportService.isRecipeUrl('http://10.0.0.1/a'), isFalse);
+      expect(
+        RecipeImportService.isRecipeUrl('http://localhost.local/a'),
+        isFalse,
+      );
+    });
+
+    test('parseHtml safely handles out-of-range numeric HTML entities', () {
+      const html = '''
+      <html>
+        <head>
+          <script type="application/ld+json">
+          {
+            "@context": "https://schema.org",
+            "@type": "Recipe",
+            "name": "Test &#99999999; &#x110000; Dish",
+            "recipeIngredient": ["100 g pasta"]
+          }
+          </script>
+        </head>
+        <body></body>
+      </html>
+      ''';
+      final service = RecipeImportService(
+        client: MockClient((_) async => http.Response('', 200)),
+      );
+      final recipe = service.parseHtml(html, url: 'https://example.com/r');
+      expect(recipe.title, contains('&#99999999;'));
+      expect(recipe.title, contains('&#x110000;'));
+    });
   });
 }

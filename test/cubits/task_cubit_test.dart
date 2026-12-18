@@ -86,5 +86,11 @@ void main() {
       verifyNever(() => mockRepo.saveTasks(any()));
       cubit.close();
     });
+
+    test('TaskState.props includes hasMore', () {
+      const a = TaskState(tasks: [], hasMore: false);
+      const b = TaskState(tasks: [], hasMore: true);
+      expect(a, isNot(equals(b)));
+    });
   });
 }
