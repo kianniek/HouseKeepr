@@ -38,6 +38,28 @@ class _RecipeWebViewExtractorPageState
   bool _isExtracting = false;
   bool _hasAutoExtracted = false;
 
+  static bool _isAllowedNavigationUri(Uri uri) {
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') return false;
+    final host = uri.host.toLowerCase();
+    if (host.isEmpty) return false;
+    if (host == 'localhost' ||
+        host == '::1' ||
+        host.endsWith('.local') ||
+        host.startsWith('127.') ||
+        host.startsWith('10.') ||
+        host.startsWith('192.168.') ||
+        host.startsWith('169.254.')) {
+      return false;
+    }
+    final parts = host.split('.');
+    if (parts.length == 4 && parts[0] == '172') {
+      final second = int.tryParse(parts[1]);
+      if (second != null && second >= 16 && second <= 31) return false;
+    }
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +70,13 @@ class _RecipeWebViewExtractorPageState
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: (request) {
+            final uri = Uri.tryParse(request.url);
+            if (uri != null && _isAllowedNavigationUri(uri)) {
+              return NavigationDecision.navigate;
+            }
+            return NavigationDecision.prevent;
+          },
           onProgress: (progress) {
             if (mounted) setState(() => _progress = progress);
           },

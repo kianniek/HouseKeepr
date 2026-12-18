@@ -50,11 +50,22 @@ class _RecipeShoppingListTileState extends State<RecipeShoppingListTile> {
   }
 
   Future<void> _openRecipeUrl() async {
-    final rawUrl = widget.recipe.recipeUrl;
+    final rawUrl = widget.recipe.recipeUrl?.trim();
     if (rawUrl == null || rawUrl.isEmpty) return;
     final uri = Uri.tryParse(rawUrl);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      return;
+    }
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('Could not open recipe link.')),
+      );
+    }
   }
 
   @override

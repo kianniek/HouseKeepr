@@ -30,7 +30,9 @@ class _LoginPageState extends State<LoginPage> {
         _debugLogs.removeAt(0); // Keep only last 50 logs
       }
     });
-    debugPrint('LOGIN_DEBUG: $message');
+    if (kDebugMode) {
+      debugPrint('LOGIN_DEBUG: $message');
+    }
   }
 
   @override
@@ -102,7 +104,7 @@ class _LoginPageState extends State<LoginPage> {
                           if (auth.accessToken == null ||
                               auth.idToken == null) {
                             _addLog(
-                              'ERROR: Missing tokens! accessToken=${auth.accessToken}, idToken=${auth.idToken}',
+                              'ERROR: Missing tokens! accessTokenPresent=${auth.accessToken != null}, idTokenPresent=${auth.idToken != null}',
                             );
                             if (messenger != null) {
                               messenger.showSnackBar(

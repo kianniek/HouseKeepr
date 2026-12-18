@@ -195,9 +195,16 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
   }
 
   void _parseManualIngredients() {
+    final trimmedUrl = _urlController.text.trim();
+    if (trimmedUrl.isNotEmpty && !RecipeImportService.isRecipeUrl(trimmedUrl)) {
+      setState(() {
+        _error = 'Please enter a valid http:// or https:// recipe URL.';
+      });
+      return;
+    }
     try {
       final recipe = _service.fromManualIngredients(
-        url: _urlController.text,
+        url: trimmedUrl,
         title: _titleController.text,
         servings: 4,
         rawIngredientsText: _manualIngredientsController.text,

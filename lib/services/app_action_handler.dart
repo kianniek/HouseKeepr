@@ -412,18 +412,22 @@ class AppActionHandler {
     final queryParams = uri.queryParameters;
 
     if (uri.host == 'shopping' && path == '/add') {
-      final itemName = queryParams['item_name'];
-      if (itemName != null && itemName.isNotEmpty) {
-        _addShoppingItem(context, itemName);
+      final rawName = queryParams['item_name']?.trim();
+      if (rawName != null && rawName.isNotEmpty) {
+        final itemName =
+            rawName.length > 200 ? rawName.substring(0, 200) : rawName;
+        unawaited(_confirmAndAddShoppingItem(context, itemName));
       }
     } else if (uri.host == 'shopping' && path == '/quick-add') {
       navigatorKey.currentState?.popUntil((route) => route.isFirst);
       homeScreenKey.currentState?.selectTab(HomeTab.shopping);
       HomeScreen.focusShoppingQuickAddNotifier.value++;
     } else if (uri.host == 'tasks' && path == '/add') {
-      final taskName = queryParams['task_name'];
-      if (taskName != null && taskName.isNotEmpty) {
-        _createTask(context, taskName);
+      final rawTitle = queryParams['task_name']?.trim();
+      if (rawTitle != null && rawTitle.isNotEmpty) {
+        final taskName =
+            rawTitle.length > 200 ? rawTitle.substring(0, 200) : rawTitle;
+        unawaited(_confirmAndCreateTask(context, taskName));
       }
     } else if (uri.host == 'tasks' && path == '/new') {
       navigatorKey.currentState?.popUntil((route) => route.isFirst);
@@ -431,9 +435,13 @@ class AppActionHandler {
       HomeScreen.openNewTaskSheetNotifier.value++;
     } else if (uri.host == 'coffee' && path.startsWith('/recipe/')) {
       final recipeId = path.substring('/recipe/'.length);
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => CoffeePickerPage(recipeId: recipeId)),
-      );
+      if (RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(recipeId)) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CoffeePickerPage(recipeId: recipeId),
+          ),
+        );
+      }
     } else if (uri.host == 'medications') {
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const MedicationRemindersPage()),
@@ -484,6 +492,56 @@ class AppActionHandler {
     } finally {
       await store.close();
     }
+  }
+
+  Future<void> _confirmAndAddShoppingItem(
+    BuildContext context,
+    String itemName,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Add to shopping list?'),
+        content: Text('Add "$itemName" to your shopping list?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    _addShoppingItem(context, itemName);
+  }
+
+  Future<void> _confirmAndCreateTask(
+    BuildContext context,
+    String taskTitle,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Create task?'),
+        content: Text('Create task "$taskTitle"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    _createTask(context, taskTitle);
   }
 
   void _addShoppingItem(BuildContext context, String itemName) {
