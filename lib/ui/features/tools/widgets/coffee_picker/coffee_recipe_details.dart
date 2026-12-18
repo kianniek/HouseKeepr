@@ -20,7 +20,7 @@ class CoffeeLegend extends StatelessWidget {
       children: recipe.layers
           .map(
             (layer) => Text(
-              '● ${layer.unitLabel} (${(yieldMl * layer.partsRatio / total).round()} ml)',
+              '● ${layer.unitLabel} (${(total > 0 && yieldMl > 0) ? (yieldMl * layer.partsRatio / total).round() : 0} ml)',
               style: TextStyle(
                 color: color,
                 fontSize: 9,

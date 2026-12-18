@@ -241,15 +241,16 @@ class _CalendarWidgetState extends State<CalendarWidget> {
     final start = event.start;
     final dateTime = start?.dateTime;
     if (dateTime != null) {
+      final localStart = dateTime.toLocal();
       final now = DateTime.now();
       final day =
-          dateTime.year == now.year &&
-          dateTime.month == now.month &&
-          dateTime.day == now.day;
+          localStart.year == now.year &&
+          localStart.month == now.month &&
+          localStart.day == now.day;
       final timeStr = formatDateTimeTimeToSystemDefault(dateTime, context);
       return day
           ? 'Today at $timeStr'
-          : '${DateFormat('EEE, d MMM').format(dateTime.toLocal())} at $timeStr';
+          : '${DateFormat('EEE, d MMM').format(localStart)} at $timeStr';
     }
     final date = start?.date;
     return date == null

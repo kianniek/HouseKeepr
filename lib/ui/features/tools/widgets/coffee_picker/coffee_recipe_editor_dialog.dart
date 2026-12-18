@@ -200,7 +200,9 @@ class _CoffeeRecipeEditorDialogState extends State<CoffeeRecipeEditorDialog> {
                               availableColors: CoffeeIngredient.coffeePalette,
                             );
 
-                            if (pickedColor != null) {
+                            if (pickedColor != null &&
+                                mounted &&
+                                _layers.contains(entry.value)) {
                               entry.value.overrideColor(pickedColor);
                             }
                           },
@@ -217,7 +219,12 @@ class _CoffeeRecipeEditorDialogState extends State<CoffeeRecipeEditorDialog> {
                     IconButton(
                       onPressed: _layers.length == 1
                           ? null
-                          : () => setState(() => _layers.removeAt(entry.key)),
+                          : () {
+                              setState(() {
+                                final removed = _layers.removeAt(entry.key);
+                                removed.dispose();
+                              });
+                            },
                       icon: const Icon(Icons.remove_circle_outline),
                     ),
                   ],

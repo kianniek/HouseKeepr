@@ -23,13 +23,15 @@ class _LoginPageState extends State<LoginPage> {
   final List<String> _debugLogs = [];
 
   void _addLog(String message) {
-    setState(() {
-      final timestamp = DateTime.now().toString().split('.')[0];
-      _debugLogs.add('[$timestamp] $message');
-      if (_debugLogs.length > 50) {
-        _debugLogs.removeAt(0); // Keep only last 50 logs
-      }
-    });
+    if (mounted) {
+      setState(() {
+        final timestamp = DateTime.now().toString().split('.')[0];
+        _debugLogs.add('[$timestamp] $message');
+        if (_debugLogs.length > 50) {
+          _debugLogs.removeAt(0); // Keep only last 50 logs
+        }
+      });
+    }
     if (kDebugMode) {
       debugPrint('LOGIN_DEBUG: $message');
     }

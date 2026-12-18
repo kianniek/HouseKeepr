@@ -26,7 +26,11 @@ bool isOverdue(DateTime date, {DateTime? now}) {
 String formatRelativeDueDate(DateTime date, {DateTime? now}) {
   final today = _dateOnly(now ?? DateTime.now());
   final target = _dateOnly(date);
-  final diff = target.difference(today).inDays;
+  final diff = DateTime.utc(
+    target.year,
+    target.month,
+    target.day,
+  ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
 
   if (diff == 0) return 'Today';
   if (diff == 1) return 'Tomorrow';
@@ -114,15 +118,17 @@ DateTime? effectiveDueDate(Task task, {DateTime? now}) {
           (monthCandidate.month - startDate.month);
       if (monthDiff < 0 || monthDiff % interval != 0) continue;
       for (final d in days) {
-        try {
-          final candidate = DateTime.utc(
-            monthCandidate.year,
-            monthCandidate.month,
-            d,
-          );
-          if (completedToday && candidate.isAtSameMomentAs(today)) continue;
-          if (!candidate.isBefore(today)) return candidate;
-        } catch (_) {}
+        if (d < 1 || d > 31) continue;
+        final candidate = DateTime.utc(
+          monthCandidate.year,
+          monthCandidate.month,
+          d,
+        );
+        if (candidate.month != monthCandidate.month || candidate.day != d) {
+          continue;
+        }
+        if (completedToday && candidate.isAtSameMomentAs(today)) continue;
+        if (!candidate.isBefore(today)) return candidate;
       }
     }
   }
@@ -251,7 +257,11 @@ bool doesTaskOccurOnDate(Task task, DateTime localDay, {DateTime? now}) {
   final (:interval, :unit) = parseRepeatRule(task.repeatRule);
 
   if (unit == 'day') {
-    final diffDays = target.difference(startDate).inDays;
+    final diffDays = DateTime.utc(
+      target.year,
+      target.month,
+      target.day,
+    ).difference(DateTime.utc(startDate.year, startDate.month, startDate.day)).inDays;
     return diffDays >= 0 && diffDays % interval == 0;
   }
 
@@ -260,10 +270,18 @@ bool doesTaskOccurOnDate(Task task, DateTime localDay, {DateTime? now}) {
         ? task.repeatDays!
         : <int>[startDate.weekday];
     if (!days.contains(target.weekday)) return false;
-    final startMonday = startDate.subtract(
-      Duration(days: startDate.weekday - 1),
+    final targetUtc = DateTime.utc(target.year, target.month, target.day);
+    final startUtc = DateTime.utc(
+      startDate.year,
+      startDate.month,
+      startDate.day,
     );
-    final targetMonday = target.subtract(Duration(days: target.weekday - 1));
+    final startMonday = startUtc.subtract(
+      Duration(days: startUtc.weekday - 1),
+    );
+    final targetMonday = targetUtc.subtract(
+      Duration(days: targetUtc.weekday - 1),
+    );
     final weekDiff = targetMonday.difference(startMonday).inDays ~/ 7;
     return weekDiff >= 0 && weekDiff % interval == 0;
   }

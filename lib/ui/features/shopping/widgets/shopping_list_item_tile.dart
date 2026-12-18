@@ -215,8 +215,10 @@ class _AutoMarqueeText extends StatelessWidget {
           textScaler: MediaQuery.textScalerOf(context),
           maxLines: maxLines,
         )..layout(maxWidth: parentWidth);
+        final exceeds = textPainter.didExceedMaxLines;
+        textPainter.dispose();
 
-        if (textPainter.didExceedMaxLines) {
+        if (exceeds) {
           return SizedBox(
             height: marqueeHeight,
             child: Marquee(

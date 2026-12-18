@@ -47,6 +47,70 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
   double _leftover = 0.0;
 
   @override
+  void initState() {
+    super.initState();
+    _syncControllers(context.read<PersonalBudgetCubit>().state);
+  }
+
+  void _syncControllers(PersonalBudgetState state) {
+    if (double.tryParse(_salaryController.text) != state.salary) {
+      _salaryController.text = state.salary > 0
+          ? state.salary.toTrimmedFixed(0)
+          : '';
+    }
+    if (double.tryParse(_fixedCostsController.text) != state.fixedCosts) {
+      _fixedCostsController.text = state.fixedCosts > 0
+          ? state.fixedCosts.toTrimmedFixed(0)
+          : '';
+    }
+    if (double.tryParse(_householdExpensesController.text) !=
+        state.householdExpenses) {
+      _householdExpensesController.text = state.householdExpenses > 0
+          ? state.householdExpenses.toTrimmedFixed(0)
+          : '';
+    }
+    if (double.tryParse(_rentController.text) != state.rent) {
+      _rentController.text = state.rent > 0
+          ? state.rent.toTrimmedFixed(2)
+          : '';
+    }
+    if (double.tryParse(_servicesController.text) != state.services) {
+      _servicesController.text = state.services > 0
+          ? state.services.toTrimmedFixed(2)
+          : '';
+    }
+    if (double.tryParse(_insuranceController.text) != state.insurance) {
+      _insuranceController.text = state.insurance > 0
+          ? state.insurance.toTrimmedFixed(2)
+          : '';
+    }
+    if (double.tryParse(_internetController.text) != state.internet) {
+      _internetController.text = state.internet > 0
+          ? state.internet.toTrimmedFixed(2)
+          : '';
+    }
+    if (double.tryParse(_electricityController.text) != state.electricity) {
+      _electricityController.text = state.electricity > 0
+          ? state.electricity.toTrimmedFixed(2)
+          : '';
+    }
+    if (double.tryParse(_waterController.text) != state.water) {
+      _waterController.text = state.water > 0
+          ? state.water.toTrimmedFixed(2)
+          : '';
+    }
+    if (int.tryParse(_householdMembersController.text) !=
+        state.householdMembers) {
+      _householdMembersController.text = state.householdMembers > 0
+          ? state.householdMembers.toString()
+          : '1';
+    }
+    if (_formulaController.text != state.formula) {
+      _formulaController.text = state.formula;
+    }
+  }
+
+  @override
   void dispose() {
     _salaryController.dispose();
     _fixedCostsController.dispose();
@@ -129,12 +193,18 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
     }
   }
 
+  String? _cachedFormulaSource;
+  Expression? _cachedFormulaExp;
+
   void _calculate(PersonalBudgetState state) {
     _formulaError = '';
     final discretionaryIncome = state.salary - state.fixedCosts;
     try {
-      final p = GrammarParser();
-      final exp = p.parse(state.formula);
+      if (_cachedFormulaSource != state.formula || _cachedFormulaExp == null) {
+        _cachedFormulaExp = GrammarParser().parse(state.formula);
+        _cachedFormulaSource = state.formula;
+      }
+      final exp = _cachedFormulaExp!;
 
       final cm = ContextModel();
       cm.bindVariable(Variable('salary'), Number(state.salary));
@@ -202,66 +272,11 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
       appBar: AppBar(title: const Text('Personal Budget Contribution')),
       backgroundColor: theme.scaffoldBackgroundColor,
       body: BlocConsumer<PersonalBudgetCubit, PersonalBudgetState>(
-        listener: (context, state) {},
+        listener: (context, state) {
+          _syncControllers(state);
+        },
         builder: (context, state) {
           _calculate(state);
-
-          if (double.tryParse(_salaryController.text) != state.salary) {
-            _salaryController.text = state.salary > 0
-                ? state.salary.toTrimmedFixed(0)
-                : '';
-          }
-          if (double.tryParse(_fixedCostsController.text) != state.fixedCosts) {
-            _fixedCostsController.text = state.fixedCosts > 0
-                ? state.fixedCosts.toTrimmedFixed(0)
-                : '';
-          }
-          if (double.tryParse(_householdExpensesController.text) !=
-              state.householdExpenses) {
-            _householdExpensesController.text = state.householdExpenses > 0
-                ? state.householdExpenses.toTrimmedFixed(0)
-                : '';
-          }
-          if (double.tryParse(_rentController.text) != state.rent) {
-            _rentController.text = state.rent > 0
-                ? state.rent.toTrimmedFixed(2)
-                : '';
-          }
-          if (double.tryParse(_servicesController.text) != state.services) {
-            _servicesController.text = state.services > 0
-                ? state.services.toTrimmedFixed(2)
-                : '';
-          }
-          if (double.tryParse(_insuranceController.text) != state.insurance) {
-            _insuranceController.text = state.insurance > 0
-                ? state.insurance.toTrimmedFixed(2)
-                : '';
-          }
-          if (double.tryParse(_internetController.text) != state.internet) {
-            _internetController.text = state.internet > 0
-                ? state.internet.toTrimmedFixed(2)
-                : '';
-          }
-          if (double.tryParse(_electricityController.text) !=
-              state.electricity) {
-            _electricityController.text = state.electricity > 0
-                ? state.electricity.toTrimmedFixed(2)
-                : '';
-          }
-          if (double.tryParse(_waterController.text) != state.water) {
-            _waterController.text = state.water > 0
-                ? state.water.toTrimmedFixed(2)
-                : '';
-          }
-          if (int.tryParse(_householdMembersController.text) !=
-              state.householdMembers) {
-            _householdMembersController.text = state.householdMembers > 0
-                ? state.householdMembers.toString()
-                : '1';
-          }
-          if (_formulaController.text != state.formula) {
-            _formulaController.text = state.formula;
-          }
 
           return SingleChildScrollView(
             padding: const EdgeInsets.symmetric(

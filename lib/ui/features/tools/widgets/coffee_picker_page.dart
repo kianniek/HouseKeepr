@@ -126,10 +126,13 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
     Future<void>.delayed(_spinDuration, () {
       if (!mounted) return;
       AppHaptics.instance.confirm();
+      _timer?.cancel();
       setState(() {
         _recipe = _recipes[Random().nextInt(_recipes.length)];
         _spinning = false;
         _yield = _recipe.defaultYieldMl;
+        _activeStep = null;
+        _remaining = 0;
       });
       WidgetService.instance.updateCoffeeWidget(
         _recipe,
@@ -169,9 +172,12 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
       ),
     );
     if (!mounted || selected == null) return;
+    _timer?.cancel();
     setState(() {
       _recipe = selected;
       _yield = selected.defaultYieldMl;
+      _activeStep = null;
+      _remaining = 0;
     });
     await WidgetService.instance.updateCoffeeWidget(
       selected,
@@ -203,11 +209,15 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
       defaultYieldMl: result.defaultYield,
     );
     final index = _recipes.indexWhere((recipe) => recipe.id == _recipe.id);
+    if (index < 0) return;
+    _timer?.cancel();
     setState(() {
       _recipes[index] = updated;
       _customRecipeIds.add(updated.id);
       _recipe = updated;
       _yield = updated.defaultYieldMl;
+      _activeStep = null;
+      _remaining = 0;
     });
     try {
       await _firebaseService?.saveRecipe(updated);
@@ -250,11 +260,14 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
       brewSteps: result.brewSteps,
       defaultYieldMl: result.defaultYield,
     );
+    _timer?.cancel();
     setState(() {
       _recipes.add(recipe);
       _customRecipeIds.add(recipe.id);
       _recipe = recipe;
       _yield = recipe.defaultYieldMl;
+      _activeStep = null;
+      _remaining = 0;
     });
     try {
       await _firebaseService?.saveRecipe(recipe);

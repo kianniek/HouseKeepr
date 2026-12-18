@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, kDebugMode;
+import 'package:flutter/foundation.dart' show kIsWeb, kDebugMode, compute;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image/image.dart' as img;
@@ -116,34 +116,52 @@ class _ProfilePageState extends State<ProfilePage> {
         await ref.putData(uploadBytes, null);
       } else if (croppedBytes != null) {
         // compress/resize cropped PNG bytes
-        final decoded = img.decodeImage(croppedBytes)!;
-        final resized = img.copyResize(decoded, width: 800);
-        uploadBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 85));
+        final encoded = await compute(_resizeAndEncodeJpeg, croppedBytes);
+        if (!mounted) return;
+        if (encoded == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not decode selected image.')),
+          );
+          return;
+        }
+        uploadBytes = encoded;
         await ref.putData(
           uploadBytes,
           SettableMetadata(contentType: 'image/jpeg'),
         );
       } else if (kIsWeb) {
-        final bytes = await picked.readAsBytes();
+        final bytes = await picked.readAsBytes() as Uint8List;
         if (!mounted) return;
         // decode and re-encode to control size
-        final decoded = img.decodeImage(bytes)!;
-        final resized = img.copyResize(decoded, width: 800);
-        uploadBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 85));
+        final encoded = await compute<Uint8List, Uint8List?>(
+          _resizeAndEncodeJpeg,
+          bytes,
+        );
+        if (!mounted) return;
+        if (encoded == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not decode selected image.')),
+          );
+          return;
+        }
+        uploadBytes = encoded;
         await ref.putData(
           uploadBytes,
           SettableMetadata(contentType: 'image/jpeg'),
         );
       } else {
         // no crop and not web: read file and compress
-        // `path` is nullable on some platforms, but in this branch we are
-        // not on web and `picked` was non-null. Use a non-null assertion so
-        // the analyzer knows we expect a valid filesystem path here.
         final fileBytes = await File(path!).readAsBytes();
         if (!mounted) return;
-        final decoded = img.decodeImage(fileBytes)!;
-        final resized = img.copyResize(decoded, width: 800);
-        uploadBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 85));
+        final encoded = await compute(_resizeAndEncodeJpeg, fileBytes);
+        if (!mounted) return;
+        if (encoded == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not decode selected image.')),
+          );
+          return;
+        }
+        uploadBytes = encoded;
         await ref.putData(
           uploadBytes,
           SettableMetadata(contentType: 'image/jpeg'),
@@ -350,7 +368,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               )
             : null,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -553,4 +571,11 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() => _selectedColor = selected);
     }
   }
+}
+
+Uint8List? _resizeAndEncodeJpeg(Uint8List bytes) {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return null;
+  final resized = img.copyResize(decoded, width: 800);
+  return Uint8List.fromList(img.encodeJpg(resized, quality: 85));
 }

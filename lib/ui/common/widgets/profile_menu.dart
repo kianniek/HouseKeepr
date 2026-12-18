@@ -6,7 +6,6 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../cubits/user_cubit.dart';
 import '../../features/households/pages/about_household_page.dart';
-import '../../features/households/pages/switch_household_page.dart';
 import '../../features/profile/pages/profile_page.dart';
 import '../../features/profile/pages/settings_page.dart';
 
@@ -32,10 +31,6 @@ class ProfileMenu extends StatelessWidget {
             } else if (v == 'about') {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AboutHouseholdPage()),
-              );
-            } else if (v == 'switch') {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SwitchHouseholdPage()),
               );
             } else if (v == 'settings') {
               Navigator.of(
@@ -74,7 +69,6 @@ class ProfileMenu extends StatelessWidget {
           itemBuilder: (ctx) => const [
             PopupMenuItem(value: 'profile', child: Text('Profile')),
             PopupMenuItem(value: 'about', child: Text('About household')),
-            PopupMenuItem(value: 'switch', child: Text('Switch household')),
             PopupMenuItem(value: 'settings', child: Text('Settings')),
             PopupMenuItem(value: 'signout', child: Text('Sign out')),
           ],
@@ -108,7 +102,7 @@ class _ProfileMenuAvatarState extends State<_ProfileMenuAvatar> {
           .get()
           .then((doc) {
             final data = doc.data();
-            if (data?['personalColor'] != null) {
+            if (mounted && data?['personalColor'] != null) {
               setState(() {
                 _color = Color(data!['personalColor'] as int);
               });

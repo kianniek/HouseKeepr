@@ -607,13 +607,23 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                       if (state.items.isEmpty) {
                         return RefreshIndicator(
                           onRefresh: () async {
-                            final syncService =
-                                RepositoryProvider.of<FirestoreSyncService>(
-                                  context,
+                            try {
+                              final syncService =
+                                  RepositoryProvider.of<FirestoreSyncService>(
+                                    context,
+                                  );
+                              await context
+                                  .read<ShoppingCubit>()
+                                  .reloadItemsFromServer(syncService);
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Refresh failed: $e'),
+                                  ),
                                 );
-                            await context
-                                .read<ShoppingCubit>()
-                                .reloadItemsFromServer(syncService);
+                              }
+                            }
                           },
                           child: CustomScrollView(
                             physics: const AlwaysScrollableScrollPhysics(),
@@ -680,13 +690,21 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
 
                       return RefreshIndicator(
                         onRefresh: () async {
-                          final syncService =
-                              RepositoryProvider.of<FirestoreSyncService>(
-                                context,
+                          try {
+                            final syncService =
+                                RepositoryProvider.of<FirestoreSyncService>(
+                                  context,
+                                );
+                            await context
+                                .read<ShoppingCubit>()
+                                .reloadItemsFromServer(syncService);
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Refresh failed: $e')),
                               );
-                          await context
-                              .read<ShoppingCubit>()
-                              .reloadItemsFromServer(syncService);
+                            }
+                          }
                         },
                         child: Stack(
                           children: [
@@ -806,37 +824,43 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                             Positioned(
                               right: 16,
                               bottom: 16 + MediaQuery.paddingOf(context).bottom,
-                              child: AnimatedSlide(
-                                duration: _fabAnimDur,
-                                offset: _showScrollDownFab
-                                    ? Offset.zero
-                                    : const Offset(0, 1),
-                                child: AnimatedOpacity(
+                              child: IgnorePointer(
+                                ignoring: !_showScrollDownFab,
+                                child: AnimatedSlide(
                                   duration: _fabAnimDur,
-                                  opacity: _showScrollDownFab ? 1.0 : 0.0,
-                                  child: FloatingActionButton(
-                                    heroTag: 'scrollDownFab',
-                                    onPressed: () async {
-                                      setState(
-                                        () => _showScrollDownFab = false,
-                                      );
-                                      await _scrollController.animateTo(
-                                        _scrollController
-                                            .position
-                                            .maxScrollExtent,
-                                        duration: const Duration(
-                                          milliseconds: 420,
-                                        ),
-                                        curve: Curves.easeOut,
-                                      );
-                                      if (context.mounted) {
-                                        setState(() {
-                                          _showScrollUpFab = true;
-                                          _showScrollDownFab = false;
-                                        });
-                                      }
-                                    },
-                                    child: const Icon(Icons.arrow_downward),
+                                  offset: _showScrollDownFab
+                                      ? Offset.zero
+                                      : const Offset(0, 1),
+                                  child: AnimatedOpacity(
+                                    duration: _fabAnimDur,
+                                    opacity: _showScrollDownFab ? 1.0 : 0.0,
+                                    child: FloatingActionButton(
+                                      heroTag: 'scrollDownFab',
+                                      onPressed: () async {
+                                        if (!_scrollController.hasClients) {
+                                          return;
+                                        }
+                                        setState(
+                                          () => _showScrollDownFab = false,
+                                        );
+                                        await _scrollController.animateTo(
+                                          _scrollController
+                                              .position
+                                              .maxScrollExtent,
+                                          duration: const Duration(
+                                            milliseconds: 420,
+                                          ),
+                                          curve: Curves.easeOut,
+                                        );
+                                        if (context.mounted) {
+                                          setState(() {
+                                            _showScrollUpFab = true;
+                                            _showScrollDownFab = false;
+                                          });
+                                        }
+                                      },
+                                      child: const Icon(Icons.arrow_downward),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -846,37 +870,44 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                             Positioned(
                               right: 16,
                               bottom: 16 + MediaQuery.paddingOf(context).bottom,
-                              child: AnimatedSlide(
-                                duration: _fabAnimDur,
-                                offset: _showScrollUpFab
-                                    ? Offset.zero
-                                    : const Offset(0, 1),
-                                child: AnimatedOpacity(
+                              child: IgnorePointer(
+                                ignoring: !_showScrollUpFab,
+                                child: AnimatedSlide(
                                   duration: _fabAnimDur,
-                                  opacity: _showScrollUpFab ? 1.0 : 0.0,
-                                  child: FloatingActionButton(
-                                    heroTag: 'scrollUpFab',
-                                    onPressed: () async {
-                                      setState(() => _showScrollUpFab = false);
-                                      await _scrollController.animateTo(
-                                        0.0,
-                                        duration: const Duration(
-                                          milliseconds: 420,
-                                        ),
-                                        curve: Curves.easeOut,
-                                      );
-                                      if (context.mounted) {
-                                        setState(() {
-                                          _showScrollDownFab =
-                                              _scrollController
-                                                  .position
-                                                  .maxScrollExtent >
-                                              50;
-                                          _showScrollUpFab = false;
-                                        });
-                                      }
-                                    },
-                                    child: const Icon(Icons.arrow_upward),
+                                  offset: _showScrollUpFab
+                                      ? Offset.zero
+                                      : const Offset(0, 1),
+                                  child: AnimatedOpacity(
+                                    duration: _fabAnimDur,
+                                    opacity: _showScrollUpFab ? 1.0 : 0.0,
+                                    child: FloatingActionButton(
+                                      heroTag: 'scrollUpFab',
+                                      onPressed: () async {
+                                        if (!_scrollController.hasClients) {
+                                          return;
+                                        }
+                                        setState(() => _showScrollUpFab = false);
+                                        await _scrollController.animateTo(
+                                          0.0,
+                                          duration: const Duration(
+                                            milliseconds: 420,
+                                          ),
+                                          curve: Curves.easeOut,
+                                        );
+                                        if (context.mounted &&
+                                            _scrollController.hasClients) {
+                                          setState(() {
+                                            _showScrollDownFab =
+                                                _scrollController
+                                                    .position
+                                                    .maxScrollExtent >
+                                                50;
+                                            _showScrollUpFab = false;
+                                          });
+                                        }
+                                      },
+                                      child: const Icon(Icons.arrow_upward),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -922,7 +953,12 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
           displaySuggestedText =
               currentText + displaySuggestedText.substring(currentLower.length);
           if (_ghostController.text != displaySuggestedText) {
-            _ghostController.text = displaySuggestedText;
+            final targetGhost = displaySuggestedText;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _ghostController.text != targetGhost) {
+                _ghostController.text = targetGhost;
+              }
+            });
           }
         }
 

@@ -37,6 +37,7 @@ class _WeatherLocationPickerSheetState
   late bool _showMultipleForecasts;
   bool _searching = false;
   String? _error;
+  int _searchSeq = 0;
 
   @override
   void initState() {
@@ -56,24 +57,29 @@ class _WeatherLocationPickerSheetState
 
   void _search(String query) {
     _debounce?.cancel();
+    final seq = ++_searchSeq;
     if (query.trim().isEmpty) {
-      setState(() => _suggestions = []);
+      setState(() {
+        _suggestions = [];
+        _searching = false;
+      });
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 350), () async {
+      if (!mounted || seq != _searchSeq) return;
       setState(() {
         _searching = true;
         _error = null;
       });
       try {
         final suggestions = await widget.weatherService.searchLocations(query);
-        if (!mounted) return;
+        if (!mounted || seq != _searchSeq) return;
         setState(() {
           _suggestions = suggestions;
           _searching = false;
         });
       } catch (error) {
-        if (!mounted) return;
+        if (!mounted || seq != _searchSeq) return;
         setState(() {
           _searching = false;
           _error = error.toString();

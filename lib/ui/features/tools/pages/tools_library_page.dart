@@ -402,6 +402,7 @@ class _ToolsLibraryPageState extends State<ToolsLibraryPage> {
       painter.text = TextSpan(text: 'a' * 25, style: titleStyle);
       painter.layout();
       width25Chars = painter.width;
+      painter.dispose();
     }
 
     return Scaffold(
