@@ -78,6 +78,21 @@ jobs:
           fi
         # This fails only for analyzer errors; warnings remain visible but non-fatal.
 
+      - name: Prepare placeholder assets for tests
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          mkdir -p assets/icon \
+            packages/health_keepr/assets/icons \
+            packages/health_keepr/assets/ml \
+            packages/health_keepr/assets/nutrition \
+            packages/open_gym/assets
+          [ -f packages/health_keepr/assets/icons/open_gym.svg ] || printf '<svg xmlns="http://www.w3.org/2000/svg"/>\n' > packages/health_keepr/assets/icons/open_gym.svg
+          [ -f packages/health_keepr/assets/ml/food_model.tflite ] || : > packages/health_keepr/assets/ml/food_model.tflite
+          [ -f packages/health_keepr/assets/ml/labels.txt ] || : > packages/health_keepr/assets/ml/labels.txt
+          [ -f packages/health_keepr/assets/nutrition/nutrition_foods.json ] || printf '[]\n' > packages/health_keepr/assets/nutrition/nutrition_foods.json
+          [ -f packages/open_gym/assets/exercises.json ] || printf '[]\n' > packages/open_gym/assets/exercises.json
+          [ -f packages/open_gym/assets/body_paths.json ] || printf '{}\n' > packages/open_gym/assets/body_paths.json
+
       - name: Run Unit Tests
         working-directory: ${{ env.WORKING_DIR }}
         run: |
