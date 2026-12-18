@@ -38,12 +38,14 @@ class _HouseholdInitData {
   final TaskCubit taskCubit;
   final ShoppingCubit shoppingCubit;
   final FirestoreSyncService syncService;
+  final WriteQueue writeQueue;
   final GroceryRepository groceryRepository;
 
   _HouseholdInitData({
     required this.taskCubit,
     required this.shoppingCubit,
     required this.syncService,
+    required this.writeQueue,
     required this.groceryRepository,
   });
 }
@@ -64,18 +66,54 @@ class HouseholdApp extends StatefulWidget {
 class _HouseholdAppState extends State<HouseholdApp> {
   late Future<_HouseholdInitData> initFuture;
   final _stageController = StageProgressController();
+  TaskCubit? _activeTaskCubit;
+  ShoppingCubit? _activeShoppingCubit;
+  FirestoreSyncService? _activeSyncService;
+  WriteQueue? _activeWriteQueue;
 
   @override
   void initState() {
     super.initState();
+    _startInitialize();
+  }
+
+  void _startInitialize() {
     _stageController.start();
     initFuture = initialize().whenComplete(() {
       if (mounted) _stageController.stop();
     });
   }
 
+  Future<void> _cleanupActiveResources() async {
+    final syncService = _activeSyncService;
+    final writeQueue = _activeWriteQueue;
+    final taskCubit = _activeTaskCubit;
+    final shoppingCubit = _activeShoppingCubit;
+    _activeSyncService = null;
+    _activeWriteQueue = null;
+    _activeTaskCubit = null;
+    _activeShoppingCubit = null;
+
+    writeQueue?.attachOpBuilder(null);
+    writeQueue?.setUserId(null);
+    await syncService?.stop();
+    await taskCubit?.close();
+    await shoppingCubit?.close();
+  }
+
+  @override
+  void didUpdateWidget(covariant HouseholdApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user.uid != widget.user.uid ||
+        oldWidget.householdId != widget.householdId) {
+      unawaited(_cleanupActiveResources());
+      setState(_startInitialize);
+    }
+  }
+
   @override
   void dispose() {
+    unawaited(_cleanupActiveResources());
     _stageController.dispose();
     super.dispose();
   }
@@ -112,6 +150,7 @@ class _HouseholdAppState extends State<HouseholdApp> {
     _stageController.log.clear();
     _setInitStageLabel('Loading local preferences...');
     final prefs = await SharedPreferences.getInstance();
+    await _cleanupActiveResources();
     _setInitStageLabel('Opening local storage...');
     await Hive.initFlutter();
     await Future.wait([
@@ -293,10 +332,16 @@ class _HouseholdAppState extends State<HouseholdApp> {
       householdId: widget.householdId,
     );
 
+    _activeTaskCubit = taskCubit;
+    _activeShoppingCubit = shoppingCubit;
+    _activeSyncService = syncService;
+    _activeWriteQueue = writeQueue;
+
     return _HouseholdInitData(
       taskCubit: taskCubit,
       shoppingCubit: shoppingCubit,
       syncService: syncService,
+      writeQueue: writeQueue,
       groceryRepository: shoppingCubit.repository,
     );
   }
@@ -324,12 +369,7 @@ class _HouseholdAppState extends State<HouseholdApp> {
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
-                      _stageController.start();
-                      setState(() {
-                        initFuture = initialize().whenComplete(() {
-                          if (mounted) _stageController.stop();
-                        });
-                      });
+                      setState(_startInitialize);
                     },
                     child: const Text('Retry'),
                   ),

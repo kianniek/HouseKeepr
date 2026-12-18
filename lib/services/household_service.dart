@@ -42,8 +42,8 @@ class HouseholdService {
         return householdId;
       }
     } catch (e) {
-      // Log the error but don't rethrow, as a null return is a valid outcome.
       debugPrint('Error finding household for user: $e');
+      rethrow;
     }
     return null;
   }

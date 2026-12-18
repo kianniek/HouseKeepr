@@ -35,6 +35,7 @@ Future<void> main() async {
     }
   }
 
+  Object? initializationError;
   try {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(
@@ -54,9 +55,11 @@ Future<void> main() async {
     }
   } on FirebaseException catch (e) {
     if (e.code != 'duplicate-app') {
+      initializationError = e;
       debugPrint('Firebase initialization failed: $e');
     }
   } catch (e, st) {
+    initializationError = e;
     debugPrint('Firebase initialization failed: $e\n$st');
   }
 
@@ -68,7 +71,7 @@ Future<void> main() async {
 
   await LocaleProvider.instance.load();
 
-  runApp(const MyApp());
+  runApp(MyApp(initializationError: initializationError));
 }
 
 class MyApp extends StatefulWidget {

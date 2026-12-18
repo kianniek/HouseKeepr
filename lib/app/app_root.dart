@@ -28,6 +28,8 @@ class _AppRootState extends State<AppRoot> {
   User? user;
   String? householdId;
   bool checkingHousehold = false;
+  Object? householdLoadError;
+  int _signInGeneration = 0;
   StreamSubscription<User?>? authSub;
   Object? initError0;
   bool authListenerAttached = false;
@@ -62,14 +64,13 @@ class _AppRootState extends State<AppRoot> {
       initError = e;
     }
 
+    if (!mounted) return;
     setState(() {
       initError0 = initError;
     });
 
     if (initError == null && !authListenerAttached) {
       attachAuthListener();
-      final current = FirebaseAuth.instance.currentUser;
-      if (current != null) onSignedIn(current);
     }
   }
 
@@ -80,10 +81,12 @@ class _AppRootState extends State<AppRoot> {
       unawaited(ThemeController.instance.setUserId(firebaseUser?.uid));
       if (!mounted) return;
       if (firebaseUser == null) {
+        _signInGeneration++;
         setState(() {
           user = null;
           householdId = null;
           checkingHousehold = false;
+          householdLoadError = null;
         });
       } else if (user?.uid != firebaseUser.uid) {
         onSignedIn(firebaseUser);
@@ -92,11 +95,14 @@ class _AppRootState extends State<AppRoot> {
   }
 
   void onSignedIn(User user) async {
+    final gen = ++_signInGeneration;
     _stageController.start();
     _stageController.log.clear();
+    if (!mounted) return;
     setState(() {
       this.user = user;
       checkingHousehold = true;
+      householdLoadError = null;
       _stageController.stageLabel = 'Saving user profile...';
     });
     _stageController.addLog(
@@ -107,6 +113,7 @@ class _AppRootState extends State<AppRoot> {
           .collection('users')
           .doc(user.uid);
       final existingSnap = await userDocRef.get();
+      if (!mounted || gen != _signInGeneration) return;
       final existingData = existingSnap.data();
       final storedDisplayName = (existingData?['displayName'] as String?)
           ?.trim();
@@ -120,8 +127,9 @@ class _AppRootState extends State<AppRoot> {
           user.displayName != storedDisplayName) {
         await user.updateDisplayName(storedDisplayName);
         await user.reload();
+        if (!mounted || gen != _signInGeneration) return;
         final refreshed = FirebaseAuth.instance.currentUser;
-        if (refreshed != null && mounted) {
+        if (refreshed != null) {
           this.user = refreshed;
           try {
             context.read<UserCubit?>()?.setUser(refreshed);
@@ -134,21 +142,26 @@ class _AppRootState extends State<AppRoot> {
         'email': user.email,
         'photoURL': user.photoURL,
       }, SetOptions(merge: true));
+      if (!mounted || gen != _signInGeneration) return;
 
       final hs = HouseholdService(FirebaseFirestore.instance);
-      if (mounted && checkingHousehold) {
+      if (checkingHousehold) {
         _stageController.setStage('Fetching household membership...');
       }
       final hid = await hs.findHouseholdForUser(user.uid);
+      if (!mounted || gen != _signInGeneration) return;
       setState(() {
         householdId = hid;
         checkingHousehold = false;
+        householdLoadError = null;
         _stageController.stop();
       });
     } catch (e) {
       debugPrint('Sign-in processing failed: $e');
+      if (!mounted || gen != _signInGeneration) return;
       setState(() {
         checkingHousehold = false;
+        householdLoadError = e;
         _stageController.stop();
       });
     }
@@ -191,6 +204,31 @@ class _AppRootState extends State<AppRoot> {
       return StageLoadingScaffold(
         controller: _stageController,
         detailsTitle: 'Household loading details',
+      );
+    }
+
+    if (householdLoadError != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Connection Error')),
+        body: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Could not load your household. Please check your connection and try again.',
+              ),
+              const SizedBox(height: 8),
+              Text(householdLoadError.toString()),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => onSignedIn(user!),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
