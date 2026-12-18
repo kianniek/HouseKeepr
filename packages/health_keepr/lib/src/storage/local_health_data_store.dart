@@ -9,7 +9,8 @@ import '../food_tracker/storage/food_tracker_repository.dart';
 import 'storage_backend_stub.dart';
 import 'storage_backend_stub.dart'
     if (dart.library.io) 'storage_backend_io.dart'
-    if (dart.library.js_interop) 'storage_backend_web.dart' as backend_impl;
+    if (dart.library.js_interop) 'storage_backend_web.dart'
+    as backend_impl;
 
 /// Signature for resolving a custom storage path (primarily for VM tests).
 typedef HealthStoragePathProvider = Future<String> Function();
@@ -20,10 +21,9 @@ typedef HealthStoragePathProvider = Future<String> Function();
 /// lazily initializing on first access and keeping all HealthKeepr and
 /// mini-app data strictly on-device and isolated from HouseKeepr's storage.
 class LocalHealthDataStore implements HealthDataStore {
-  LocalHealthDataStore({
-    HealthStoragePathProvider? storagePathProvider,
-  })  : _storagePathProvider = storagePathProvider,
-        _backend = backend_impl.createHealthStorageBackend();
+  LocalHealthDataStore({HealthStoragePathProvider? storagePathProvider})
+    : _storagePathProvider = storagePathProvider,
+      _backend = backend_impl.createHealthStorageBackend();
 
   static const String _manifestBoxName = '__health_keepr_manifest__';
 
@@ -58,8 +58,9 @@ class LocalHealthDataStore implements HealthDataStore {
   }
 
   Future<void> _init() async {
-    final customPath =
-        _storagePathProvider != null ? await _storagePathProvider() : null;
+    final customPath = _storagePathProvider != null
+        ? await _storagePathProvider()
+        : null;
     _dbPath = await _backend.init(customPath: customPath);
     _manifestBox = await _backend.openBox(_manifestBoxName, _dbPath);
     _initialized = true;
@@ -67,8 +68,10 @@ class LocalHealthDataStore implements HealthDataStore {
 
   String _boxName(String moduleId, String collection) {
     final safeModule = moduleId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final safeCollection =
-        collection.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final safeCollection = collection.replaceAll(
+      RegExp(r'[^a-zA-Z0-9_-]'),
+      '_',
+    );
     return 'hk_${safeModule}__$safeCollection';
   }
 
@@ -100,14 +103,12 @@ class LocalHealthDataStore implements HealthDataStore {
     return openFuture;
   }
 
-  Future<void> _registerCollectionForModule(
-    String moduleId,
-    String boxName,
-  ) {
+  Future<void> _registerCollectionForModule(String moduleId, String boxName) {
     final next = _manifestWriteChain.then((_) async {
       final manifest = _manifestBox;
       if (manifest == null) return;
-      final cached = _manifestCache[moduleId] ??
+      final cached =
+          _manifestCache[moduleId] ??
           _decodeManifestSet(manifest.get(moduleId));
       _manifestCache[moduleId] = cached;
       if (cached.add(boxName)) {
@@ -248,8 +249,9 @@ class LocalHealthDataStore implements HealthDataStore {
 
     final safeModule = moduleId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     final prefix = 'hk_${safeModule}__';
-    final matchingKeys =
-        _openBoxes.keys.where((k) => k.startsWith(prefix)).toList();
+    final matchingKeys = _openBoxes.keys
+        .where((k) => k.startsWith(prefix))
+        .toList();
     for (final key in matchingKeys) {
       final box = _openBoxes.remove(key);
       if (box != null && box.isOpen) {
@@ -281,8 +283,7 @@ class LocalHealthDataStore implements HealthDataStore {
       _foodTrackerRepository.saveMealLog(log);
 
   /// Loads all persisted Food Tracker [MealLog]s sorted newest-first.
-  Future<List<MealLog>> loadMealLogs() =>
-      _foodTrackerRepository.loadMealLogs();
+  Future<List<MealLog>> loadMealLogs() => _foodTrackerRepository.loadMealLogs();
 
   /// Loads Food Tracker [MealLog]s matching [date]'s local calendar day.
   Future<List<MealLog>> loadMealLogsForDate(DateTime date) =>

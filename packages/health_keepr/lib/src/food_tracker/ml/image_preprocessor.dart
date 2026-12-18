@@ -16,11 +16,7 @@ class ImagePreprocessor {
     int height = defaultInputSize,
   }) {
     return Isolate.run(
-      () => preprocessToRgbBytesSync(
-        imageBytes,
-        width: width,
-        height: height,
-      ),
+      () => preprocessToRgbBytesSync(imageBytes, width: width, height: height),
     );
   }
 
@@ -34,7 +30,9 @@ class ImagePreprocessor {
       throw const FormatException('Cannot preprocess empty image bytes.');
     }
     if (width <= 0 || height <= 0) {
-      throw ArgumentError('Target dimensions must be positive: ${width}x$height');
+      throw ArgumentError(
+        'Target dimensions must be positive: ${width}x$height',
+      );
     }
 
     img.Image? decoded;

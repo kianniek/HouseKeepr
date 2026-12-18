@@ -115,16 +115,16 @@ class Exercise with HealthRecordMetadata {
       name.toLowerCase().contains('assisted');
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'name': name,
-        'bodyPart': bodyPart,
-        'equipment': equipment,
-        'target': target,
-        'secondaryMuscles': secondaryMuscles,
-        'category': category,
-        'description': description,
-        'instructions': instructions,
-        if (muscleWeights.isNotEmpty) 'muscleWeights': muscleWeights,
-        'isCustom': isCustom,
-      };
+    ...metadataToJson(),
+    'name': name,
+    'bodyPart': bodyPart,
+    'equipment': equipment,
+    'target': target,
+    'secondaryMuscles': secondaryMuscles,
+    'category': category,
+    'description': description,
+    'instructions': instructions,
+    if (muscleWeights.isNotEmpty) 'muscleWeights': muscleWeights,
+    'isCustom': isCustom,
+  };
 }

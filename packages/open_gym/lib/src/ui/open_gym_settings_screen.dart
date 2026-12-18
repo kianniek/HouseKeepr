@@ -12,10 +12,7 @@ import 'server_connect_screen.dart';
 /// Settings screen for OpenGym units, 1RM formula, rest timer, backups,
 /// and optional self-hosted server connection.
 class OpenGymSettingsScreen extends StatelessWidget {
-  const OpenGymSettingsScreen({
-    super.key,
-    required this.controller,
-  });
+  const OpenGymSettingsScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -60,15 +57,15 @@ class OpenGymSettingsScreen extends StatelessWidget {
     try {
       final count = await controller.importBackupJson(raw);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Restored $count records.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Restored $count records.')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Restore failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Restore failed: $e')));
       }
     }
   }
@@ -87,7 +84,9 @@ class OpenGymSettingsScreen extends StatelessWidget {
             children: <Widget>[
               SwitchListTile(
                 title: const Text('Use Pounds (lb)'),
-                subtitle: Text('Currently displaying weights in ${prefs.weightUnit}'),
+                subtitle: Text(
+                  'Currently displaying weights in ${prefs.weightUnit}',
+                ),
                 value: prefs.usePounds,
                 onChanged: (v) =>
                     controller.savePreferences(prefs.copyWith(usePounds: v)),
@@ -118,8 +117,14 @@ class OpenGymSettingsScreen extends StatelessWidget {
                 title: const Text('Default Rest Timer'),
                 subtitle: Text('${prefs.defaultRestSeconds} seconds'),
                 trailing: DropdownButton<int>(
-                  value: <int>[60, 90, 120, 150, 180]
-                          .contains(prefs.defaultRestSeconds)
+                  value:
+                      <int>[
+                        60,
+                        90,
+                        120,
+                        150,
+                        180,
+                      ].contains(prefs.defaultRestSeconds)
                       ? prefs.defaultRestSeconds
                       : 90,
                   items: const <int>[60, 90, 120, 150, 180]
@@ -142,19 +147,23 @@ class OpenGymSettingsScreen extends StatelessWidget {
               const Divider(),
               SwitchListTile(
                 title: const Text('Sounds'),
-                subtitle: const Text('Set ticks, 3-2-1 countdown, and rest chimes'),
+                subtitle: const Text(
+                  'Set ticks, 3-2-1 countdown, and rest chimes',
+                ),
                 value: prefs.soundEnabled,
                 onChanged: (v) =>
                     controller.savePreferences(prefs.copyWith(soundEnabled: v)),
               ),
               SwitchListTile(
                 title: const Text('PR Celebration Sound'),
-                subtitle: const Text('Play rising chime when a record is beaten'),
+                subtitle: const Text(
+                  'Play rising chime when a record is beaten',
+                ),
                 value: prefs.prSoundEnabled,
                 onChanged: prefs.soundEnabled
                     ? (v) => controller.savePreferences(
-                          prefs.copyWith(prSoundEnabled: v),
-                        )
+                        prefs.copyWith(prSoundEnabled: v),
+                      )
                     : null,
               ),
               SwitchListTile(
@@ -183,8 +192,10 @@ class OpenGymSettingsScreen extends StatelessWidget {
                       ),
                     ),
                     DropdownButton<String>(
-                      value: OpenGymSoundService.restSounds
-                              .any((s) => s.id == prefs.restSound)
+                      value:
+                          OpenGymSoundService.restSounds.any(
+                            (s) => s.id == prefs.restSound,
+                          )
                           ? prefs.restSound
                           : 'chime',
                       items: OpenGymSoundService.restSounds
@@ -248,8 +259,8 @@ class OpenGymSettingsScreen extends StatelessWidget {
                           HealthConnectSdkStatus.unavailable
                       ? 'Unavailable on this device'
                       : controller.healthConnectSettings.enabled
-                          ? 'Connected (workouts, body metrics, calories & HR)'
-                          : 'Off (tap to configure)',
+                      ? 'Connected (workouts, body metrics, calories & HR)'
+                      : 'Off (tap to configure)',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
@@ -289,19 +300,25 @@ class OpenGymSettingsScreen extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.upload_file_outlined),
                 title: const Text('Export Local Backup (JSON)'),
-                subtitle: const Text('Copy all workouts & routines to clipboard'),
+                subtitle: const Text(
+                  'Copy all workouts & routines to clipboard',
+                ),
                 onTap: () => _exportBackup(context),
               ),
               ListTile(
                 leading: const Icon(Icons.download_outlined),
                 title: const Text('Restore from JSON Backup'),
-                subtitle: const Text('Merge exported records into local storage'),
+                subtitle: const Text(
+                  'Merge exported records into local storage',
+                ),
                 onTap: () => _importBackup(context),
               ),
               ListTile(
                 leading: const Icon(Icons.cloud_upload_outlined),
                 title: const Text('WebDAV Backup / Restore'),
-                subtitle: const Text('Upload or restore snapshot via WebDAV URL'),
+                subtitle: const Text(
+                  'Upload or restore snapshot via WebDAV URL',
+                ),
                 onTap: () => _showWebDavDialog(context),
               ),
             ],
@@ -326,7 +343,8 @@ class OpenGymSettingsScreen extends StatelessWidget {
               controller: urlCtrl,
               decoration: const InputDecoration(
                 labelText: 'WebDAV File URL',
-                hintText: 'https://cloud.example.com/remote.php/dav/.../opengym.json',
+                hintText:
+                    'https://cloud.example.com/remote.php/dav/.../opengym.json',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -365,7 +383,9 @@ class OpenGymSettingsScreen extends StatelessWidget {
                 if (dialogContext.mounted) Navigator.of(dialogContext).pop();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Restored $count records via WebDAV.')),
+                    SnackBar(
+                      content: Text('Restored $count records via WebDAV.'),
+                    ),
                   );
                 }
               } catch (e) {

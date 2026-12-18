@@ -62,20 +62,18 @@ class FoodPrediction {
       label: label ?? this.label,
       rawIndex: rawIndex ?? this.rawIndex,
       confidence: confidence ?? this.confidence,
-      matchedFood:
-          clearMatchedFood ? null : (matchedFood ?? this.matchedFood),
-      matchSource:
-          clearMatchSource ? null : (matchSource ?? this.matchSource),
+      matchedFood: clearMatchedFood ? null : (matchedFood ?? this.matchedFood),
+      matchSource: clearMatchSource ? null : (matchSource ?? this.matchSource),
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'label': label,
-        'rawIndex': rawIndex,
-        'confidence': confidence,
-        if (matchedFood != null) 'matchedFood': matchedFood!.toJson(),
-        if (matchSource != null) 'matchSource': matchSource,
-      };
+    'label': label,
+    'rawIndex': rawIndex,
+    'confidence': confidence,
+    if (matchedFood != null) 'matchedFood': matchedFood!.toJson(),
+    if (matchSource != null) 'matchSource': matchSource,
+  };
 
   @override
   bool operator ==(Object other) {
@@ -89,11 +87,6 @@ class FoodPrediction {
   }
 
   @override
-  int get hashCode => Object.hash(
-        label,
-        rawIndex,
-        confidence,
-        matchedFood,
-        matchSource,
-      );
+  int get hashCode =>
+      Object.hash(label, rawIndex, confidence, matchedFood, matchSource);
 }

@@ -15,11 +15,7 @@ class MealReminderConfig {
   final int hour;
   final int minute;
 
-  MealReminderConfig copyWith({
-    bool? enabled,
-    int? hour,
-    int? minute,
-  }) {
+  MealReminderConfig copyWith({bool? enabled, int? hour, int? minute}) {
     return MealReminderConfig(
       enabled: enabled ?? this.enabled,
       hour: hour ?? this.hour,

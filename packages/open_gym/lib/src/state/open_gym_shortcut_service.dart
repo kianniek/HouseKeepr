@@ -8,9 +8,8 @@ import '../ui/widgets/routine_glyph_icon.dart';
 
 /// Syncs the Android dynamic launcher shortcut for starting the next workout.
 class OpenGymShortcutService {
-  const OpenGymShortcutService({
-    MethodChannel? channel,
-  }) : _channel = channel ?? const MethodChannel(_channelName);
+  const OpenGymShortcutService({MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel(_channelName);
 
   static const String _channelName = 'housekeepr/shortcuts';
   static const Color defaultIconColor = Color(0xFFC65102);
@@ -46,17 +45,15 @@ class OpenGymShortcutService {
     }
 
     try {
-      await _channel.invokeMethod<bool>(
-        'updateNextWorkoutShortcut',
-        <String, dynamic>{
-          'shortLabel': shortLabel,
-          'longLabel': longLabel,
-          'iconColor': iconColor.toARGB32(),
-          'backgroundColor': backgroundColor.toARGB32(),
-          'iconKey': ?iconKey,
-          'iconBytes': ?iconBytes,
-        },
-      );
+      await _channel
+          .invokeMethod<bool>('updateNextWorkoutShortcut', <String, dynamic>{
+            'shortLabel': shortLabel,
+            'longLabel': longLabel,
+            'iconColor': iconColor.toARGB32(),
+            'backgroundColor': backgroundColor.toARGB32(),
+            'iconKey': ?iconKey,
+            'iconBytes': ?iconBytes,
+          });
     } on MissingPluginException {
       // Ignored on platforms/tests without the Android shortcut bridge.
     } on PlatformException catch (e) {
@@ -86,10 +83,7 @@ class OpenGymShortcutService {
         ..layout();
       painter.paint(
         canvas,
-        Offset(
-          (size - painter.width) / 2,
-          (size - painter.height) / 2,
-        ),
+        Offset((size - painter.width) / 2, (size - painter.height) / 2),
       );
       final picture = recorder.endRecording();
       ui.Image? image;
@@ -102,7 +96,9 @@ class OpenGymShortcutService {
         picture.dispose();
       }
     } catch (e) {
-      debugPrint('OpenGymShortcutService: failed to render icon "$iconKey": $e');
+      debugPrint(
+        'OpenGymShortcutService: failed to render icon "$iconKey": $e',
+      );
       return null;
     }
   }

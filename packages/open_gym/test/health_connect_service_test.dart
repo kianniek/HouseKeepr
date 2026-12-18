@@ -7,7 +7,10 @@ class _InMemoryHealthDataStore implements HealthDataStore {
       <String, Map<String, Map<String, dynamic>>>{};
 
   Map<String, Map<String, dynamic>> _col(String moduleId, String collection) =>
-      _data.putIfAbsent('$moduleId::$collection', () => <String, Map<String, dynamic>>{});
+      _data.putIfAbsent(
+        '$moduleId::$collection',
+        () => <String, Map<String, dynamic>>{},
+      );
 
   @override
   Future<void> clearModuleData(String moduleId) async {
@@ -18,7 +21,11 @@ class _InMemoryHealthDataStore implements HealthDataStore {
   Future<void> close() async {}
 
   @override
-  Future<void> deleteRecord(String moduleId, String collection, String id) async {
+  Future<void> deleteRecord(
+    String moduleId,
+    String collection,
+    String id,
+  ) async {
     _col(moduleId, collection).remove(id);
   }
 
@@ -77,8 +84,7 @@ class _FakeHealthConnectGateway implements HealthConnectGateway {
   Future<HealthConnectRawData> readRecords({
     required String startIso,
     required String endIso,
-  }) async =>
-      rawDataToReturn;
+  }) async => rawDataToReturn;
 
   final List<Map<String, dynamic>> pruneCalls = <Map<String, dynamic>>[];
 
@@ -167,175 +173,178 @@ void main() {
     controller.dispose();
   });
 
-  test('finishWorkout writes ExerciseSessionRecord when Health Connect is enabled',
-      () async {
-    final granted = await controller.connectHealthConnect();
-    expect(granted, isTrue);
-    expect(controller.healthConnectSettings.enabled, isTrue);
+  test(
+    'finishWorkout writes ExerciseSessionRecord when Health Connect is enabled',
+    () async {
+      final granted = await controller.connectHealthConnect();
+      expect(granted, isTrue);
+      expect(controller.healthConnectSettings.enabled, isTrue);
 
-    controller.startEmptyWorkout(title: 'Push Day');
-    final finished = await controller.finishWorkout();
-    expect(finished, isNotNull);
+      controller.startEmptyWorkout(title: 'Push Day');
+      final finished = await controller.finishWorkout();
+      expect(finished, isNotNull);
 
-    // Wait for unawaited Health Connect write to complete.
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+      // Wait for unawaited Health Connect write to complete.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(gateway.writtenExercises, hasLength(1));
-    expect(gateway.writtenExercises.first['title'], 'Push Day');
-    expect(controller.history.first.healthConnectId, 'hc_ex_${finished!.id}');
-  });
+      expect(gateway.writtenExercises, hasLength(1));
+      expect(gateway.writtenExercises.first['title'], 'Push Day');
+      expect(controller.history.first.healthConnectId, 'hc_ex_${finished!.id}');
+    },
+  );
 
-  test('saveWeighIn and saveMeasurement write WeightRecord and BodyFatRecord',
-      () async {
-    await controller.connectHealthConnect();
+  test(
+    'saveWeighIn and saveMeasurement write WeightRecord and BodyFatRecord',
+    () async {
+      await controller.connectHealthConnect();
 
-    final weighIn = WeighIn.create(date: '2026-11-17', weightKg: 81.4);
-    await controller.saveWeighIn(weighIn);
+      final weighIn = WeighIn.create(date: '2026-11-17', weightKg: 81.4);
+      await controller.saveWeighIn(weighIn);
 
-    final measurement = BodyMeasurement.create(
-      date: '2026-11-17',
-      bodyFatPct: 14.8,
-    );
-    await controller.saveMeasurement(measurement);
+      final measurement = BodyMeasurement.create(
+        date: '2026-11-17',
+        bodyFatPct: 14.8,
+      );
+      await controller.saveMeasurement(measurement);
 
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(gateway.writtenWeights, hasLength(1));
-    expect(gateway.writtenWeights.first['weightKg'], 81.4);
-    expect(gateway.writtenBodyFats, hasLength(1));
-    expect(gateway.writtenBodyFats.first['percentage'], 14.8);
-  });
+      expect(gateway.writtenWeights, hasLength(1));
+      expect(gateway.writtenWeights.first['weightKg'], 81.4);
+      expect(gateway.writtenBodyFats, hasLength(1));
+      expect(gateway.writtenBodyFats.first['percentage'], 14.8);
+    },
+  );
 
-  test('syncHealthConnect imports weight, body fat, external workouts, calories & HR',
-      () async {
-    await controller.connectHealthConnect();
+  test(
+    'syncHealthConnect imports weight, body fat, external workouts, calories & HR',
+    () async {
+      await controller.connectHealthConnect();
 
-    gateway.rawDataToReturn = const HealthConnectRawData(
-      weights: <Map<String, dynamic>>[
-        <String, dynamic>{
-          'id': 'ext_w_1',
-          'weightKg': 79.5,
-          'timeIso': '2026-11-16T08:00:00Z',
-        },
-      ],
-      bodyFats: <Map<String, dynamic>>[
-        <String, dynamic>{
-          'id': 'ext_bf_1',
-          'percentage': 15.2,
-          'timeIso': '2026-11-16T08:00:00Z',
-        },
-      ],
-      exercises: <Map<String, dynamic>>[
-        <String, dynamic>{
-          'id': 'own_ex_1',
-          'title': 'OpenGym Session',
-          'exerciseType': 70,
-          'startIso': '2026-11-16T10:00:00Z',
-          'endIso': '2026-11-16T11:00:00Z',
-          'sourcePackage': 'com.kianhamidi.housekeepr',
-          'isExternal': false,
-        },
-        <String, dynamic>{
-          'id': 'ext_run_1',
-          'title': 'Morning Run',
-          'exerciseType': 56,
-          'startIso': '2026-11-16T07:00:00Z',
-          'endIso': '2026-11-16T07:35:00Z',
-          'sourcePackage': 'com.strava',
-          'isExternal': true,
-        },
-      ],
-      activeCalories: <Map<String, dynamic>>[
-        <String, dynamic>{
-          'kcal': 380.0,
-          'startIso': '2026-11-16T07:00:00Z',
-          'endIso': '2026-11-16T07:35:00Z',
-        },
-      ],
-      heartRateSamples: <Map<String, dynamic>>[
-        <String, dynamic>{
-          'bpm': 142,
-          'timeIso': '2026-11-16T07:10:00Z',
-        },
-        <String, dynamic>{
-          'bpm': 164,
-          'timeIso': '2026-11-16T07:25:00Z',
-        },
-      ],
-    );
-
-    final result = await controller.syncHealthConnect();
-    expect(result, isNotNull);
-    expect(result!.importedWeighIns, 1);
-    expect(result.importedBodyFats, 1);
-    expect(result.externalWorkouts, 1);
-
-    expect(controller.weighIns, hasLength(1));
-    expect(controller.weighIns.first.weightKg, 79.5);
-    expect(controller.weighIns.first.source, 'health_connect');
-
-    expect(controller.measurements, hasLength(1));
-    expect(controller.measurements.first.bodyFatPct, 15.2);
-
-    expect(controller.externalWorkouts, hasLength(1));
-    expect(controller.externalWorkouts.first.title, 'Morning Run');
-    expect(controller.externalWorkouts.first.caloriesKcal, 380.0);
-    expect(controller.externalWorkouts.first.avgHeartRateBpm, 153);
-    expect(controller.externalWorkouts.first.maxHeartRateBpm, 164);
-
-    expect(controller.dailyHealthMetrics, hasLength(1));
-    expect(controller.dailyHealthMetrics.first.activeCaloriesKcal, 380.0);
-    expect(controller.dailyHealthMetrics.first.avgHeartRateBpm, 153);
-
-    // Re-syncing should not duplicate weigh-ins or body fat entries.
-    final second = await controller.syncHealthConnect();
-    expect(second!.importedWeighIns, 0);
-    expect(second.importedBodyFats, 0);
-    expect(controller.weighIns, hasLength(1));
-  });
-
-  test('syncHealthConnectIfDue respects enabled, permissions, 1h interval, and force flag', () async {
-    final store = _InMemoryHealthDataStore();
-    final gateway = _FakeHealthConnectGateway()
-      ..rawDataToReturn = const HealthConnectRawData(
+      gateway.rawDataToReturn = const HealthConnectRawData(
         weights: <Map<String, dynamic>>[
           <String, dynamic>{
-            'id': 'hc-w-2',
-            'timeIso': '2026-11-26T07:30:00.000Z',
-            'weightKg': 80.2,
+            'id': 'ext_w_1',
+            'weightKg': 79.5,
+            'timeIso': '2026-11-16T08:00:00Z',
           },
         ],
+        bodyFats: <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'ext_bf_1',
+            'percentage': 15.2,
+            'timeIso': '2026-11-16T08:00:00Z',
+          },
+        ],
+        exercises: <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'own_ex_1',
+            'title': 'OpenGym Session',
+            'exerciseType': 70,
+            'startIso': '2026-11-16T10:00:00Z',
+            'endIso': '2026-11-16T11:00:00Z',
+            'sourcePackage': 'com.kianhamidi.housekeepr',
+            'isExternal': false,
+          },
+          <String, dynamic>{
+            'id': 'ext_run_1',
+            'title': 'Morning Run',
+            'exerciseType': 56,
+            'startIso': '2026-11-16T07:00:00Z',
+            'endIso': '2026-11-16T07:35:00Z',
+            'sourcePackage': 'com.strava',
+            'isExternal': true,
+          },
+        ],
+        activeCalories: <Map<String, dynamic>>[
+          <String, dynamic>{
+            'kcal': 380.0,
+            'startIso': '2026-11-16T07:00:00Z',
+            'endIso': '2026-11-16T07:35:00Z',
+          },
+        ],
+        heartRateSamples: <Map<String, dynamic>>[
+          <String, dynamic>{'bpm': 142, 'timeIso': '2026-11-16T07:10:00Z'},
+          <String, dynamic>{'bpm': 164, 'timeIso': '2026-11-16T07:25:00Z'},
+        ],
       );
-    final hcService = HealthConnectService(gateway: gateway);
-    final controller = OpenGymController(
-      store: store,
-      healthConnectService: hcService,
-    );
-    await controller.initialize();
 
-    // Disabled by default -> skips.
-    expect(await controller.syncHealthConnectIfDue(force: true), isFalse);
+      final result = await controller.syncHealthConnect();
+      expect(result, isNotNull);
+      expect(result!.importedWeighIns, 1);
+      expect(result.importedBodyFats, 1);
+      expect(result.externalWorkouts, 1);
 
-    // Enable, but permissions revoked -> skips silently without error.
-    await controller.saveHealthConnectSettings(
-      const HealthConnectSettings(enabled: true),
-    );
-    gateway.permissionsGranted = false;
-    expect(await controller.syncHealthConnectIfDue(force: true), isFalse);
-    expect(controller.healthConnectError, isNull);
+      expect(controller.weighIns, hasLength(1));
+      expect(controller.weighIns.first.weightKg, 79.5);
+      expect(controller.weighIns.first.source, 'health_connect');
 
-    // Permissions granted -> syncs immediately.
-    gateway.permissionsGranted = true;
-    expect(await controller.syncHealthConnectIfDue(), isTrue);
-    expect(controller.weighIns, hasLength(1));
-    expect(controller.healthConnectSettings.lastSyncedAt, isNotNull);
+      expect(controller.measurements, hasLength(1));
+      expect(controller.measurements.first.bodyFatPct, 15.2);
 
-    // Within 1 hour without force -> throttled.
-    expect(await controller.syncHealthConnectIfDue(), isFalse);
+      expect(controller.externalWorkouts, hasLength(1));
+      expect(controller.externalWorkouts.first.title, 'Morning Run');
+      expect(controller.externalWorkouts.first.caloriesKcal, 380.0);
+      expect(controller.externalWorkouts.first.avgHeartRateBpm, 153);
+      expect(controller.externalWorkouts.first.maxHeartRateBpm, 164);
 
-    // With force: true (e.g. cold startup) -> syncs even within 1 hour.
-    expect(await controller.syncHealthConnectIfDue(force: true), isTrue);
+      expect(controller.dailyHealthMetrics, hasLength(1));
+      expect(controller.dailyHealthMetrics.first.activeCaloriesKcal, 380.0);
+      expect(controller.dailyHealthMetrics.first.avgHeartRateBpm, 153);
 
-    controller.dispose();
-  });
+      // Re-syncing should not duplicate weigh-ins or body fat entries.
+      final second = await controller.syncHealthConnect();
+      expect(second!.importedWeighIns, 0);
+      expect(second.importedBodyFats, 0);
+      expect(controller.weighIns, hasLength(1));
+    },
+  );
+
+  test(
+    'syncHealthConnectIfDue respects enabled, permissions, 1h interval, and force flag',
+    () async {
+      final store = _InMemoryHealthDataStore();
+      final gateway = _FakeHealthConnectGateway()
+        ..rawDataToReturn = const HealthConnectRawData(
+          weights: <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'hc-w-2',
+              'timeIso': '2026-11-26T07:30:00.000Z',
+              'weightKg': 80.2,
+            },
+          ],
+        );
+      final hcService = HealthConnectService(gateway: gateway);
+      final controller = OpenGymController(
+        store: store,
+        healthConnectService: hcService,
+      );
+      await controller.initialize();
+
+      // Disabled by default -> skips.
+      expect(await controller.syncHealthConnectIfDue(force: true), isFalse);
+
+      // Enable, but permissions revoked -> skips silently without error.
+      await controller.saveHealthConnectSettings(
+        const HealthConnectSettings(enabled: true),
+      );
+      gateway.permissionsGranted = false;
+      expect(await controller.syncHealthConnectIfDue(force: true), isFalse);
+      expect(controller.healthConnectError, isNull);
+
+      // Permissions granted -> syncs immediately.
+      gateway.permissionsGranted = true;
+      expect(await controller.syncHealthConnectIfDue(), isTrue);
+      expect(controller.weighIns, hasLength(1));
+      expect(controller.healthConnectSettings.lastSyncedAt, isNotNull);
+
+      // Within 1 hour without force -> throttled.
+      expect(await controller.syncHealthConnectIfDue(), isFalse);
+
+      // With force: true (e.g. cold startup) -> syncs even within 1 hour.
+      expect(await controller.syncHealthConnectIfDue(force: true), isTrue);
+
+      controller.dispose();
+    },
+  );
 }

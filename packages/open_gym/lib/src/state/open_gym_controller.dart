@@ -74,23 +74,23 @@ class OpenGymController extends ChangeNotifier {
     WorkoutNotificationScheduler? notificationScheduler,
     OpenGymLiveNotificationService? liveNotificationService,
     void Function(bool keepAwake)? onWakeLockChanged,
-  })  : _repository = OpenGymRepository(store),
-        _prService = prService,
-        _analyticsService = analyticsService,
-        _progressionService = progressionService,
-        _serverClient = serverClient ?? OpenGymServerClient(),
-        _syncService = OpenGymSyncService(
-          store: store,
-          client: serverClient ?? OpenGymServerClient(),
-        ),
-        _healthConnect = healthConnectService ?? HealthConnectService(),
-        _shortcutService = shortcutService ?? const OpenGymShortcutService(),
-        _notificationScheduler = notificationScheduler,
-        _liveNotificationService =
-            liveNotificationService ?? OpenGymLiveNotificationService(),
-        _mediaService = ExerciseMediaService(store: store),
-        _soundService = OpenGymSoundService(),
-        _onWakeLockChanged = onWakeLockChanged;
+  }) : _repository = OpenGymRepository(store),
+       _prService = prService,
+       _analyticsService = analyticsService,
+       _progressionService = progressionService,
+       _serverClient = serverClient ?? OpenGymServerClient(),
+       _syncService = OpenGymSyncService(
+         store: store,
+         client: serverClient ?? OpenGymServerClient(),
+       ),
+       _healthConnect = healthConnectService ?? HealthConnectService(),
+       _shortcutService = shortcutService ?? const OpenGymShortcutService(),
+       _notificationScheduler = notificationScheduler,
+       _liveNotificationService =
+           liveNotificationService ?? OpenGymLiveNotificationService(),
+       _mediaService = ExerciseMediaService(store: store),
+       _soundService = OpenGymSoundService(),
+       _onWakeLockChanged = onWakeLockChanged;
 
   static const String restStopId = 'rest';
 
@@ -229,10 +229,10 @@ class OpenGymController extends ChangeNotifier {
     notifyListeners();
     try {
       await _reloadAllFromStore();
-      _liveUpdateStatus =
-          await _liveNotificationService.getLiveUpdateStatus();
-      _liveActionSub ??=
-          _liveNotificationService.actions.listen(_applyLiveAction);
+      _liveUpdateStatus = await _liveNotificationService.getLiveUpdateStatus();
+      _liveActionSub ??= _liveNotificationService.actions.listen(
+        _applyLiveAction,
+      );
       await syncPendingLiveNotificationActions();
     } finally {
       _isLoading = false;
@@ -317,17 +317,19 @@ class OpenGymController extends ChangeNotifier {
   ExercisePrescription prescribeForActiveEntry(WorkoutEntry entry) {
     final activeTemplate = _activeWorkout?.templateId != null
         ? _templates
-            .where((t) => t.id == _activeWorkout!.templateId)
-            .firstOrNull
+              .where((t) => t.id == _activeWorkout!.templateId)
+              .firstOrNull
         : null;
     final templateEntry = activeTemplate?.entries
         .where((te) => te.exerciseId == entry.exerciseId)
         .firstOrNull;
     final workCount = entry.sets.where((s) => !s.isWarmup).length;
-    final targetReps = templateEntry?.targetReps ??
+    final targetReps =
+        templateEntry?.targetReps ??
         (entry.sets.isNotEmpty ? entry.sets.first.reps : 8);
 
-    final synthetic = templateEntry ??
+    final synthetic =
+        templateEntry ??
         WorkoutTemplateEntry(
           exerciseId: entry.exerciseId,
           exerciseName: entry.exerciseName,
@@ -385,10 +387,7 @@ class OpenGymController extends ChangeNotifier {
       );
       final sets = List<ExerciseSet>.generate(
         rx.sets,
-        (_) => ExerciseSet.create(
-          weight: rx.weight,
-          reps: rx.reps,
-        ),
+        (_) => ExerciseSet.create(weight: rx.weight, reps: rx.reps),
       );
       return WorkoutEntry(
         exerciseId: te.exerciseId,
@@ -421,15 +420,18 @@ class OpenGymController extends ChangeNotifier {
     _activeWorkout = snapshot.workout;
     _workoutStartedAt =
         DateTime.tryParse(snapshot.workoutStartedAt)?.toLocal() ??
-            DateTime.now();
+        DateTime.now();
     _pausedAt = snapshot.pausedAt != null
         ? DateTime.tryParse(snapshot.pausedAt!)?.toLocal()
         : null;
     _accumulatedPaused = Duration(milliseconds: snapshot.accumulatedPausedMs);
     _isPaused = snapshot.isPaused;
 
-    final referenceNow = _isPaused ? (_pausedAt ?? DateTime.now()) : DateTime.now();
-    final elapsed = referenceNow.difference(_workoutStartedAt!).inSeconds -
+    final referenceNow = _isPaused
+        ? (_pausedAt ?? DateTime.now())
+        : DateTime.now();
+    final elapsed =
+        referenceNow.difference(_workoutStartedAt!).inSeconds -
         _accumulatedPaused.inSeconds;
     _elapsedSeconds = elapsed < 0 ? 0 : elapsed;
 
@@ -473,8 +475,9 @@ class OpenGymController extends ChangeNotifier {
     if (current == null) return;
     final snapshot = ActiveWorkoutSnapshot(
       workout: current,
-      workoutStartedAt:
-          (_workoutStartedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      workoutStartedAt: (_workoutStartedAt ?? DateTime.now())
+          .toUtc()
+          .toIso8601String(),
       pausedAt: _pausedAt?.toUtc().toIso8601String(),
       accumulatedPausedMs: _accumulatedPaused.inMilliseconds,
       isPaused: _isPaused,
@@ -542,9 +545,8 @@ class OpenGymController extends ChangeNotifier {
     _workoutTimer?.cancel();
     _workoutTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (!_isPaused && _activeWorkout != null && _workoutStartedAt != null) {
-        final nextElapsed = DateTime.now()
-            .difference(_workoutStartedAt!)
-            .inSeconds -
+        final nextElapsed =
+            DateTime.now().difference(_workoutStartedAt!).inSeconds -
             _accumulatedPaused.inSeconds;
         final clamped = nextElapsed < 0 ? 0 : nextElapsed;
         if (clamped != _elapsedSeconds) {
@@ -625,10 +627,7 @@ class OpenGymController extends ChangeNotifier {
       );
       final sets = List<ExerciseSet>.generate(
         rx.sets,
-        (_) => ExerciseSet.create(
-          weight: rx.weight,
-          reps: rx.reps,
-        ),
+        (_) => ExerciseSet.create(weight: rx.weight, reps: rx.reps),
       );
       newEntries.add(
         WorkoutEntry(
@@ -775,8 +774,8 @@ class OpenGymController extends ChangeNotifier {
     final updated = List<WorkoutEntry>.from(current.entries);
     final first = updated[entryIndex];
     final second = updated[entryIndex + 1];
-    final linked = first.supersetId != null &&
-        first.supersetId == second.supersetId;
+    final linked =
+        first.supersetId != null && first.supersetId == second.supersetId;
     if (linked) {
       updated[entryIndex] = first.copyWith(clearSuperset: true);
       updated[entryIndex + 1] = second.copyWith(clearSuperset: true);
@@ -838,8 +837,9 @@ class OpenGymController extends ChangeNotifier {
       distanceMeters: last?.distanceMeters,
     );
     final updatedEntries = List<WorkoutEntry>.from(current.entries);
-    updatedEntries[entryIndex] =
-        entry.copyWith(sets: <ExerciseSet>[...entry.sets, newSet]);
+    updatedEntries[entryIndex] = entry.copyWith(
+      sets: <ExerciseSet>[...entry.sets, newSet],
+    );
     _activeWorkout = current.copyWith(entries: updatedEntries);
     _persistActiveSession();
     _syncLiveNotification();
@@ -940,13 +940,15 @@ class OpenGymController extends ChangeNotifier {
     );
     updatedSets[setIndex] = updatedSet;
 
-    final hasMetricEdit = weight != null ||
+    final hasMetricEdit =
+        weight != null ||
         reps != null ||
         durationSeconds != null ||
         distanceMeters != null;
     if (hasMetricEdit && !updatedSet.isWarmup) {
-      final hasCompletedSubsequent =
-          updatedSets.skip(setIndex + 1).any((s) => s.isCompleted);
+      final hasCompletedSubsequent = updatedSets
+          .skip(setIndex + 1)
+          .any((s) => s.isCompleted);
       if (!hasCompletedSubsequent) {
         for (var j = setIndex + 1; j < updatedSets.length; j++) {
           final target = updatedSets[j];
@@ -954,18 +956,19 @@ class OpenGymController extends ChangeNotifier {
           final isTargetEmpty = switch (entry.mode) {
             ExerciseMode.reps => target.weight == 0,
             ExerciseMode.time ||
-            ExerciseMode.cardio =>
-              (target.durationSeconds ?? 0) == 0,
+            ExerciseMode.cardio => (target.durationSeconds ?? 0) == 0,
             ExerciseMode.distance => (target.distanceMeters ?? 0) == 0,
           };
           if (!isTargetEmpty) continue;
           updatedSets[j] = target.copyWith(
             weight: weight != null ? updatedSet.weight : null,
             reps: reps != null ? updatedSet.reps : null,
-            durationSeconds:
-                durationSeconds != null ? updatedSet.durationSeconds : null,
-            distanceMeters:
-                distanceMeters != null ? updatedSet.distanceMeters : null,
+            durationSeconds: durationSeconds != null
+                ? updatedSet.durationSeconds
+                : null,
+            distanceMeters: distanceMeters != null
+                ? updatedSet.distanceMeters
+                : null,
           );
         }
       }
@@ -1134,8 +1137,10 @@ class OpenGymController extends ChangeNotifier {
     final current = _activeWorkout;
     if (current == null || current.entries.isEmpty) return null;
     final entries = current.entries;
-    final startIdx =
-        (preferredEntryIndex ?? _selectedEntryIndex).clamp(0, entries.length - 1);
+    final startIdx = (preferredEntryIndex ?? _selectedEntryIndex).clamp(
+      0,
+      entries.length - 1,
+    );
     for (var offset = 0; offset < entries.length; offset++) {
       final eIdx = (startIdx + offset) % entries.length;
       final sets = entries[eIdx].sets;
@@ -1168,7 +1173,9 @@ class OpenGymController extends ChangeNotifier {
     _restTimer?.cancel();
     _restTimer = Timer.periodic(const Duration(milliseconds: 250), (timer) {
       if (_isPaused || _restEndsAt == null) return;
-      final remainingMs = _restEndsAt!.difference(DateTime.now()).inMilliseconds;
+      final remainingMs = _restEndsAt!
+          .difference(DateTime.now())
+          .inMilliseconds;
       final next = (remainingMs / 1000.0).ceil();
       if (next <= 0) {
         _restRemainingSeconds = 0;
@@ -1187,9 +1194,7 @@ class OpenGymController extends ChangeNotifier {
         notifyListeners();
       } else if (next != _restRemainingSeconds) {
         _restRemainingSeconds = next;
-        if (next <= 3 &&
-            next >= 1 &&
-            !_countdownBeepedSeconds.contains(next)) {
+        if (next <= 3 && next >= 1 && !_countdownBeepedSeconds.contains(next)) {
           _countdownBeepedSeconds.add(next);
           _soundService.playCountdownTick(
             soundEnabled: _preferences.soundEnabled,
@@ -1272,7 +1277,8 @@ class OpenGymController extends ChangeNotifier {
 
     notifyListeners();
 
-    if (_healthConnectSettings.enabled && _healthConnectSettings.writeWorkouts) {
+    if (_healthConnectSettings.enabled &&
+        _healthConnectSettings.writeWorkouts) {
       unawaited(_pushWorkoutToHealthConnect(completed));
     }
 
@@ -1301,11 +1307,13 @@ class OpenGymController extends ChangeNotifier {
           for (var i = 0; i < seq.length; i++)
             if (seq[i] != restStopId) i,
         ];
-        final allDone = allRoutineIndices.isNotEmpty &&
+        final allDone =
+            allRoutineIndices.isNotEmpty &&
             allRoutineIndices.every(completedSet.contains);
         updatedPrefs = updatedPrefs.copyWith(
-          rotationCompletedIndices:
-              allDone ? const <int>[] : (completedSet.toList()..sort()),
+          rotationCompletedIndices: allDone
+              ? const <int>[]
+              : (completedSet.toList()..sort()),
         );
       }
     }
@@ -1373,7 +1381,10 @@ class OpenGymController extends ChangeNotifier {
       _preferences.rotationSequence.where((id) => id != restStopId).length;
 
   Future<void> addStopToRotation(String templateIdOrRest) async {
-    final nextSeq = <String>[..._preferences.rotationSequence, templateIdOrRest];
+    final nextSeq = <String>[
+      ..._preferences.rotationSequence,
+      templateIdOrRest,
+    ];
     await savePreferences(_preferences.copyWith(rotationSequence: nextSeq));
   }
 
@@ -1454,9 +1465,7 @@ class OpenGymController extends ChangeNotifier {
 
   List<WorkoutTemplate> routinesForWeekday(int weekday) {
     final ids = _preferences.weeklySchedule[weekday] ?? const <String>[];
-    final byId = <String, WorkoutTemplate>{
-      for (final t in _templates) t.id: t,
-    };
+    final byId = <String, WorkoutTemplate>{for (final t in _templates) t.id: t};
     return ids.map((id) => byId[id]).whereType<WorkoutTemplate>().toList();
   }
 
@@ -1474,16 +1483,16 @@ class OpenGymController extends ChangeNotifier {
     List<String> templateIds, {
     bool? trainSeparately,
   }) async {
-    final nextSchedule =
-        Map<int, List<String>>.from(_preferences.weeklySchedule);
+    final nextSchedule = Map<int, List<String>>.from(
+      _preferences.weeklySchedule,
+    );
     if (templateIds.isEmpty) {
       nextSchedule.remove(weekday);
     } else {
       nextSchedule[weekday] = List<String>.from(templateIds);
     }
 
-    final nextApart =
-        Map<int, bool>.from(_preferences.weeklyTrainSeparately);
+    final nextApart = Map<int, bool>.from(_preferences.weeklyTrainSeparately);
     if (trainSeparately != null) {
       nextApart[weekday] = trainSeparately;
     }
@@ -1522,7 +1531,9 @@ class OpenGymController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<WorkoutTemplate> createNewRoutine({String name = 'New routine'}) async {
+  Future<WorkoutTemplate> createNewRoutine({
+    String name = 'New routine',
+  }) async {
     final template = WorkoutTemplate.create(
       name: name,
       iconKey: 'overhead_press',
@@ -1609,8 +1620,9 @@ class OpenGymController extends ChangeNotifier {
         (k, v) => MapEntry<int, List<String>>(k, List<String>.from(v)),
       ),
       rotationSequence: List<String>.from(_preferences.rotationSequence),
-      rotationCompletedIndices:
-          List<int>.from(_preferences.rotationCompletedIndices),
+      rotationCompletedIndices: List<int>.from(
+        _preferences.rotationCompletedIndices,
+      ),
       dayOverrides: Map<String, String>.from(_preferences.dayOverrides),
     );
 
@@ -2179,8 +2191,9 @@ class OpenGymController extends ChangeNotifier {
               .where((id) => id.isNotEmpty)
               .toList(),
         );
-        final bfMeasurements =
-            _measurements.where((m) => m.bodyFatPct != null).toList();
+        final bfMeasurements = _measurements
+            .where((m) => m.bodyFatPct != null)
+            .toList();
         await _healthConnect.pruneOrphanedRecords(
           recordType: 'body_fat',
           validIds: bfMeasurements.map((m) => m.id).toList(),
@@ -2523,12 +2536,11 @@ class OpenGymController extends ChangeNotifier {
       setSummary = 'No exercises added yet';
     }
 
-    final effectiveStartMs = (_workoutStartedAt ?? DateTime.now())
-            .millisecondsSinceEpoch +
+    final effectiveStartMs =
+        (_workoutStartedAt ?? DateTime.now()).millisecondsSinceEpoch +
         _accumulatedPaused.inMilliseconds;
-    final restActive = !_isPaused &&
-        _restEndsAt != null &&
-        _restRemainingSeconds > 0;
+    final restActive =
+        !_isPaused && _restEndsAt != null && _restRemainingSeconds > 0;
 
     return OpenGymLiveWorkoutPayload(
       workoutTitle: current.title,
@@ -2550,8 +2562,9 @@ class OpenGymController extends ChangeNotifier {
 
   String _formatSetSummary(WorkoutEntry entry, int setIndex, String unit) {
     final set = entry.sets[setIndex];
-    final prefix =
-        set.isWarmup ? 'Warm-up' : 'Set ${setIndex + 1}/${entry.sets.length}';
+    final prefix = set.isWarmup
+        ? 'Warm-up'
+        : 'Set ${setIndex + 1}/${entry.sets.length}';
     switch (entry.mode) {
       case ExerciseMode.reps:
         if (set.weight > 0 && set.reps > 0) {

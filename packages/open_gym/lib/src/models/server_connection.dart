@@ -45,7 +45,8 @@ class ServerConnectionConfig with HealthRecordMetadata {
   @override
   final bool isSynced;
 
-  bool get isConnected => serverUrl.isNotEmpty && (authToken?.isNotEmpty ?? false);
+  bool get isConnected =>
+      serverUrl.isNotEmpty && (authToken?.isNotEmpty ?? false);
 
   ServerConnectionConfig copyWith({
     String? serverUrl,
@@ -68,7 +69,8 @@ class ServerConnectionConfig with HealthRecordMetadata {
     );
   }
 
-  Map<String, dynamic> toJson({bool includeSecrets = true}) => <String, dynamic>{
+  Map<String, dynamic> toJson({bool includeSecrets = true}) =>
+      <String, dynamic>{
         ...metadataToJson(),
         'serverUrl': serverUrl,
         if (includeSecrets && authToken != null) 'authToken': authToken,
@@ -113,10 +115,12 @@ class OpenGymPreferences with HealthRecordMetadata {
   });
 
   factory OpenGymPreferences.fromJson(Map<String, dynamic> json) {
-    final rawSeq = json['rotationSequence'] as List<dynamic>? ?? const <dynamic>[];
+    final rawSeq =
+        json['rotationSequence'] as List<dynamic>? ?? const <dynamic>[];
     final rawCompleted =
         json['rotationCompletedIndices'] as List<dynamic>? ?? const <dynamic>[];
-    final rawWeekly = json['weeklySchedule'] as Map? ?? const <String, dynamic>{};
+    final rawWeekly =
+        json['weeklySchedule'] as Map? ?? const <String, dynamic>{};
     final parsedWeekly = <int, List<String>>{};
     for (final entry in rawWeekly.entries) {
       final day = int.tryParse(entry.key.toString());
@@ -171,8 +175,10 @@ class OpenGymPreferences with HealthRecordMetadata {
       exerciseAnimationSize:
           (json['exerciseAnimationSize'] as String?) ?? 'small',
       rotationSequence: rawSeq.whereType<String>().toList(),
-      rotationCompletedIndices:
-          rawCompleted.whereType<num>().map((e) => e.toInt()).toList(),
+      rotationCompletedIndices: rawCompleted
+          .whereType<num>()
+          .map((e) => e.toInt())
+          .toList(),
       weeklySchedule: parsedWeekly,
       weeklyTrainSeparately: parsedApart,
       dayOverrides: parsedOverrides,
@@ -278,38 +284,38 @@ class OpenGymPreferences with HealthRecordMetadata {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'usePounds': usePounds,
-        'oneRmFormula': oneRmFormula,
-        'defaultRestSeconds': defaultRestSeconds,
-        'barWeightKg': barWeightKg,
-        if (goalWeightKg != null) 'goalWeightKg': goalWeightKg,
-        'trainingMode': trainingMode,
-        'rotationIndex': rotationIndex,
-        'soundEnabled': soundEnabled,
-        'hapticsEnabled': hapticsEnabled,
-        'prSoundEnabled': prSoundEnabled,
-        'restSound': restSound,
-        'flashScreen': flashScreen,
-        'keepScreenAwake': keepScreenAwake,
-        'workoutLayout': workoutLayout,
-        'effortMode': effortMode,
-        'swipeActionsEnabled': swipeActionsEnabled,
-        'exerciseAnimationSize': exerciseAnimationSize,
-        if (rotationSequence.isNotEmpty) 'rotationSequence': rotationSequence,
-        if (rotationCompletedIndices.isNotEmpty)
-          'rotationCompletedIndices': rotationCompletedIndices,
-        if (weeklySchedule.isNotEmpty)
-          'weeklySchedule': weeklySchedule.map(
-            (k, v) => MapEntry<String, List<String>>(k.toString(), v),
-          ),
-        if (weeklyTrainSeparately.isNotEmpty)
-          'weeklyTrainSeparately': weeklyTrainSeparately.map(
-            (k, v) => MapEntry<String, bool>(k.toString(), v),
-          ),
-        if (dayOverrides.isNotEmpty) 'dayOverrides': dayOverrides,
-        if (folderOpenState.isNotEmpty) 'folderOpenState': folderOpenState,
-        if (favoriteExerciseIds.isNotEmpty)
-          'favoriteExerciseIds': favoriteExerciseIds,
-      };
+    ...metadataToJson(),
+    'usePounds': usePounds,
+    'oneRmFormula': oneRmFormula,
+    'defaultRestSeconds': defaultRestSeconds,
+    'barWeightKg': barWeightKg,
+    if (goalWeightKg != null) 'goalWeightKg': goalWeightKg,
+    'trainingMode': trainingMode,
+    'rotationIndex': rotationIndex,
+    'soundEnabled': soundEnabled,
+    'hapticsEnabled': hapticsEnabled,
+    'prSoundEnabled': prSoundEnabled,
+    'restSound': restSound,
+    'flashScreen': flashScreen,
+    'keepScreenAwake': keepScreenAwake,
+    'workoutLayout': workoutLayout,
+    'effortMode': effortMode,
+    'swipeActionsEnabled': swipeActionsEnabled,
+    'exerciseAnimationSize': exerciseAnimationSize,
+    if (rotationSequence.isNotEmpty) 'rotationSequence': rotationSequence,
+    if (rotationCompletedIndices.isNotEmpty)
+      'rotationCompletedIndices': rotationCompletedIndices,
+    if (weeklySchedule.isNotEmpty)
+      'weeklySchedule': weeklySchedule.map(
+        (k, v) => MapEntry<String, List<String>>(k.toString(), v),
+      ),
+    if (weeklyTrainSeparately.isNotEmpty)
+      'weeklyTrainSeparately': weeklyTrainSeparately.map(
+        (k, v) => MapEntry<String, bool>(k.toString(), v),
+      ),
+    if (dayOverrides.isNotEmpty) 'dayOverrides': dayOverrides,
+    if (folderOpenState.isNotEmpty) 'folderOpenState': folderOpenState,
+    if (favoriteExerciseIds.isNotEmpty)
+      'favoriteExerciseIds': favoriteExerciseIds,
+  };
 }

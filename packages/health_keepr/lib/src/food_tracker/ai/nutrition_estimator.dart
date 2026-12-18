@@ -81,8 +81,8 @@ class CatalogNutritionEstimator implements NutritionEstimator {
 
     final effectiveGrams =
         (servingGrams != null && servingGrams.isFinite && servingGrams > 0)
-            ? servingGrams
-            : resolved.defaultServingGrams;
+        ? servingGrams
+        : resolved.defaultServingGrams;
     final macros = resolved.macrosForGrams(effectiveGrams);
 
     return NutritionEstimate(
@@ -109,9 +109,8 @@ abstract class OnDeviceLlmRunner {
 ///
 /// Degrades gracefully when no native LLM plugin/model is present.
 class MethodChannelOnDeviceLlmRunner implements OnDeviceLlmRunner {
-  MethodChannelOnDeviceLlmRunner({
-    MethodChannel? channel,
-  }) : _channel = channel ?? const MethodChannel('housekeepr/food_llm');
+  MethodChannelOnDeviceLlmRunner({MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel('housekeepr/food_llm');
 
   final MethodChannel _channel;
 
@@ -154,8 +153,8 @@ class HybridNutritionEstimator implements NutritionEstimator {
     required NutritionCatalog catalog,
     OnDeviceLlmRunner? llmRunner,
     this.isBuiltInAiEnabled = true,
-  })  : _catalogEstimator = CatalogNutritionEstimator(catalog),
-        _llmRunner = llmRunner ?? MethodChannelOnDeviceLlmRunner();
+  }) : _catalogEstimator = CatalogNutritionEstimator(catalog),
+       _llmRunner = llmRunner ?? MethodChannelOnDeviceLlmRunner();
 
   final CatalogNutritionEstimator _catalogEstimator;
   final OnDeviceLlmRunner _llmRunner;
@@ -172,19 +171,20 @@ class HybridNutritionEstimator implements NutritionEstimator {
     if (await _llmRunner.isModelReady()) {
       final hasWeight =
           servingGrams != null && servingGrams.isFinite && servingGrams > 0;
-      final sanitized = trimmed
-          .replaceAll(RegExp(r'[\r\n\t"]+'), ' ')
-          .trim();
+      final sanitized = trimmed.replaceAll(RegExp(r'[\r\n\t"]+'), ' ').trim();
       final bounded = sanitized.length > 200
           ? sanitized.substring(0, 200)
           : sanitized;
       final prompt = hasWeight
           ? 'Return ONLY JSON with keys servingGrams,kcal,proteinGrams,carbsGrams,fatGrams '
-              'for "$bounded" at ${servingGrams.round()}g.'
+                'for "$bounded" at ${servingGrams.round()}g.'
           : 'Return ONLY JSON with keys servingGrams,kcal,proteinGrams,carbsGrams,fatGrams '
-              'for a typical serving of "$bounded".';
+                'for a typical serving of "$bounded".';
       final raw = await _llmRunner.generateNutritionJson(prompt);
-      final parsed = _tryParseLlmJson(raw, requestedGrams: hasWeight ? servingGrams : null);
+      final parsed = _tryParseLlmJson(
+        raw,
+        requestedGrams: hasWeight ? servingGrams : null,
+      );
       if (parsed != null) {
         return parsed;
       }
@@ -236,7 +236,7 @@ class HybridNutritionEstimator implements NutritionEstimator {
   }
 
   static ({String foodQuery, double? grams, double? countMultiplier})
-      _parseClause(String rawClause) {
+  _parseClause(String rawClause) {
     final trimmed = rawClause.trim();
     final leading = _leadingWeightPattern.firstMatch(trimmed);
     if (leading != null) {
@@ -307,8 +307,7 @@ class HybridNutritionEstimator implements NutritionEstimator {
 
       final est = await _catalogEstimator.estimate(
         foodName: parsed.foodQuery,
-        servingGrams: partGrams ??
-            (!hasCompound ? fallbackServingGrams : null),
+        servingGrams: partGrams ?? (!hasCompound ? fallbackServingGrams : null),
       );
       if (est != null && est.matchKind != NutritionMatchKind.fallback) {
         estimates.add(est);
@@ -331,7 +330,8 @@ class HybridNutritionEstimator implements NutritionEstimator {
       totalFat += est.fatGrams;
     }
 
-    final hasFallbackWeight = fallbackServingGrams != null &&
+    final hasFallbackWeight =
+        fallbackServingGrams != null &&
         fallbackServingGrams.isFinite &&
         fallbackServingGrams > 0;
     final scale = (!anyExplicitWeight && hasFallbackWeight && totalGrams > 0)
@@ -357,8 +357,7 @@ class HybridNutritionEstimator implements NutritionEstimator {
       source: NutritionEstimateSource.localCatalog,
       matchedFoodName: names.join(' + '),
       matchedFood: estimates.length == 1 ? estimates.first.matchedFood : null,
-      matchKind:
-          estimates.length == 1 ? estimates.first.matchKind : null,
+      matchKind: estimates.length == 1 ? estimates.first.matchKind : null,
       cleanedTitle: cleanedTitle,
     );
   }
@@ -378,12 +377,8 @@ class HybridNutritionEstimator implements NutritionEstimator {
       final protein = _readNonNegative(
         decoded['proteinGrams'] ?? decoded['protein'],
       );
-      final carbs = _readNonNegative(
-        decoded['carbsGrams'] ?? decoded['carbs'],
-      );
-      final fat = _readNonNegative(
-        decoded['fatGrams'] ?? decoded['fat'],
-      );
+      final carbs = _readNonNegative(decoded['carbsGrams'] ?? decoded['carbs']);
+      final fat = _readNonNegative(decoded['fatGrams'] ?? decoded['fat']);
       final inferredGrams = _readPositive(decoded['servingGrams']) ?? 100.0;
       if (kcal == null) return null;
 
@@ -394,7 +389,7 @@ class HybridNutritionEstimator implements NutritionEstimator {
         proteinGrams: protein ?? 0.0,
         carbsGrams: carbs ?? 0.0,
         fatGrams: fat ?? 0.0,
-        source: NutritionEstimateSource.localCatalog,
+        source: NutritionEstimateSource.onDeviceLlm,
       );
     } catch (_) {
       return null;

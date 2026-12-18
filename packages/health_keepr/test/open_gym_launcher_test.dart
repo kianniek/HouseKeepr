@@ -64,10 +64,7 @@ void main() {
     expect(find.text('0:00'), findsOneWidget);
 
     controller.add(
-      const DeferredInstallProgress(
-        moduleName: 'openGym',
-        status: 'pending',
-      ),
+      const DeferredInstallProgress(moduleName: 'openGym', status: 'pending'),
     );
     await tester.pump();
     expect(find.text('Waiting in Google Play queue...'), findsOneWidget);

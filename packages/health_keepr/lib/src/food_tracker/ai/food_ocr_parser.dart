@@ -182,7 +182,8 @@ class FoodOcrParser {
         .toList();
     if (lines.isEmpty) return null;
 
-    final hasRecipeStructure = _ingredientsHeaderPattern.hasMatch(trimmed) ||
+    final hasRecipeStructure =
+        _ingredientsHeaderPattern.hasMatch(trimmed) ||
         _directionsHeaderPattern.hasMatch(trimmed);
 
     if (!hasRecipeStructure) {
@@ -219,19 +220,24 @@ class FoodOcrParser {
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
 
-      kcal ??= _extractNumber(_kcalPattern, line) ??
+      kcal ??=
+          _extractNumber(_kcalPattern, line) ??
           _extractNumber(_caloriesLinePattern, line) ??
           _extractNumber(_energyKcalFallbackPattern, line);
       kj ??= _extractNumber(_kjPattern, line);
-      protein ??= _extractNumber(_numberBeforeProteinPattern, line) ??
+      protein ??=
+          _extractNumber(_numberBeforeProteinPattern, line) ??
           _extractNumber(_proteinPattern, line);
-      carbs ??= _extractNumber(_numberBeforeCarbsPattern, line) ??
+      carbs ??=
+          _extractNumber(_numberBeforeCarbsPattern, line) ??
           _extractNumber(_carbsPattern, line);
       if (fat == null && !_saturatedFatPattern.hasMatch(line)) {
-        fat = _extractNumber(_numberBeforeFatPattern, line) ??
+        fat =
+            _extractNumber(_numberBeforeFatPattern, line) ??
             _extractNumber(_fatPattern, line);
       }
-      servingGrams ??= _extractNumber(_servingUnitInLabelPattern, line) ??
+      servingGrams ??=
+          _extractNumber(_servingUnitInLabelPattern, line) ??
           _extractNumber(_servingPattern, line);
     }
 
@@ -246,7 +252,8 @@ class FoodOcrParser {
         final next = lines[i + 1];
         final combined = '$line $next';
 
-        kcal ??= _extractNumber(_caloriesLinePattern, combined) ??
+        kcal ??=
+            _extractNumber(_caloriesLinePattern, combined) ??
             _extractNumber(_energyKcalFallbackPattern, combined);
         protein ??= _extractNumber(_proteinPattern, combined);
         carbs ??= _extractNumber(_carbsPattern, combined);
@@ -274,13 +281,13 @@ class FoodOcrParser {
       kcal = kj / 4.184;
     }
 
-    final macroCount =
-        [protein, carbs, fat].where((v) => v != null).length;
+    final macroCount = [protein, carbs, fat].where((v) => v != null).length;
     if (kcal == null || (macroCount == 0 && !hasHeader)) {
       return null;
     }
 
-    final title = _extractExplicitFoodName(lines) ??
+    final title =
+        _extractExplicitFoodName(lines) ??
         _pickTitle(
           lines,
           skipPattern: RegExp(
@@ -312,7 +319,8 @@ class FoodOcrParser {
     var servingsCount = 1;
     final servingsMatch = _servingsCountPattern.firstMatch(rawText);
     if (servingsMatch != null) {
-      final rawCount = servingsMatch.group(1) ??
+      final rawCount =
+          servingsMatch.group(1) ??
           servingsMatch.group(2) ??
           servingsMatch.group(3) ??
           servingsMatch.group(4) ??
@@ -342,7 +350,8 @@ class FoodOcrParser {
     var headerCarbs =
         _extractNumber(_numberBeforeCarbsPattern, headerText) ??
         _extractNumber(_carbsPattern, headerText);
-    var headerFat = _extractNumber(_numberBeforeFatPattern, headerText) ??
+    var headerFat =
+        _extractNumber(_numberBeforeFatPattern, headerText) ??
         _extractNumber(_fatPattern, headerText);
 
     if (headerKcal == null) {
@@ -426,8 +435,9 @@ class FoodOcrParser {
       final ingredientsList = matchedNames.isNotEmpty
           ? matchedNames
           : rawIngredientLines;
-      final perServingGrams =
-          totalGrams > 0 ? totalGrams / servingsCount : 350.0;
+      final perServingGrams = totalGrams > 0
+          ? totalGrams / servingsCount
+          : 350.0;
 
       return FoodOcrResult(
         type: FoodOcrResultType.recipe,
@@ -449,11 +459,8 @@ class FoodOcrParser {
       return null;
     }
 
-    final title = _pickTitle(
-          lines,
-          skipPattern: _recipeChromeSkipPattern,
-        ) ??
-        'Recipe';
+    final title =
+        _pickTitle(lines, skipPattern: _recipeChromeSkipPattern) ?? 'Recipe';
 
     return FoodOcrResult(
       type: FoodOcrResultType.recipe,
@@ -477,38 +484,17 @@ class FoodOcrParser {
         if (stripped.length >= 2) return stripped;
       }
     }
-    return _pickTitle(
-      headerLines,
-      skipPattern: _recipeChromeSkipPattern,
-    );
+    return _pickTitle(headerLines, skipPattern: _recipeChromeSkipPattern);
   }
 
   static String _replaceUnicodeFractions(String input) {
     return input
-        .replaceAllMapped(
-          RegExp(r'(\d+)\s*½'),
-          (m) => '${m.group(1)}.5',
-        )
-        .replaceAllMapped(
-          RegExp(r'(\d+)\s*¼'),
-          (m) => '${m.group(1)}.25',
-        )
-        .replaceAllMapped(
-          RegExp(r'(\d+)\s*¾'),
-          (m) => '${m.group(1)}.75',
-        )
-        .replaceAllMapped(
-          RegExp(r'(\d+)\s+1/2\b'),
-          (m) => '${m.group(1)}.5',
-        )
-        .replaceAllMapped(
-          RegExp(r'(\d+)\s+1/4\b'),
-          (m) => '${m.group(1)}.25',
-        )
-        .replaceAllMapped(
-          RegExp(r'(\d+)\s+3/4\b'),
-          (m) => '${m.group(1)}.75',
-        )
+        .replaceAllMapped(RegExp(r'(\d+)\s*½'), (m) => '${m.group(1)}.5')
+        .replaceAllMapped(RegExp(r'(\d+)\s*¼'), (m) => '${m.group(1)}.25')
+        .replaceAllMapped(RegExp(r'(\d+)\s*¾'), (m) => '${m.group(1)}.75')
+        .replaceAllMapped(RegExp(r'(\d+)\s+1/2\b'), (m) => '${m.group(1)}.5')
+        .replaceAllMapped(RegExp(r'(\d+)\s+1/4\b'), (m) => '${m.group(1)}.25')
+        .replaceAllMapped(RegExp(r'(\d+)\s+3/4\b'), (m) => '${m.group(1)}.75')
         .replaceAll('½', '0.5')
         .replaceAll('¼', '0.25')
         .replaceAll('¾', '0.75')
@@ -533,10 +519,13 @@ class FoodOcrParser {
     }
 
     final gramsPerUnit = switch (unit) {
-      'tbsp' || 'el' || 'eetlepel' || 'eetlepels' || 'eetl' || 'eetl.' =>
-        15.0,
-      'tsp' || 'tl' || 'theelepel' || 'theelepels' || 'theel' || 'theel.' =>
-        5.0,
+      'tbsp' || 'el' || 'eetlepel' || 'eetlepels' || 'eetl' || 'eetl.' => 15.0,
+      'tsp' ||
+      'tl' ||
+      'theelepel' ||
+      'theelepels' ||
+      'theel' ||
+      'theel.' => 5.0,
       'cup' || 'cups' => 240.0,
       'lb' || 'lbs' => 453.6,
       'oz' => 28.35,
@@ -548,8 +537,14 @@ class FoodOcrParser {
     return '${grams}g $ingredient';
   }
 
-  static ({double? kcal, double? kj, double? protein, double? carbs, double? fat})
-      _extractColumnarMacros(List<String> lines) {
+  static ({
+    double? kcal,
+    double? kj,
+    double? protein,
+    double? carbs,
+    double? fat,
+  })
+  _extractColumnarMacros(List<String> lines) {
     double? kcal;
     double? kj;
     double? protein;
@@ -590,8 +585,9 @@ class FoodOcrParser {
       }
 
       if (values.length >= 2) {
-        final count =
-            labels.length < values.length ? labels.length : values.length;
+        final count = labels.length < values.length
+            ? labels.length
+            : values.length;
         for (var k = 0; k < count; k++) {
           final label = labels[k];
           final entry = values[k];
@@ -606,8 +602,7 @@ class FoodOcrParser {
             } else {
               kcal ??= entry.val;
             }
-          } else if (label.startsWith('koolh') ||
-              label.contains('carb')) {
+          } else if (label.startsWith('koolh') || label.contains('carb')) {
             carbs ??= entry.val;
           } else if (label.startsWith('eiw') || label == 'protein') {
             protein ??= entry.val;
@@ -660,10 +655,7 @@ class FoodOcrParser {
     return null;
   }
 
-  static String? _pickTitle(
-    List<String> lines, {
-    required RegExp skipPattern,
-  }) {
+  static String? _pickTitle(List<String> lines, {required RegExp skipPattern}) {
     for (final line in lines) {
       if (line.length < 2 || line.length > 80) continue;
       if (_socialChromePattern.hasMatch(line)) continue;

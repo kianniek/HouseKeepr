@@ -24,8 +24,8 @@ abstract mixin class HealthRecordMetadata {
 
   /// Serializes the metadata fields into a JSON-compatible map.
   Map<String, dynamic> metadataToJson() => <String, dynamic>{
-        'id': id,
-        'updatedAt': updatedAt,
-        'isSynced': isSynced,
-      };
+    'id': id,
+    'updatedAt': updatedAt,
+    'isSynced': isSynced,
+  };
 }

@@ -83,19 +83,16 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
     OpenGymLauncher.registerActiveSyncHandler(
       ({bool force = false, Duration minInterval = const Duration(hours: 1)}) =>
           _controller.syncHealthConnectIfDue(
-        force: force,
-        minInterval: minInterval,
-      ),
+            force: force,
+            minInterval: minInterval,
+          ),
     );
     unawaited(_initAndSyncHealthConnect());
-    _healthConnectSyncTimer = Timer.periodic(
-      const Duration(hours: 1),
-      (_) {
-        if (!_disposed) {
-          unawaited(_controller.syncHealthConnectIfDue());
-        }
-      },
-    );
+    _healthConnectSyncTimer = Timer.periodic(const Duration(hours: 1), (_) {
+      if (!_disposed) {
+        unawaited(_controller.syncHealthConnectIfDue());
+      }
+    });
   }
 
   Future<void> _initAndSyncHealthConnect() async {
@@ -143,13 +140,16 @@ class _OpenGymRootState extends State<OpenGymRoot> with WidgetsBindingObserver {
     if (_controller.hasActiveWorkout) {
       if (_controller.isInActiveWorkoutScreen) {
         nestedNav.popUntil(
-          (route) => route.settings.name == ActiveWorkoutScreen.routeName ||
+          (route) =>
+              route.settings.name == ActiveWorkoutScreen.routeName ||
               route.isFirst,
         );
         if (!_controller.isInActiveWorkoutScreen) {
           nestedNav.push<void>(
             MaterialPageRoute<void>(
-              settings: const RouteSettings(name: ActiveWorkoutScreen.routeName),
+              settings: const RouteSettings(
+                name: ActiveWorkoutScreen.routeName,
+              ),
               builder: (_) => ActiveWorkoutScreen(controller: _controller),
             ),
           );

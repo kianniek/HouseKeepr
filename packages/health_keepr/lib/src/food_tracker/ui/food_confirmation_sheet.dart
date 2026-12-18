@@ -134,8 +134,9 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
     if (baseGrams == null || baseGrams <= 0 || targetGrams <= 0) return;
     final factor = targetGrams / baseGrams;
     final currentKcal = _parseNonNegativeOrZero(_customKcalController.text);
-    final currentProtein =
-        _parseNonNegativeOrZero(_customProteinController.text);
+    final currentProtein = _parseNonNegativeOrZero(
+      _customProteinController.text,
+    );
     final currentCarbs = _parseNonNegativeOrZero(_customCarbsController.text);
     final currentFat = _parseNonNegativeOrZero(_customFatController.text);
     setState(() {
@@ -232,7 +233,8 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
       _customProteinController.clear();
       _customCarbsController.clear();
       _customFatController.clear();
-      _ocrBaseGrams = _parsePositiveDouble(_gramsController.text) ?? _ocrBaseGrams;
+      _ocrBaseGrams =
+          _parsePositiveDouble(_gramsController.text) ?? _ocrBaseGrams;
       _lastEstimate = null;
       _validationError = null;
     });
@@ -265,7 +267,8 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
         _lastEstimate = estimate;
         if (estimate != null) {
           _ocrBaseGrams =
-              _parsePositiveDouble(_gramsController.text) ?? estimate.servingGrams;
+              _parsePositiveDouble(_gramsController.text) ??
+              estimate.servingGrams;
         }
         _isEstimating = false;
       });
@@ -366,7 +369,8 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
-    final id = 'custom_${slug.isEmpty ? 'ocr' : slug}_${DateTime.now().millisecondsSinceEpoch}';
+    final id =
+        'custom_${slug.isEmpty ? 'ocr' : slug}_${DateTime.now().millisecondsSinceEpoch}';
     onSave(
       NutritionFood(
         id: id,
@@ -453,9 +457,9 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                           widget.ocrResult == null
                               ? 'Confirm Snap'
                               : widget.ocrResult!.type ==
-                                      FoodOcrResultType.nutritionLabel
-                                  ? 'Nutrition Label OCR'
-                                  : 'Recipe OCR',
+                                    FoodOcrResultType.nutritionLabel
+                              ? 'Nutrition Label OCR'
+                              : 'Recipe OCR',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -563,18 +567,20 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                   Builder(
                     builder: (context) {
                       final raw = widget.ocrResult!;
-                      final baseGrams = _parsePositiveDouble(_gramsController.text) ??
+                      final baseGrams =
+                          _parsePositiveDouble(_gramsController.text) ??
                           (raw.servingGrams > 0 ? raw.servingGrams : 100.0);
                       final parsedKcal = double.tryParse(
                         _customKcalController.text.trim().replaceAll(',', '.'),
                       );
-                      final currentKcal = (parsedKcal != null &&
+                      final currentKcal =
+                          (parsedKcal != null &&
                               parsedKcal.isFinite &&
                               parsedKcal >= 0)
                           ? parsedKcal
                           : raw.kcal;
-                      final kcal100 =
-                          (currentKcal * (100.0 / baseGrams)).round();
+                      final kcal100 = (currentKcal * (100.0 / baseGrams))
+                          .round();
                       final kj100 = (kcal100 * 4.184).round();
                       return Text(
                         'Per 100 g: $kcal100 kcal ($kj100 kJ)',
@@ -586,7 +592,10 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                   ),
                 ],
                 if (widget.ocrResult!.type == FoodOcrResultType.recipe &&
-                    widget.ocrResult!.matchedIngredients.isNotEmpty) ...<Widget>[
+                    widget
+                        .ocrResult!
+                        .matchedIngredients
+                        .isNotEmpty) ...<Widget>[
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -594,7 +603,9 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                       color: colorScheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.7,
+                        ),
                       ),
                     ),
                     child: Column(
@@ -840,8 +851,9 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                     FoodOcrResultType.nutritionLabel) ...<Widget>[
                   Builder(
                     builder: (context) {
-                      final currentGrams =
-                          _parsePositiveDouble(_gramsController.text);
+                      final currentGrams = _parsePositiveDouble(
+                        _gramsController.text,
+                      );
                       final baseGrams = _ocrBaseGrams;
                       if (currentGrams == null ||
                           baseGrams == null ||

@@ -100,14 +100,8 @@ void main() {
   group('OpenGymSoundService audio focus', () {
     test('configures non-interrupting audio context on Android and iOS', () {
       final ctx = OpenGymSoundService.nonInterruptingAudioContext;
-      expect(
-        ctx.android.audioFocus,
-        AndroidAudioFocus.gainTransientMayDuck,
-      );
-      expect(
-        ctx.android.usageType,
-        AndroidUsageType.assistanceSonification,
-      );
+      expect(ctx.android.audioFocus, AndroidAudioFocus.gainTransientMayDuck);
+      expect(ctx.android.usageType, AndroidUsageType.assistanceSonification);
       expect(ctx.iOS.category, AVAudioSessionCategory.ambient);
     });
   });
@@ -139,9 +133,7 @@ void main() {
 
         final template = controller1.templates.first;
         controller1.startFromTemplate(template);
-        controller1.setSelectedEntryIndex(
-          template.entries.length > 1 ? 1 : 0,
-        );
+        controller1.setSelectedEntryIndex(template.entries.length > 1 ? 1 : 0);
         controller1.setInActiveWorkoutScreen(true);
         controller1.updateSet(0, 0, weight: 82.5, reps: 7);
         controller1.toggleSetCompleted(0, 0);
@@ -170,7 +162,10 @@ void main() {
         expect(controller2.preferences.workoutLayout, 'focus');
         expect(controller2.activeWorkout!.entries[0].sets[0].weight, 82.5);
         expect(controller2.activeWorkout!.entries[0].sets[0].reps, 7);
-        expect(controller2.activeWorkout!.entries[0].sets[0].isCompleted, isTrue);
+        expect(
+          controller2.activeWorkout!.entries[0].sets[0].isCompleted,
+          isTrue,
+        );
         expect(controller2.isResting, isTrue);
         expect(controller2.restRemainingSeconds, inInclusiveRange(1, 90));
 
@@ -199,32 +194,35 @@ void main() {
       },
     );
 
-    test('discardWorkout clears persisted active session and cancels rest', () async {
-      final store = _InMemoryHealthDataStore();
-      final scheduler = _FakeWorkoutNotificationScheduler();
-      final controller = OpenGymController(
-        store: store,
-        notificationScheduler: scheduler,
-      );
-      await controller.initialize();
+    test(
+      'discardWorkout clears persisted active session and cancels rest',
+      () async {
+        final store = _InMemoryHealthDataStore();
+        final scheduler = _FakeWorkoutNotificationScheduler();
+        final controller = OpenGymController(
+          store: store,
+          notificationScheduler: scheduler,
+        );
+        await controller.initialize();
 
-      controller.startEmptyWorkout();
-      controller.startRest(60);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+        controller.startEmptyWorkout();
+        controller.startRest(60);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      final cancelsBeforeDiscard = scheduler.cancelCount;
-      controller.discardWorkout();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(scheduler.cancelCount, cancelsBeforeDiscard + 1);
-      expect(controller.hasActiveWorkout, isFalse);
+        final cancelsBeforeDiscard = scheduler.cancelCount;
+        controller.discardWorkout();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(scheduler.cancelCount, cancelsBeforeDiscard + 1);
+        expect(controller.hasActiveWorkout, isFalse);
 
-      final controller2 = OpenGymController(store: store);
-      await controller2.initialize();
-      expect(controller2.hasActiveWorkout, isFalse);
+        final controller2 = OpenGymController(store: store);
+        await controller2.initialize();
+        expect(controller2.hasActiveWorkout, isFalse);
 
-      controller.dispose();
-      controller2.dispose();
-    });
+        controller.dispose();
+        controller2.dispose();
+      },
+    );
   });
 
   group('Widget restoration & deep-link routing', () {
@@ -250,14 +248,12 @@ void main() {
             setup.dispose();
           });
 
-          await tester.pumpWidget(
-            MaterialApp(
-              home: OpenGymRoot(store: store),
-            ),
-          );
-          for (var i = 0;
-              i < 60 && find.byType(ActiveWorkoutScreen).evaluate().isEmpty;
-              i++) {
+          await tester.pumpWidget(MaterialApp(home: OpenGymRoot(store: store)));
+          for (
+            var i = 0;
+            i < 60 && find.byType(ActiveWorkoutScreen).evaluate().isEmpty;
+            i++
+          ) {
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 50)),
             );
@@ -311,13 +307,13 @@ void main() {
         // Push OpenGymRoot directly (as if already open on dashboard).
         final navigator = tester.state<NavigatorState>(find.byType(Navigator));
         navigator.push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => OpenGymRoot(store: store),
-          ),
+          MaterialPageRoute<void>(builder: (_) => OpenGymRoot(store: store)),
         );
-        for (var i = 0;
-            i < 60 && find.byType(OpenGymRoot).evaluate().isEmpty;
-            i++) {
+        for (
+          var i = 0;
+          i < 60 && find.byType(OpenGymRoot).evaluate().isEmpty;
+          i++
+        ) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 50)),
           );

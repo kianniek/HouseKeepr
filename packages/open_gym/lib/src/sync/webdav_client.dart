@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 /// Minimal WebDAV backup/restore client using `package:http` (Android & Web).
 class WebDavClient {
   WebDavClient({http.Client? httpClient})
-      : _client = httpClient ?? http.Client(),
-        _ownsClient = httpClient == null;
+    : _client = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -54,11 +54,7 @@ class WebDavClient {
   }) async {
     final uri = _validatedUri(fileUrl);
     final res = await _client
-        .put(
-          uri,
-          headers: _authHeaders(username, password),
-          body: jsonPayload,
-        )
+        .put(uri, headers: _authHeaders(username, password), body: jsonPayload)
         .timeout(_timeout);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception('WebDAV upload failed (HTTP ${res.statusCode})');

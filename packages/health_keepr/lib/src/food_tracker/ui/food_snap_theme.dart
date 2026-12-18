@@ -15,7 +15,9 @@ abstract final class FoodSnapTheme {
     if (brightness == Brightness.dark) return color;
     // Deepen pastel dark-mode hues slightly for legibility on light surfaces.
     final hsl = HSLColor.fromColor(color);
-    return hsl.withLightness((hsl.lightness * 0.58).clamp(0.22, 0.45)).toColor();
+    return hsl
+        .withLightness((hsl.lightness * 0.58).clamp(0.22, 0.45))
+        .toColor();
   }
 
   static BoxDecoration cardDecoration(

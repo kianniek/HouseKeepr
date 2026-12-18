@@ -152,10 +152,12 @@ class WorkoutTemplateEntry {
       restSeconds: restSeconds ?? this.restSeconds,
       autoProgressionKg: autoProgressionKg ?? this.autoProgressionKg,
       mode: mode ?? this.mode,
-      targetRepsMin:
-          clearTargetRepsMin ? null : (targetRepsMin ?? this.targetRepsMin),
-      targetSetsMax:
-          clearTargetSetsMax ? null : (targetSetsMax ?? this.targetSetsMax),
+      targetRepsMin: clearTargetRepsMin
+          ? null
+          : (targetRepsMin ?? this.targetRepsMin),
+      targetSetsMax: clearTargetSetsMax
+          ? null
+          : (targetSetsMax ?? this.targetSetsMax),
       targetDurationSeconds:
           targetDurationSeconds ?? this.targetDurationSeconds,
       targetDistanceMeters: targetDistanceMeters ?? this.targetDistanceMeters,
@@ -165,8 +167,9 @@ class WorkoutTemplateEntry {
       deloadFactor: deloadFactor ?? this.deloadFactor,
       supersetId: clearSuperset ? null : (supersetId ?? this.supersetId),
       supersetName: clearSuperset ? null : (supersetName ?? this.supersetName),
-      supersetRestSeconds:
-          clearSuperset ? null : (supersetRestSeconds ?? this.supersetRestSeconds),
+      supersetRestSeconds: clearSuperset
+          ? null
+          : (supersetRestSeconds ?? this.supersetRestSeconds),
       note: clearNote ? null : (note ?? this.note),
       warmupMode: warmupMode ?? this.warmupMode,
       intensifierType: intensifierType ?? this.intensifierType,
@@ -174,33 +177,32 @@ class WorkoutTemplateEntry {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'exerciseId': exerciseId,
-        'exerciseName': exerciseName,
-        'bodyPart': bodyPart,
-        'equipment': equipment,
-        'targetSets': targetSets,
-        'targetReps': targetReps,
-        'defaultWeight': defaultWeight,
-        'restSeconds': restSeconds,
-        if (autoProgressionKg != null) 'autoProgressionKg': autoProgressionKg,
-        if (mode != ExerciseMode.reps) 'mode': mode.name,
-        if (targetRepsMin != null) 'targetRepsMin': targetRepsMin,
-        if (targetSetsMax != null) 'targetSetsMax': targetSetsMax,
-        if (targetDurationSeconds != null)
-          'targetDurationSeconds': targetDurationSeconds,
-        if (targetDistanceMeters != null)
-          'targetDistanceMeters': targetDistanceMeters,
-        if (progressionPolicy != null) 'progressionPolicy': progressionPolicy,
-        if (deloadFactor != 0.90) 'deloadFactor': deloadFactor,
-        if (supersetId != null) 'supersetId': supersetId,
-        if (supersetName != null) 'supersetName': supersetName,
-        if (supersetRestSeconds != null)
-          'supersetRestSeconds': supersetRestSeconds,
-        if (note != null && note!.isNotEmpty) 'note': note,
-        if (warmupMode != 'auto') 'warmupMode': warmupMode,
-        if (intensifierType != SetType.straight)
-          'intensifierType': intensifierType.name,
-      };
+    'exerciseId': exerciseId,
+    'exerciseName': exerciseName,
+    'bodyPart': bodyPart,
+    'equipment': equipment,
+    'targetSets': targetSets,
+    'targetReps': targetReps,
+    'defaultWeight': defaultWeight,
+    'restSeconds': restSeconds,
+    if (autoProgressionKg != null) 'autoProgressionKg': autoProgressionKg,
+    if (mode != ExerciseMode.reps) 'mode': mode.name,
+    if (targetRepsMin != null) 'targetRepsMin': targetRepsMin,
+    if (targetSetsMax != null) 'targetSetsMax': targetSetsMax,
+    if (targetDurationSeconds != null)
+      'targetDurationSeconds': targetDurationSeconds,
+    if (targetDistanceMeters != null)
+      'targetDistanceMeters': targetDistanceMeters,
+    if (progressionPolicy != null) 'progressionPolicy': progressionPolicy,
+    if (deloadFactor != 0.90) 'deloadFactor': deloadFactor,
+    if (supersetId != null) 'supersetId': supersetId,
+    if (supersetName != null) 'supersetName': supersetName,
+    if (supersetRestSeconds != null) 'supersetRestSeconds': supersetRestSeconds,
+    if (note != null && note!.isNotEmpty) 'note': note,
+    if (warmupMode != 'auto') 'warmupMode': warmupMode,
+    if (intensifierType != SetType.straight)
+      'intensifierType': intensifierType.name,
+  };
 }
 
 /// A reusable workout routine template.
@@ -342,8 +344,9 @@ class WorkoutTemplate with HealthRecordMetadata {
       routineType: routineType ?? this.routineType,
       isDeload: isDeload ?? this.isDeload,
       sortOrder: sortOrder ?? this.sortOrder,
-      circuitConfig:
-          clearCircuitConfig ? null : (circuitConfig ?? this.circuitConfig),
+      circuitConfig: clearCircuitConfig
+          ? null
+          : (circuitConfig ?? this.circuitConfig),
       entries: entries ?? this.entries,
       updatedAt: HealthRecordMetadata.nowUtcIso(),
       isSynced: false,
@@ -351,19 +354,19 @@ class WorkoutTemplate with HealthRecordMetadata {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'name': name,
-        'goal': goal,
-        'split': split,
-        'description': description,
-        if (folder != null && folder!.isNotEmpty) 'folder': folder,
-        'isFavorite': isFavorite,
-        'iconKey': iconKey,
-        'progressionPolicy': progressionPolicy,
-        'routineType': routineType,
-        'isDeload': isDeload,
-        'sortOrder': sortOrder,
-        if (circuitConfig != null) 'circuitConfig': circuitConfig,
-        'entries': entries.map((e) => e.toJson()).toList(),
-      };
+    ...metadataToJson(),
+    'name': name,
+    'goal': goal,
+    'split': split,
+    'description': description,
+    if (folder != null && folder!.isNotEmpty) 'folder': folder,
+    'isFavorite': isFavorite,
+    'iconKey': iconKey,
+    'progressionPolicy': progressionPolicy,
+    'routineType': routineType,
+    'isDeload': isDeload,
+    'sortOrder': sortOrder,
+    if (circuitConfig != null) 'circuitConfig': circuitConfig,
+    'entries': entries.map((e) => e.toJson()).toList(),
+  };
 }

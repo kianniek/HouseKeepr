@@ -37,13 +37,8 @@ class NutritionMacros {
   }
 
   @override
-  int get hashCode => Object.hash(
-        servingGrams,
-        kcal,
-        proteinGrams,
-        carbsGrams,
-        fatGrams,
-      );
+  int get hashCode =>
+      Object.hash(servingGrams, kcal, proteinGrams, carbsGrams, fatGrams);
 }
 
 /// A bundled food or prepared dish nutrition profile (per 100g).
@@ -68,15 +63,17 @@ class NutritionFood {
       json['defaultServingGrams'],
       fallback: 100.0,
     );
-    final defaultServingGrams =
-        (parsedServing.isFinite && parsedServing > 0) ? parsedServing : 100.0;
+    final defaultServingGrams = (parsedServing.isFinite && parsedServing > 0)
+        ? parsedServing
+        : 100.0;
     final rawServingLabel = json['servingLabel'];
-    final trimmedServingLabel =
-        rawServingLabel is String ? rawServingLabel.trim() : null;
+    final trimmedServingLabel = rawServingLabel is String
+        ? rawServingLabel.trim()
+        : null;
     final servingLabel =
         (trimmedServingLabel != null && trimmedServingLabel.isNotEmpty)
-            ? trimmedServingLabel
-            : '${defaultServingGrams.round()}g';
+        ? trimmedServingLabel
+        : '${defaultServingGrams.round()}g';
     final rawId = json['id'];
     final rawName = json['name'];
     final rawCategory = json['category'];
@@ -87,18 +84,14 @@ class NutritionFood {
       category: (rawCategory is String ? rawCategory : 'mixed').trim(),
       aliases: _readStringList(json['aliases']),
       keywords: _readStringList(json['keywords']),
-      kcalPer100g: _readNonNegativeDouble(
-        json['kcalPer100g'] ?? json['kcal'],
-      ),
+      kcalPer100g: _readNonNegativeDouble(json['kcalPer100g'] ?? json['kcal']),
       proteinPer100g: _readNonNegativeDouble(
         json['proteinPer100g'] ?? json['protein'],
       ),
       carbsPer100g: _readNonNegativeDouble(
         json['carbsPer100g'] ?? json['carbs'],
       ),
-      fatPer100g: _readNonNegativeDouble(
-        json['fatPer100g'] ?? json['fat'],
-      ),
+      fatPer100g: _readNonNegativeDouble(json['fatPer100g'] ?? json['fat']),
       defaultServingGrams: defaultServingGrams,
       servingLabel: servingLabel,
     );
@@ -186,27 +179,27 @@ class NutritionFood {
           : this.fatPer100g,
       defaultServingGrams:
           (defaultServingGrams != null &&
-                  defaultServingGrams.isFinite &&
-                  defaultServingGrams > 0)
-              ? defaultServingGrams
-              : this.defaultServingGrams,
+              defaultServingGrams.isFinite &&
+              defaultServingGrams > 0)
+          ? defaultServingGrams
+          : this.defaultServingGrams,
       servingLabel: servingLabel ?? this.servingLabel,
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'category': category,
-        'aliases': aliases,
-        if (keywords.isNotEmpty) 'keywords': keywords,
-        'kcalPer100g': kcalPer100g,
-        'proteinPer100g': proteinPer100g,
-        'carbsPer100g': carbsPer100g,
-        'fatPer100g': fatPer100g,
-        'defaultServingGrams': defaultServingGrams,
-        'servingLabel': servingLabel,
-      };
+    'id': id,
+    'name': name,
+    'category': category,
+    'aliases': aliases,
+    if (keywords.isNotEmpty) 'keywords': keywords,
+    'kcalPer100g': kcalPer100g,
+    'proteinPer100g': proteinPer100g,
+    'carbsPer100g': carbsPer100g,
+    'fatPer100g': fatPer100g,
+    'defaultServingGrams': defaultServingGrams,
+    'servingLabel': servingLabel,
+  };
 
   static double _readDouble(Object? raw, {double fallback = 0.0}) {
     if (raw is num) {
@@ -253,16 +246,16 @@ class NutritionFood {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        category,
-        Object.hashAll(aliases),
-        Object.hashAll(keywords),
-        kcalPer100g,
-        proteinPer100g,
-        carbsPer100g,
-        fatPer100g,
-        defaultServingGrams,
-        servingLabel,
-      );
+    id,
+    name,
+    category,
+    Object.hashAll(aliases),
+    Object.hashAll(keywords),
+    kcalPer100g,
+    proteinPer100g,
+    carbsPer100g,
+    fatPer100g,
+    defaultServingGrams,
+    servingLabel,
+  );
 }

@@ -73,19 +73,20 @@ class DailyNutritionSummary {
     }
 
     final sanitizedGoal = (targets?.dailyKcalGoal ?? dailyKcalGoal);
-    final effectiveGoal =
-        (sanitizedGoal.isFinite && sanitizedGoal > 0) ? sanitizedGoal : 0.0;
-    final effectiveTargets = targets ??
+    final effectiveGoal = (sanitizedGoal.isFinite && sanitizedGoal > 0)
+        ? sanitizedGoal
+        : 0.0;
+    final effectiveTargets =
+        targets ??
         NutritionTargets(
           dailyKcalGoal: effectiveGoal > 0
               ? effectiveGoal
               : NutritionTargets.defaultDailyKcalGoal,
         );
 
-    final sanitizedBurned =
-        (activeBurnedKcal.isFinite && activeBurnedKcal > 0)
-            ? activeBurnedKcal
-            : 0.0;
+    final sanitizedBurned = (activeBurnedKcal.isFinite && activeBurnedKcal > 0)
+        ? activeBurnedKcal
+        : 0.0;
 
     return DailyNutritionSummary(
       date: normalizedDay,
@@ -95,10 +96,11 @@ class DailyNutritionSummary {
       totalProteinGrams: totalProtein,
       totalCarbsGrams: totalCarbs,
       totalFatGrams: totalFat,
-      mealsByType: Map<MealType, List<MealLog>>.unmodifiable(<MealType, List<MealLog>>{
-        for (final type in MealType.values)
-          type: List<MealLog>.unmodifiable(buckets[type]!),
-      }),
+      mealsByType:
+          Map<MealType, List<MealLog>>.unmodifiable(<MealType, List<MealLog>>{
+            for (final type in MealType.values)
+              type: List<MealLog>.unmodifiable(buckets[type]!),
+          }),
       kcalByMealType: Map<MealType, double>.unmodifiable(kcalTotals),
       activeBurnedKcal: sanitizedBurned,
       adjustGoalWithActiveCalories: adjustGoalWithActiveCalories,
@@ -161,8 +163,9 @@ class DailyNutritionSummary {
   double get remainingKcal => effectiveDailyKcalGoal - totalKcal;
 
   /// Calories above [effectiveDailyKcalGoal], or `0.0` if at or under goal.
-  double get overageKcal =>
-      totalKcal > effectiveDailyKcalGoal ? totalKcal - effectiveDailyKcalGoal : 0.0;
+  double get overageKcal => totalKcal > effectiveDailyKcalGoal
+      ? totalKcal - effectiveDailyKcalGoal
+      : 0.0;
 
   /// Clamped progress in `[0.0, 1.0]` toward [effectiveDailyKcalGoal].
   double get goalProgress {
@@ -184,10 +187,8 @@ class DailyNutritionSummary {
       totalKcal > effectiveDailyKcalGoal;
 
   /// Total logged meals across all [MealType] buckets.
-  int get mealCount => mealsByType.values.fold<int>(
-        0,
-        (sum, bucket) => sum + bucket.length,
-      );
+  int get mealCount =>
+      mealsByType.values.fold<int>(0, (sum, bucket) => sum + bucket.length);
 
   /// All meals for [type] in chronological order.
   List<MealLog> logsForMealType(MealType type) =>

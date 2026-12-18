@@ -66,16 +66,14 @@ abstract class FoodClassifier {
       if (!isValidFoodLabel(i, label)) continue;
 
       final clampedRaw = rawScores[i].clamp(0, 255);
-      final confidence =
-          ((clampedRaw - zeroPoint) * effectiveScale).clamp(0.0, 1.0);
+      final confidence = ((clampedRaw - zeroPoint) * effectiveScale).clamp(
+        0.0,
+        1.0,
+      );
       if (confidence <= 0.0 || confidence < minConfidence) continue;
 
       results.add(
-        FoodPrediction(
-          label: label,
-          rawIndex: i,
-          confidence: confidence,
-        ),
+        FoodPrediction(label: label, rawIndex: i, confidence: confidence),
       );
     }
 

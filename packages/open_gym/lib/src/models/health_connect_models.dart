@@ -1,11 +1,7 @@
 import 'package:health_keepr/health_keepr.dart';
 
 /// Availability of Android Health Connect on the current device.
-enum HealthConnectSdkStatus {
-  available,
-  providerUpdateRequired,
-  unavailable,
-}
+enum HealthConnectSdkStatus { available, providerUpdateRequired, unavailable }
 
 /// User-configured Health Connect sync preferences stored locally in OpenGym.
 class HealthConnectSettings {
@@ -50,12 +46,12 @@ class HealthConnectSettings {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'enabled': enabled,
-        'writeWorkouts': writeWorkouts,
-        'syncBodyMetrics': syncBodyMetrics,
-        'readExternalActivity': readExternalActivity,
-        if (lastSyncedAt != null) 'lastSyncedAt': lastSyncedAt,
-      };
+    'enabled': enabled,
+    'writeWorkouts': writeWorkouts,
+    'syncBodyMetrics': syncBodyMetrics,
+    'readExternalActivity': readExternalActivity,
+    if (lastSyncedAt != null) 'lastSyncedAt': lastSyncedAt,
+  };
 }
 
 /// An external workout session imported from another app via Health Connect.
@@ -112,17 +108,17 @@ class ExternalWorkoutSummary with HealthRecordMetadata {
   final bool isSynced;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'title': title,
-        'exerciseType': exerciseType,
-        'startedAt': startedAt,
-        'finishedAt': finishedAt,
-        'durationSeconds': durationSeconds,
-        'sourcePackage': sourcePackage,
-        if (caloriesKcal != null) 'caloriesKcal': caloriesKcal,
-        if (avgHeartRateBpm != null) 'avgHeartRateBpm': avgHeartRateBpm,
-        if (maxHeartRateBpm != null) 'maxHeartRateBpm': maxHeartRateBpm,
-      };
+    ...metadataToJson(),
+    'title': title,
+    'exerciseType': exerciseType,
+    'startedAt': startedAt,
+    'finishedAt': finishedAt,
+    'durationSeconds': durationSeconds,
+    'sourcePackage': sourcePackage,
+    if (caloriesKcal != null) 'caloriesKcal': caloriesKcal,
+    if (avgHeartRateBpm != null) 'avgHeartRateBpm': avgHeartRateBpm,
+    if (maxHeartRateBpm != null) 'maxHeartRateBpm': maxHeartRateBpm,
+  };
 }
 
 /// Daily aggregated calories & heart rate read from Health Connect.
@@ -143,8 +139,7 @@ class DailyHealthMetrics with HealthRecordMetadata {
     return DailyHealthMetrics(
       id: (json['id'] as String?) ?? (json['date'] as String?) ?? '',
       date: (json['date'] as String?) ?? '',
-      activeCaloriesKcal:
-          (json['activeCaloriesKcal'] as num?)?.toDouble() ?? 0,
+      activeCaloriesKcal: (json['activeCaloriesKcal'] as num?)?.toDouble() ?? 0,
       totalCaloriesKcal: (json['totalCaloriesKcal'] as num?)?.toDouble() ?? 0,
       avgHeartRateBpm: (json['avgHeartRateBpm'] as num?)?.toInt(),
       minHeartRateBpm: (json['minHeartRateBpm'] as num?)?.toInt(),
@@ -171,14 +166,14 @@ class DailyHealthMetrics with HealthRecordMetadata {
   final bool isSynced;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'date': date,
-        'activeCaloriesKcal': activeCaloriesKcal,
-        'totalCaloriesKcal': totalCaloriesKcal,
-        if (avgHeartRateBpm != null) 'avgHeartRateBpm': avgHeartRateBpm,
-        if (minHeartRateBpm != null) 'minHeartRateBpm': minHeartRateBpm,
-        if (maxHeartRateBpm != null) 'maxHeartRateBpm': maxHeartRateBpm,
-      };
+    ...metadataToJson(),
+    'date': date,
+    'activeCaloriesKcal': activeCaloriesKcal,
+    'totalCaloriesKcal': totalCaloriesKcal,
+    if (avgHeartRateBpm != null) 'avgHeartRateBpm': avgHeartRateBpm,
+    if (minHeartRateBpm != null) 'minHeartRateBpm': minHeartRateBpm,
+    if (maxHeartRateBpm != null) 'maxHeartRateBpm': maxHeartRateBpm,
+  };
 }
 
 /// Summary of a Health Connect sync pass.

@@ -5,10 +5,7 @@ import '../state/personal_record_service.dart';
 
 /// Strength calculators: Barbell Plate Loader, 1RM Estimator, and Warm-up Ramp.
 class ToolsScreen extends StatefulWidget {
-  const ToolsScreen({
-    super.key,
-    required this.controller,
-  });
+  const ToolsScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -73,13 +70,16 @@ class _ToolsScreenState extends State<ToolsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('Barbell Plate Loader & Warm-Up',
-                      style: theme.textTheme.titleMedium),
+                  Text(
+                    'Barbell Plate Loader & Warm-Up',
+                    style: theme.textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _plateTargetCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: InputDecoration(
                       labelText: 'Target Weight ($unit) • Bar $barWeight $unit',
                       border: const OutlineInputBorder(),
@@ -117,8 +117,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('1-Rep Max Estimator',
-                      style: theme.textTheme.titleMedium),
+                  Text(
+                    '1-Rep Max Estimator',
+                    style: theme.textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: <Widget>[
@@ -126,7 +128,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
                         child: TextField(
                           controller: _oneRmWeightCtrl,
                           keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
+                            decimal: true,
+                          ),
                           decoration: InputDecoration(
                             labelText: 'Weight ($unit)',
                             border: const OutlineInputBorder(),
@@ -153,7 +156,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     e1rm == null
                         ? 'Enter weight and 1–12 reps'
                         : 'Estimated 1RM (${OneRmEstimator.displayName(widget.controller.preferences.oneRmFormula)}): '
-                            '${e1rm.toStringAsFixed(1)} $unit',
+                              '${e1rm.toStringAsFixed(1)} $unit',
                     style: theme.textTheme.titleSmall,
                   ),
                 ],
@@ -173,19 +176,24 @@ class _ToolsScreenState extends State<ToolsScreen> {
   }
 
   Widget _buildBodyAndDotsCard(ThemeData theme, String unit) {
-    final bwInput =
-        double.tryParse(_dotsBwCtrl.text.trim().replaceAll(',', '.'));
-    final totalInput =
-        double.tryParse(_dotsTotalCtrl.text.trim().replaceAll(',', '.'));
-    final heightCm =
-        double.tryParse(_heightCmCtrl.text.trim().replaceAll(',', '.'));
-    final bfPct =
-        double.tryParse(_bodyFatCtrl.text.trim().replaceAll(',', '.'));
+    final bwInput = double.tryParse(
+      _dotsBwCtrl.text.trim().replaceAll(',', '.'),
+    );
+    final totalInput = double.tryParse(
+      _dotsTotalCtrl.text.trim().replaceAll(',', '.'),
+    );
+    final heightCm = double.tryParse(
+      _heightCmCtrl.text.trim().replaceAll(',', '.'),
+    );
+    final bfPct = double.tryParse(
+      _bodyFatCtrl.text.trim().replaceAll(',', '.'),
+    );
 
     final toKg = unit == 'lb' ? 0.45359237 : 1.0;
     final bwKg = (bwInput != null && bwInput > 0) ? bwInput * toKg : null;
-    final totalKg =
-        (totalInput != null && totalInput > 0) ? totalInput * toKg : null;
+    final totalKg = (totalInput != null && totalInput > 0)
+        ? totalInput * toKg
+        : null;
 
     double? dots;
     if (bwKg != null && totalKg != null) {
@@ -210,7 +218,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
       final bw2 = bwClamped * bwClamped;
       final bw3 = bw2 * bwClamped;
       final bw4 = bw3 * bwClamped;
-      final denom = coeffs[0] +
+      final denom =
+          coeffs[0] +
           coeffs[1] * bwClamped +
           coeffs[2] * bw2 +
           coeffs[3] * bw3 +
@@ -241,10 +250,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          'DOTS, BMI & FFMI',
-          style: theme.textTheme.titleMedium,
-        ),
+        Text('DOTS, BMI & FFMI', style: theme.textTheme.titleMedium),
         const SizedBox(height: 10),
         SegmentedButton<bool>(
           segments: const <ButtonSegment<bool>>[
@@ -260,8 +266,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Expanded(
               child: TextField(
                 controller: _dotsBwCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(
                   labelText: 'Bodyweight ($unit)',
                   border: const OutlineInputBorder(),
@@ -273,8 +280,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Expanded(
               child: TextField(
                 controller: _dotsTotalCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(
                   labelText: 'SBD Total ($unit)',
                   border: const OutlineInputBorder(),
@@ -290,8 +298,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Expanded(
               child: TextField(
                 controller: _heightCmCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Height (cm)',
                   border: OutlineInputBorder(),
@@ -303,8 +312,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Expanded(
               child: TextField(
                 controller: _bodyFatCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Body Fat (%)',
                   border: OutlineInputBorder(),
@@ -324,7 +334,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
           bmi == null
               ? 'BMI: —'
               : 'BMI: ${bmi.toStringAsFixed(1)} (${bmiLabel(bmi)})'
-                  '${ffmiNorm != null ? ' • Norm FFMI: ${ffmiNorm.toStringAsFixed(1)}' : ''}',
+                    '${ffmiNorm != null ? ' • Norm FFMI: ${ffmiNorm.toStringAsFixed(1)}' : ''}',
           style: theme.textTheme.bodyMedium,
         ),
       ],

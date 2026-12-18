@@ -75,12 +75,24 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
   void initState() {
     super.initState();
     final t = widget.initialTargets;
-    _kcalController = TextEditingController(text: t.dailyKcalGoal.round().toString());
-    _zoneMinController = TextEditingController(text: t.kcalZoneMin.round().toString());
-    _zoneMaxController = TextEditingController(text: t.kcalZoneMax.round().toString());
-    _carbsController = TextEditingController(text: t.carbsGoalGrams.round().toString());
-    _fatController = TextEditingController(text: t.fatGoalGrams.round().toString());
-    _proteinController = TextEditingController(text: t.proteinGoalGrams.round().toString());
+    _kcalController = TextEditingController(
+      text: t.dailyKcalGoal.round().toString(),
+    );
+    _zoneMinController = TextEditingController(
+      text: t.kcalZoneMin.round().toString(),
+    );
+    _zoneMaxController = TextEditingController(
+      text: t.kcalZoneMax.round().toString(),
+    );
+    _carbsController = TextEditingController(
+      text: t.carbsGoalGrams.round().toString(),
+    );
+    _fatController = TextEditingController(
+      text: t.fatGoalGrams.round().toString(),
+    );
+    _proteinController = TextEditingController(
+      text: t.proteinGoalGrams.round().toString(),
+    );
 
     _hcStatus = widget.hcStatus;
     _hcSyncEnabled = widget.hcSyncEnabled;
@@ -154,7 +166,8 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     }
     if (zoneMin > zoneMax) {
       setState(() {
-        _targetsError = 'On-target min kcal must be less than or equal to max kcal.';
+        _targetsError =
+            'On-target min kcal must be less than or equal to max kcal.';
       });
       return;
     }
@@ -178,9 +191,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
       setState(() {
         _isSavingTargets = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daily targets saved.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Daily targets saved.')));
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -197,9 +210,7 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     final brightness = theme.brightness;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings & On-Device AI'),
-      ),
+      appBar: AppBar(title: const Text('Settings & On-Device AI')),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
@@ -241,7 +252,10 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     MealType mealType,
     MealReminderConfig updatedConfig,
   ) async {
-    final nextSettings = _reminderSettings.withMealConfig(mealType, updatedConfig);
+    final nextSettings = _reminderSettings.withMealConfig(
+      mealType,
+      updatedConfig,
+    );
     setState(() {
       _reminderSettings = nextSettings;
     });
@@ -319,9 +333,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
             const SizedBox(height: 12),
             ...slots.map((entry) {
               final (mealType, label, cfg) = entry;
-              final timeText = MaterialLocalizations.of(context).formatTimeOfDay(
-                TimeOfDay(hour: cfg.hour, minute: cfg.minute),
-              );
+              final timeText = MaterialLocalizations.of(
+                context,
+              ).formatTimeOfDay(TimeOfDay(hour: cfg.hour, minute: cfg.minute));
               return Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(
@@ -352,7 +366,8 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
                       avatar: const Icon(Icons.access_time, size: 16),
                       label: Text(timeText),
                       onPressed: cfg.enabled
-                          ? () => unawaited(_pickMealReminderTime(mealType, cfg))
+                          ? () =>
+                                unawaited(_pickMealReminderTime(mealType, cfg))
                           : null,
                     ),
                   ],
@@ -400,8 +415,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
               Expanded(
                 child: TextField(
                   controller: _zoneMinController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Zone min',
                     suffixText: 'kcal',
@@ -413,8 +429,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
               Expanded(
                 child: TextField(
                   controller: _zoneMaxController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Zone max',
                     suffixText: 'kcal',
@@ -430,8 +447,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
               Expanded(
                 child: TextField(
                   controller: _carbsController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Carbs',
                     suffixText: 'g',
@@ -443,8 +461,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
               Expanded(
                 child: TextField(
                   controller: _fatController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Fat',
                     suffixText: 'g',
@@ -456,8 +475,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
               Expanded(
                 child: TextField(
                   controller: _proteinController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Protein',
                     suffixText: 'g',
@@ -500,8 +520,10 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
         final manager = widget.llmModelManager;
         final state = manager.state;
         final progress = manager.progress;
-        final readyColor =
-            FoodSnapTheme.statusColorForDark(FoodSnapTheme.success, brightness);
+        final readyColor = FoodSnapTheme.statusColorForDark(
+          FoodSnapTheme.success,
+          brightness,
+        );
         final statusLabel = switch (state) {
           LlmModelState.ready => 'Ready',
           LlmModelState.downloading => '${(progress * 100).round()}%',
@@ -585,9 +607,7 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
               ),
               if (state == LlmModelState.downloading) ...<Widget>[
                 const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: progress > 0 ? progress : null,
-                ),
+                LinearProgressIndicator(value: progress > 0 ? progress : null),
               ],
               if (state == LlmModelState.error &&
                   manager.errorMessage != null) ...<Widget>[
@@ -636,11 +656,13 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     ColorScheme colorScheme,
     Brightness brightness,
   ) {
-    final canEnable = widget.isAndroid &&
-        _hcStatus == NutritionHealthConnectStatus.available;
+    final canEnable =
+        widget.isAndroid && _hcStatus == NutritionHealthConnectStatus.available;
     final switchValue = canEnable && _hcSyncEnabled && _hcHasPermission;
-    final grantedColor =
-        FoodSnapTheme.statusColorForDark(FoodSnapTheme.success, brightness);
+    final grantedColor = FoodSnapTheme.statusColorForDark(
+      FoodSnapTheme.success,
+      brightness,
+    );
 
     final String permissionText;
     final Color permissionColor;
@@ -651,8 +673,10 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     } else if (_hcStatus ==
         NutritionHealthConnectStatus.providerUpdateRequired) {
       permissionText = 'Update required';
-      permissionColor =
-          FoodSnapTheme.statusColorForDark(FoodSnapTheme.warning, brightness);
+      permissionColor = FoodSnapTheme.statusColorForDark(
+        FoodSnapTheme.warning,
+        brightness,
+      );
     } else if (_hcHasPermission) {
       permissionText = 'Granted';
       permissionColor = grantedColor;
@@ -672,7 +696,11 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(Icons.favorite_rounded, color: colorScheme.primary, size: 20),
+              Icon(
+                Icons.favorite_rounded,
+                color: colorScheme.primary,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -697,7 +725,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
                 value: switchValue,
                 onChanged: canEnable
                     ? (value) async {
-                        final granted = await widget.onToggleHealthConnect(value);
+                        final granted = await widget.onToggleHealthConnect(
+                          value,
+                        );
                         if (!mounted) return;
                         setState(() {
                           _hcSyncEnabled = value ? granted : false;
@@ -765,15 +795,17 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
                   value: _adjustGoalWithActiveCalories,
                   onChanged: (value) async {
                     setState(() => _adjustGoalWithActiveCalories = value);
-                    await widget.repository
-                        .saveAdjustGoalWithActiveCalories(value);
+                    await widget.repository.saveAdjustGoalWithActiveCalories(
+                      value,
+                    );
                   },
                 ),
               ],
             ),
           ],
           if (widget.isAndroid &&
-              _hcStatus != NutritionHealthConnectStatus.unavailable) ...<Widget>[
+              _hcStatus !=
+                  NutritionHealthConnectStatus.unavailable) ...<Widget>[
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,

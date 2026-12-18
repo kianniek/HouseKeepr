@@ -23,8 +23,8 @@ class OpenGymSyncService {
   OpenGymSyncService({
     required HealthDataStore store,
     OpenGymServerClient? client,
-  })  : _store = store,
-        _client = client ?? OpenGymServerClient();
+  }) : _store = store,
+       _client = client ?? OpenGymServerClient();
 
   static const String moduleId = 'open_gym';
   static const List<String> syncableCollections = <String>[
@@ -89,9 +89,7 @@ class OpenGymSyncService {
 
     for (final col in syncableCollections) {
       final records = await _store.readCollection(moduleId, col);
-      final unsynced = records
-          .where((r) => r['isSynced'] != true)
-          .toList();
+      final unsynced = records.where((r) => r['isSynced'] != true).toList();
       if (unsynced.isNotEmpty) {
         unsyncedPayload[col] = unsynced;
         pushedCount += unsynced.length;
@@ -157,7 +155,9 @@ class OpenGymSyncService {
     final existing = await _store.readRecord(moduleId, collection, id);
     if (existing != null) {
       final localTs = DateTime.tryParse(existing['updatedAt'] as String? ?? '');
-      final remoteTs = DateTime.tryParse(incoming['updatedAt'] as String? ?? '');
+      final remoteTs = DateTime.tryParse(
+        incoming['updatedAt'] as String? ?? '',
+      );
       if (localTs != null && (remoteTs == null || !remoteTs.isAfter(localTs))) {
         return false;
       }

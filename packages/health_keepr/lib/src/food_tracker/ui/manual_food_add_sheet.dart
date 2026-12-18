@@ -127,8 +127,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
       source = null;
     }
     if (source == null) return null;
-    final matchedFood =
-        log.foodId != null ? _catalog.findById(log.foodId!) : null;
+    final matchedFood = log.foodId != null
+        ? _catalog.findById(log.foodId!)
+        : null;
     return NutritionEstimate(
       servingGrams: log.servingGrams,
       kcal: log.kcal,
@@ -355,8 +356,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
       }
       final initialLog = widget.initialLog;
       if (initialLog != null) {
-        final updatedRawNote =
-            name != initialLog.foodName ? name : initialLog.rawNoteText;
+        final updatedRawNote = name != initialLog.foodName
+            ? name
+            : initialLog.rawNoteText;
         final source = _lastEstimate?.source.name ?? 'manual';
         Navigator.of(context).pop(
           initialLog.copyWith(
@@ -535,7 +537,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                 ),
                 if (isSearching &&
                     (results.isEmpty ||
-                        _looksLikeMealDescription(_searchController.text))) ...<Widget>[
+                        _looksLikeMealDescription(
+                          _searchController.text,
+                        ))) ...<Widget>[
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -587,13 +591,13 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                                               favoriteFoods.isNotEmpty
                                           ? 'Recent & Favorites'
                                           : recentFoods.isNotEmpty
-                                              ? 'Recent'
-                                              : 'Favorites',
+                                          ? 'Recent'
+                                          : 'Favorites',
                                       style: theme.textTheme.labelSmall
                                           ?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                            color: colorScheme.onSurfaceVariant,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ),
                                 Flexible(
@@ -606,8 +610,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                                       final food = results[index];
                                       final isSelected =
                                           _selectedFood?.id == food.id;
-                                      final isFavorite =
-                                          _favoriteIds.contains(food.id);
+                                      final isFavorite = _favoriteIds.contains(
+                                        food.id,
+                                      );
                                       return ListTile(
                                         dense: true,
                                         selected: isSelected,
@@ -645,17 +650,18 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                                                   isFavorite
                                                       ? Icons.star_rounded
                                                       : Icons
-                                                          .star_border_rounded,
+                                                            .star_border_rounded,
                                                   color: isFavorite
                                                       ? colorScheme.primary
                                                       : colorScheme
-                                                          .onSurfaceVariant,
+                                                            .onSurfaceVariant,
                                                 ),
                                                 onPressed: () {
                                                   setState(() {
                                                     if (isFavorite) {
-                                                      _favoriteIds
-                                                          .remove(food.id);
+                                                      _favoriteIds.remove(
+                                                        food.id,
+                                                      );
                                                     } else {
                                                       _favoriteIds.add(food.id);
                                                     }
@@ -682,7 +688,8 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                     ),
                   ),
                 ],
-                if (_selectedFood != null && selectedMacros != null) ...<Widget>[
+                if (_selectedFood != null &&
+                    selectedMacros != null) ...<Widget>[
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -778,7 +785,9 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                                 ),
                               )
                             : const Icon(Icons.auto_awesome_rounded, size: 18),
-                        label: Text(_isEstimating ? 'Estimating...' : 'Auto-fill'),
+                        label: Text(
+                          _isEstimating ? 'Estimating...' : 'Auto-fill',
+                        ),
                       ),
                     ),
                     if (widget.onSnapFood != null) ...<Widget>[
@@ -866,7 +875,8 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                     title: const Text('Save to my foods'),
                     subtitle: const Text('Reuse this food in future searches'),
                     value: _saveToCatalog,
-                    onChanged: (value) => setState(() => _saveToCatalog = value),
+                    onChanged: (value) =>
+                        setState(() => _saveToCatalog = value),
                   ),
                 ],
               ],
@@ -1024,9 +1034,7 @@ class _EditCatalogItemDialogState extends State<_EditCatalogItemDialog> {
     _carbsController = TextEditingController(
       text: _fmt(widget.food.carbsPer100g),
     );
-    _fatController = TextEditingController(
-      text: _fmt(widget.food.fatPer100g),
-    );
+    _fatController = TextEditingController(text: _fmt(widget.food.fatPer100g));
   }
 
   @override
@@ -1157,15 +1165,18 @@ class _EditCatalogItemDialogState extends State<_EditCatalogItemDialog> {
               return;
             }
             final rawLabel = _labelController.text.trim();
-            final servingLabel =
-                rawLabel.isNotEmpty ? rawLabel : '${grams.round()} g';
+            final servingLabel = rawLabel.isNotEmpty
+                ? rawLabel
+                : '${grams.round()} g';
             Navigator.of(context).pop(
               widget.food.copyWith(
                 name: name,
                 defaultServingGrams: grams,
                 servingLabel: servingLabel,
                 kcalPer100g: kcal,
-                proteinPer100g: _parseNonNegativeOrZero(_proteinController.text),
+                proteinPer100g: _parseNonNegativeOrZero(
+                  _proteinController.text,
+                ),
                 carbsPer100g: _parseNonNegativeOrZero(_carbsController.text),
                 fatPer100g: _parseNonNegativeOrZero(_fatController.text),
               ),

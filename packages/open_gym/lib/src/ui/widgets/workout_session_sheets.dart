@@ -35,9 +35,7 @@ String formatRestLabel(int seconds) {
 
 /// Actions returned by [showWorkoutMenuSheet] when the caller handles
 /// navigation/picker flows directly in `ActiveWorkoutScreen`.
-enum WorkoutMenuAction {
-  addExercise,
-}
+enum WorkoutMenuAction { addExercise }
 
 /// Opens the 3-dots (`...`) workout menu bottom sheet matching
 /// `02_workout_menu_sheet.png` and `08_workout_menu_more_expanded.png`.
@@ -142,8 +140,9 @@ class _WorkoutMenuSheetBodyState extends State<_WorkoutMenuSheetBody> {
                     ListTile(
                       leading: const Icon(Icons.add_circle_outline),
                       title: const Text('Add exercise'),
-                      onTap: () => Navigator.of(context)
-                          .pop(WorkoutMenuAction.addExercise),
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pop(WorkoutMenuAction.addExercise),
                     ),
                     const Divider(height: 1),
                     ListTile(
@@ -277,8 +276,13 @@ Future<void> showWorkoutSettingsSheet(
       builder: (context, _) {
         final theme = Theme.of(context);
         final prefs = controller.preferences;
-        final segmentedLayout = <String>{'cards', 'list', 'compact', 'focus'}
-                .contains(prefs.workoutLayout)
+        final segmentedLayout =
+            <String>{
+              'cards',
+              'list',
+              'compact',
+              'focus',
+            }.contains(prefs.workoutLayout)
             ? prefs.workoutLayout
             : 'cards';
 
@@ -421,8 +425,8 @@ Future<void> showWorkoutSettingsSheet(
                             selected: <String>{segmentedLayout},
                             onSelectionChanged: (sel) =>
                                 controller.savePreferences(
-                              prefs.copyWith(workoutLayout: sel.first),
-                            ),
+                                  prefs.copyWith(workoutLayout: sel.first),
+                                ),
                           ),
                         ),
                       ),
@@ -451,8 +455,8 @@ Future<void> showWorkoutSettingsSheet(
                             selected: <String>{prefs.effortMode},
                             onSelectionChanged: (sel) =>
                                 controller.savePreferences(
-                              prefs.copyWith(effortMode: sel.first),
-                            ),
+                                  prefs.copyWith(effortMode: sel.first),
+                                ),
                           ),
                         ),
                       ),
@@ -493,8 +497,10 @@ Future<void> showWorkoutSettingsSheet(
                             selected: <String>{prefs.exerciseAnimationSize},
                             onSelectionChanged: (sel) =>
                                 controller.savePreferences(
-                              prefs.copyWith(exerciseAnimationSize: sel.first),
-                            ),
+                                  prefs.copyWith(
+                                    exerciseAnimationSize: sel.first,
+                                  ),
+                                ),
                           ),
                         ),
                       ),
@@ -561,8 +567,9 @@ Future<void> showRestTimerPickerSheet(
                     onPressed: () {
                       final total = (selectedMin * 60) + selectedSec;
                       controller.savePreferences(
-                        controller.preferences
-                            .copyWith(defaultRestSeconds: total),
+                        controller.preferences.copyWith(
+                          defaultRestSeconds: total,
+                        ),
                       );
                       Navigator.of(sheetCtx).pop();
                     },
@@ -715,9 +722,8 @@ Future<void> showAddRoutineSheet(
     useSafeArea: true,
     builder: (sheetCtx) {
       final theme = Theme.of(sheetCtx);
-      final activeIds = controller.activeWorkout?.entries
-              .map((e) => e.exerciseId)
-              .toSet() ??
+      final activeIds =
+          controller.activeWorkout?.entries.map((e) => e.exerciseId).toSet() ??
           const <String>{};
 
       return ListView(
@@ -732,7 +738,8 @@ Future<void> showAddRoutineSheet(
           ),
           const SizedBox(height: 12),
           ...controller.templates.map((template) {
-            final alreadyAdded = template.entries.isNotEmpty &&
+            final alreadyAdded =
+                template.entries.isNotEmpty &&
                 template.entries.every((e) => activeIds.contains(e.exerciseId));
             return Card(
               margin: const EdgeInsets.only(bottom: 8),
@@ -789,9 +796,9 @@ Future<void> showSessionNoteSheet(
             children: <Widget>[
               Text(
                 'Session note',
-                style: Theme.of(sheetCtx).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  sheetCtx,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               FilledButton(
                 onPressed: () {
@@ -847,9 +854,9 @@ Future<void> showRenameWorkoutSheet(
             children: <Widget>[
               Text(
                 'Rename workout',
-                style: Theme.of(sheetCtx).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  sheetCtx,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               FilledButton(
                 onPressed: () {
@@ -888,19 +895,13 @@ Future<Exercise?> showAddExerciseSheet(
     showDragHandle: true,
     builder: (_) => SizedBox(
       height: MediaQuery.of(context).size.height * 0.88,
-      child: ExerciseLibraryScreen(
-        controller: controller,
-        isPicker: true,
-      ),
+      child: ExerciseLibraryScreen(controller: controller, isPicker: true),
     ),
   );
 }
 
 /// Result of [showFinishWorkoutSheet].
-enum FinishWorkoutChoice {
-  finishAndSave,
-  discardWorkout,
-}
+enum FinishWorkoutChoice { finishAndSave, discardWorkout }
 
 /// Opens the Finish / Nothing logged yet submenu bottom sheet matching
 /// `13_workout_nothing_logged_finish_sheet.png`.
@@ -957,8 +958,9 @@ Future<FinishWorkoutChoice?> showFinishWorkoutSheet(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                onTap: () => Navigator.of(sheetCtx)
-                    .pop(FinishWorkoutChoice.finishAndSave),
+                onTap: () => Navigator.of(
+                  sheetCtx,
+                ).pop(FinishWorkoutChoice.finishAndSave),
               ),
             ),
             Card(
@@ -976,8 +978,9 @@ Future<FinishWorkoutChoice?> showFinishWorkoutSheet(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                onTap: () => Navigator.of(sheetCtx)
-                    .pop(FinishWorkoutChoice.discardWorkout),
+                onTap: () => Navigator.of(
+                  sheetCtx,
+                ).pop(FinishWorkoutChoice.discardWorkout),
               ),
             ),
             SizedBox(
@@ -1128,10 +1131,10 @@ Future<void> showWorkoutCompleteSummarySheet(
               builder: (context) {
                 final comparisons = controller.progressionService
                     .compareAfterWorkout(
-                  completed,
-                  controller.history,
-                  unit: unit,
-                );
+                      completed,
+                      controller.history,
+                      unit: unit,
+                    );
                 if (comparisons.isEmpty) return const SizedBox.shrink();
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1249,8 +1252,8 @@ Future<void> showWorkoutCompleteSummarySheet(
                 ),
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final created =
-                        await controller.createRoutineFromWorkoutLog(completed);
+                    final created = await controller
+                        .createRoutineFromWorkoutLog(completed);
                     if (sheetCtx.mounted) {
                       showOpenGymUndoToast(
                         sheetCtx,
@@ -1271,10 +1274,7 @@ Future<void> showWorkoutCompleteSummarySheet(
 }
 
 class _SummaryStatCard extends StatelessWidget {
-  const _SummaryStatCard({
-    required this.label,
-    required this.value,
-  });
+  const _SummaryStatCard({required this.label, required this.value});
 
   final String label;
   final String value;

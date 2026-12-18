@@ -47,7 +47,10 @@ class WavSynthesizer {
       if (end > totalSec) totalSec = end;
     }
 
-    final totalSamples = (totalSec * sampleRate).ceil().clamp(1, sampleRate * 10);
+    final totalSamples = (totalSec * sampleRate).ceil().clamp(
+      1,
+      sampleRate * 10,
+    );
     final mix = Float64List(totalSamples);
     final harmonics = timbres[timbre] ?? timbres['sine']!;
     final harmonicSum = harmonics.fold<double>(0, (s, h) => s + h);
@@ -84,8 +87,11 @@ class WavSynthesizer {
         } else if (i < holdEndSample) {
           env = 1.0;
         } else {
-          final decayLen = (noteSamples - math.max(attackSamples, holdEndSample))
-              .clamp(1, noteSamples);
+          final decayLen =
+              (noteSamples - math.max(attackSamples, holdEndSample)).clamp(
+                1,
+                noteSamples,
+              );
           final decayPos = i - math.max(attackSamples, holdEndSample);
           env = math.pow(0.002, decayPos / decayLen).toDouble();
         }

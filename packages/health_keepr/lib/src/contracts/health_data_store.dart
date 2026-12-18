@@ -27,11 +27,7 @@ abstract class HealthDataStore {
   );
 
   /// Deletes the record with [id] from [collection] for [moduleId].
-  Future<void> deleteRecord(
-    String moduleId,
-    String collection,
-    String id,
-  );
+  Future<void> deleteRecord(String moduleId, String collection, String id);
 
   /// Deletes all locally stored collections and records for [moduleId].
   Future<void> clearModuleData(String moduleId);

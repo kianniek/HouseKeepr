@@ -13,9 +13,9 @@ class ExerciseMediaService {
   ExerciseMediaService({
     required HealthDataStore store,
     http.Client? httpClient,
-  })  : _store = store,
-        _client = httpClient ?? http.Client(),
-        _ownsClient = httpClient == null;
+  }) : _store = store,
+       _client = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null;
 
   static const String moduleId = 'open_gym';
   static const String _cacheCollection = 'media_cache';
@@ -110,7 +110,9 @@ class ExerciseMediaService {
     try {
       final uri = Uri.parse(stillUrlFor(exerciseId, serverUrl: serverUrl));
       final res = await _client.get(uri).timeout(const Duration(seconds: 10));
-      if (res.statusCode >= 200 && res.statusCode < 300 && res.bodyBytes.isNotEmpty) {
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          res.bodyBytes.isNotEmpty) {
         final bytes = res.bodyBytes;
         _putMemoryCache(exerciseId, bytes);
         await _store.upsertRecord(moduleId, _cacheCollection, <String, dynamic>{

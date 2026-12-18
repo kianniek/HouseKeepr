@@ -41,5 +41,5 @@ class HealthMiniApp {
 
   /// Callback invoked when the user taps to launch this module.
   final Future<void> Function(BuildContext context, HealthDataStore store)
-      onLaunch;
+  onLaunch;
 }

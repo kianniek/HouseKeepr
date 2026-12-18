@@ -8,10 +8,7 @@ import 'widgets/exercise_media_view.dart';
 
 /// Interactive muscle explorer matching `explore_muscles.png` & `explore_muscles_selected.png`.
 class ExploreMusclesScreen extends StatefulWidget {
-  const ExploreMusclesScreen({
-    super.key,
-    required this.controller,
-  });
+  const ExploreMusclesScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -26,22 +23,22 @@ class _ExploreMusclesScreenState extends State<ExploreMusclesScreen> {
 
   static const Map<String, List<String>> _muscleToBodyParts =
       <String, List<String>>{
-    'chest': <String>['chest'],
-    'abs': <String>['waist'],
-    'obliques': <String>['waist'],
-    'deltoids': <String>['shoulders'],
-    'biceps': <String>['upper arms'],
-    'triceps': <String>['upper arms'],
-    'forearm': <String>['lower arms'],
-    'trapezius': <String>['back'],
-    'upper-back': <String>['back'],
-    'lower-back': <String>['back'],
-    'gluteal': <String>['upper legs'],
-    'quadriceps': <String>['upper legs'],
-    'hamstring': <String>['upper legs'],
-    'adductors': <String>['upper legs'],
-    'calves': <String>['lower legs'],
-  };
+        'chest': <String>['chest'],
+        'abs': <String>['waist'],
+        'obliques': <String>['waist'],
+        'deltoids': <String>['shoulders'],
+        'biceps': <String>['upper arms'],
+        'triceps': <String>['upper arms'],
+        'forearm': <String>['lower arms'],
+        'trapezius': <String>['back'],
+        'upper-back': <String>['back'],
+        'lower-back': <String>['back'],
+        'gluteal': <String>['upper legs'],
+        'quadriceps': <String>['upper legs'],
+        'hamstring': <String>['upper legs'],
+        'adductors': <String>['upper legs'],
+        'calves': <String>['lower legs'],
+      };
 
   void _toggleMuscle(String key) {
     setState(() {
@@ -167,7 +164,9 @@ class _ExploreMusclesScreenState extends State<ExploreMusclesScreen> {
               onChanged: (v) => setState(() => _search = v),
             ),
             const SizedBox(height: 8),
-            ...matching.take(40).map(
+            ...matching
+                .take(40)
+                .map(
                   (ex) => Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(

@@ -135,7 +135,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
         widget.healthConnectGateway ??
         MethodChannelNutritionHealthConnectGateway();
     _reminderScheduler =
-        widget.reminderScheduler ?? FoodTrackerLauncher.defaultReminderScheduler;
+        widget.reminderScheduler ??
+        FoodTrackerLauncher.defaultReminderScheduler;
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadInitialData());
   }
@@ -179,7 +180,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       final recentsFuture = _repository.loadRecentFoodIds();
       final reminderSettingsFuture = _repository.loadFoodReminderSettings();
       final remindersEnabledFuture =
-          _reminderScheduler?.isFoodRemindersEnabled() ?? Future<bool>.value(false);
+          _reminderScheduler?.isFoodRemindersEnabled() ??
+          Future<bool>.value(false);
       unawaited(_llmModelManager.refreshStatus());
 
       final catalog = await catalogFuture;
@@ -396,9 +398,10 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     if (!granted) {
       granted = await _healthConnectGateway.requestAllNutritionPermissions();
     }
-    final hasWrite = granted ||
-        await _healthConnectGateway.hasWriteNutritionPermission();
-    final hasRead = granted ||
+    final hasWrite =
+        granted || await _healthConnectGateway.hasWriteNutritionPermission();
+    final hasRead =
+        granted ||
         await _healthConnectGateway.hasReadNutritionAndActivityPermissions();
 
     await _repository.saveHealthConnectSyncEnabled(hasWrite);
@@ -493,8 +496,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
 
   Future<({int importedMeals, double activeBurnedKcal})?>? _inFlightInboundSync;
 
-  Future<({int importedMeals, double activeBurnedKcal})?>
-      _syncInboundForDate(DateTime date) {
+  Future<({int importedMeals, double activeBurnedKcal})?> _syncInboundForDate(
+    DateTime date,
+  ) {
     final existing = _inFlightInboundSync;
     if (existing != null) return existing;
     final future = _runSyncInboundForDate(date).whenComplete(() {
@@ -505,7 +509,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
   }
 
   Future<({int importedMeals, double activeBurnedKcal})?>
-      _runSyncInboundForDate(DateTime date) async {
+  _runSyncInboundForDate(DateTime date) async {
     if (!_canReadFromHealthConnect) return null;
     final dayStart = DateTime(date.year, date.month, date.day);
     final dayEnd = dayStart.add(const Duration(days: 1));
@@ -515,20 +519,18 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     );
     if (data == null) return null;
 
-    final imported =
-        await _repository.importExternalMealLogs(data.externalMeals);
+    final imported = await _repository.importExternalMealLogs(
+      data.externalMeals,
+    );
     await _repository.saveActiveBurnedKcalForDate(date, data.activeBurnedKcal);
     if (mounted && _selectedDate == _dateOnly(date)) {
       await _reloadSummary();
     }
-    return (
-      importedMeals: imported,
-      activeBurnedKcal: data.activeBurnedKcal,
-    );
+    return (importedMeals: imported, activeBurnedKcal: data.activeBurnedKcal);
   }
 
   Future<({int importedMeals, double activeBurnedKcal})?>
-      _syncBidirectionalHealthConnect({required DateTime date}) async {
+  _syncBidirectionalHealthConnect({required DateTime date}) async {
     if (_isPullSyncing) return _inFlightInboundSync;
     if (mounted) {
       setState(() => _isPullSyncing = true);
@@ -562,9 +564,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
             : false;
         final hasReadPermission =
             status == NutritionHealthConnectStatus.available
-                ? await _healthConnectGateway
-                    .hasReadNutritionAndActivityPermissions()
-                : false;
+            ? await _healthConnectGateway
+                  .hasReadNutritionAndActivityPermissions()
+            : false;
         if (mounted) {
           setState(() {
             _hcStatus = status;
@@ -811,9 +813,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
             catalog: catalog,
             isBuiltInAiEnabled: _llmModelManager.isReady,
           );
-      final ocrText = await (widget.textRecognizer ??
-              MethodChannelFoodTextRecognizer())
-          .extractText(imageBytes);
+      final ocrText =
+          await (widget.textRecognizer ?? MethodChannelFoodTextRecognizer())
+              .extractText(imageBytes);
       final ocrResult = (ocrText != null && ocrText.trim().isNotEmpty)
           ? await FoodOcrParser.parse(ocrText, estimator: estimator)
           : null;
@@ -824,7 +826,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       } else {
         final classifier =
             widget.classifier ??
-            (_ownedClassifier ??= FoodTrackerLauncher.createDefaultClassifier());
+            (_ownedClassifier ??=
+                FoodTrackerLauncher.createDefaultClassifier());
         final predictions = await classifier.classifyImageBytes(
           imageBytes,
           topK: 5,
@@ -939,7 +942,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
           targetDate: _selectedDate,
           favoriteFoodIds: _favoriteFoodIds,
           recentFoodIds: _recentFoodIds,
-          loggedToday: _summary?.mealsByType.values.expand((e) => e).toList() ??
+          loggedToday:
+              _summary?.mealsByType.values.expand((e) => e).toList() ??
               const <MealLog>[],
           estimator:
               widget.estimator ??
@@ -1153,61 +1157,60 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
                       }
                     },
                     child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 420),
-                    reverseDuration: const Duration(milliseconds: 420),
-                    switchInCurve: Curves.easeInOutCubic,
-                    switchOutCurve: Curves.easeInOutCubic,
-                    transitionBuilder: (child, animation) {
-                      final isIncoming =
-                          child.key == ValueKey<DateTime>(_selectedDate);
-                      final dir = _dateTransitionDirection.toDouble();
-                      final slide = Tween<Offset>(
-                        begin: isIncoming ? Offset(dir, 0.0) : Offset(-dir, 0.0),
-                        end: Offset.zero,
-                      ).animate(animation);
-                      return ClipRect(
-                        child: SlideTransition(
-                          position: slide,
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: RefreshIndicator(
-                      key: ValueKey<DateTime>(_selectedDate),
-                      onRefresh: _onPullToRefresh,
-                      child: ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          12,
-                          16,
-                          24 + MediaQuery.paddingOf(context).bottom,
-                        ),
-                        children: <Widget>[
-                          _buildDateHeader(theme, colorScheme),
-                          const SizedBox(height: 12),
-                          if (summary != null)
-                            _buildSummaryCard(theme, colorScheme, summary),
-                          const SizedBox(height: 12),
-                          _buildQuickActionsRow(),
-                          const SizedBox(height: 16),
-                          if (summary != null)
-                            ...MealType.values.map(
-                              (mealType) => Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: _buildMealGroupCard(
-                                  theme,
-                                  colorScheme,
-                                  mealType,
-                                  summary,
+                      duration: const Duration(milliseconds: 420),
+                      reverseDuration: const Duration(milliseconds: 420),
+                      switchInCurve: Curves.easeInOutCubic,
+                      switchOutCurve: Curves.easeInOutCubic,
+                      transitionBuilder: (child, animation) {
+                        final isIncoming =
+                            child.key == ValueKey<DateTime>(_selectedDate);
+                        final dir = _dateTransitionDirection.toDouble();
+                        final slide = Tween<Offset>(
+                          begin: isIncoming
+                              ? Offset(dir, 0.0)
+                              : Offset(-dir, 0.0),
+                          end: Offset.zero,
+                        ).animate(animation);
+                        return ClipRect(
+                          child: SlideTransition(position: slide, child: child),
+                        );
+                      },
+                      child: RefreshIndicator(
+                        key: ValueKey<DateTime>(_selectedDate),
+                        onRefresh: _onPullToRefresh,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            12,
+                            16,
+                            24 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          children: <Widget>[
+                            _buildDateHeader(theme, colorScheme),
+                            const SizedBox(height: 12),
+                            if (summary != null)
+                              _buildSummaryCard(theme, colorScheme, summary),
+                            const SizedBox(height: 12),
+                            _buildQuickActionsRow(),
+                            const SizedBox(height: 16),
+                            if (summary != null)
+                              ...MealType.values.map(
+                                (mealType) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _buildMealGroupCard(
+                                    theme,
+                                    colorScheme,
+                                    mealType,
+                                    summary,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
                 ),
               ],
             ),
@@ -1315,7 +1318,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
             goalGrams: summary.carbsGoalGrams,
             amdrProgress: summary.dailyKcalGoal > 0
                 ? ((summary.totalCarbsGrams * 4.0) / summary.dailyKcalGoal)
-                    .clamp(0.0, 1.0)
+                      .clamp(0.0, 1.0)
                 : 0.0,
             zoneStart: 0.45,
             zoneEnd: 0.65,
@@ -1327,8 +1330,10 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
             grams: summary.totalFatGrams,
             goalGrams: summary.fatGoalGrams,
             amdrProgress: summary.dailyKcalGoal > 0
-                ? ((summary.totalFatGrams * 9.0) / summary.dailyKcalGoal)
-                    .clamp(0.0, 1.0)
+                ? ((summary.totalFatGrams * 9.0) / summary.dailyKcalGoal).clamp(
+                    0.0,
+                    1.0,
+                  )
                 : 0.0,
             zoneStart: 0.20,
             zoneEnd: 0.35,
@@ -1341,7 +1346,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
             goalGrams: summary.proteinGoalGrams,
             amdrProgress: summary.dailyKcalGoal > 0
                 ? ((summary.totalProteinGrams * 4.0) / summary.dailyKcalGoal)
-                    .clamp(0.0, 1.0)
+                      .clamp(0.0, 1.0)
                 : 0.0,
             zoneStart: 0.10,
             zoneEnd: 0.35,
@@ -1398,111 +1403,111 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       decoration: FoodSnapTheme.cardDecoration(colorScheme, elevated: false),
       padding: const EdgeInsets.all(14),
       child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Text(
-                  mealType.label,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  '$subtotal kcal',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (logs.isEmpty)
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
               Text(
-                'No items logged',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                mealType.label,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-              )
-            else
-              ...List<Widget>.generate(logs.length, (index) {
-                final log = logs[index];
-                return Column(
-                  children: <Widget>[
-                    if (index > 0) const Divider(height: 12),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => _editMealLog(log),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    log.foodName,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w500,
-                                    ),
+              ),
+              Text(
+                '$subtotal kcal',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (logs.isEmpty)
+            Text(
+              'No items logged',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            ...List<Widget>.generate(logs.length, (index) {
+              final log = logs[index];
+              return Column(
+                children: <Widget>[
+                  if (index > 0) const Divider(height: 12),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _editMealLog(log),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  log.foodName,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w500,
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    log.isExternal
-                                        ? '${log.servingGrams.round()} g · '
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  log.isExternal
+                                      ? '${log.servingGrams.round()} g · '
                                             'P ${log.proteinGrams.toStringAsFixed(0)}g · '
                                             'C ${log.carbsGrams.toStringAsFixed(0)}g · '
                                             'F ${log.fatGrams.toStringAsFixed(0)}g · '
                                             'Health Connect'
-                                        : '${log.servingGrams.round()} g · '
+                                      : '${log.servingGrams.round()} g · '
                                             'P ${log.proteinGrams.toStringAsFixed(0)}g · '
                                             'C ${log.carbsGrams.toStringAsFixed(0)}g · '
                                             'F ${log.fatGrams.toStringAsFixed(0)}g',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            if (log.healthConnectId != null) ...<Widget>[
-                              Icon(
-                                Icons.cloud_done_outlined,
-                                size: 15,
-                                color: colorScheme.primary,
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Text(
-                              '${log.kcal.round()} kcal',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (log.healthConnectId != null) ...<Widget>[
+                            Icon(
+                              Icons.cloud_done_outlined,
+                              size: 15,
+                              color: colorScheme.primary,
                             ),
-                            IconButton(
-                              tooltip: 'Delete meal',
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                size: 18,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                              onPressed: () => _deleteMealLog(log),
-                            ),
+                            const SizedBox(width: 4),
                           ],
-                        ),
+                          Text(
+                            '${log.kcal.round()} kcal',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete meal',
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            onPressed: () => _deleteMealLog(log),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                );
-              }),
-          ],
-        ),
+                  ),
+                ],
+              );
+            }),
+        ],
+      ),
     );
   }
 }
@@ -1525,24 +1530,28 @@ class _CalorieZoneBar extends StatelessWidget {
     final isOnTarget = summary.isOnTarget;
     final isOver = summary.isOverTarget;
 
-    final onTargetColor =
-        FoodSnapTheme.statusColorForDark(FoodSnapTheme.success, brightness);
+    final onTargetColor = FoodSnapTheme.statusColorForDark(
+      FoodSnapTheme.success,
+      brightness,
+    );
     final activeBarColor = isOver
         ? colorScheme.error
         : isOnTarget
-            ? onTargetColor
-            : colorScheme.primary;
+        ? onTargetColor
+        : colorScheme.primary;
 
-    final double underFill =
-        zoneMin > 0 ? (total / zoneMin).clamp(0.0, 1.0) : 0.0;
+    final double underFill = zoneMin > 0
+        ? (total / zoneMin).clamp(0.0, 1.0)
+        : 0.0;
     final double onTargetFill = total <= zoneMin
         ? 0.0
         : (zoneMax > zoneMin
-            ? ((total - zoneMin) / (zoneMax - zoneMin)).clamp(0.0, 1.0)
-            : 1.0);
+              ? ((total - zoneMin) / (zoneMax - zoneMin)).clamp(0.0, 1.0)
+              : 1.0);
     final double overRange = (zoneMax * 0.25).clamp(100.0, 500.0);
-    final double overFill =
-        total <= zoneMax ? 0.0 : ((total - zoneMax) / overRange).clamp(0.0, 1.0);
+    final double overFill = total <= zoneMax
+        ? 0.0
+        : ((total - zoneMax) / overRange).clamp(0.0, 1.0);
 
     final trackBg = colorScheme.surfaceContainerHighest;
 
@@ -1738,8 +1747,10 @@ class _MacroProgressRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final pct = goalGrams > 0 ? ((grams / goalGrams) * 100).round() : 0;
-    final effectiveColor =
-        FoodSnapTheme.statusColorForDark(color, theme.brightness);
+    final effectiveColor = FoodSnapTheme.statusColorForDark(
+      color,
+      theme.brightness,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1764,7 +1775,9 @@ class _MacroProgressRow extends StatelessWidget {
                 zoneEnd: zoneEnd,
                 fillColor: effectiveColor,
                 trackColor: colorScheme.surfaceContainerHighest,
-                outlineColor: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                outlineColor: colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.7,
+                ),
               ),
             ),
           ),

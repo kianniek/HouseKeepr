@@ -8,10 +8,7 @@ import '../sync/open_gym_server_client.dart';
 /// OpenGym works 100% offline by default; users can use this screen in
 /// Settings if they want to pair with their own self-hosted server.
 class ServerConnectScreen extends StatefulWidget {
-  const ServerConnectScreen({
-    super.key,
-    required this.controller,
-  });
+  const ServerConnectScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -119,7 +116,9 @@ class _ServerConnectScreenState extends State<ServerConnectScreen> {
       animation: widget.controller,
       builder: (context, _) {
         final conn = widget.controller.serverConnection;
-        final isPlainHttp = OpenGymServerClient.isPlainHttpRemote(_urlCtrl.text);
+        final isPlainHttp = OpenGymServerClient.isPlainHttpRemote(
+          _urlCtrl.text,
+        );
 
         return Scaffold(
           appBar: AppBar(title: const Text('Server Connection')),
@@ -144,8 +143,8 @@ class _ServerConnectScreenState extends State<ServerConnectScreen> {
                   subtitle: Text(
                     conn != null && conn.isConnected
                         ? (conn.lastSyncedAt != null
-                            ? 'Last synced: ${conn.lastSyncedAt}'
-                            : 'Ready to sync')
+                              ? 'Last synced: ${conn.lastSyncedAt}'
+                              : 'Ready to sync')
                         : 'All workouts and measurements stay on this device.',
                   ),
                 ),
@@ -184,7 +183,8 @@ class _ServerConnectScreenState extends State<ServerConnectScreen> {
                           await widget.controller.disconnectServer();
                           if (mounted) {
                             setState(() {
-                              _statusMessage = 'Disconnected. Switched to offline mode.';
+                              _statusMessage =
+                                  'Disconnected. Switched to offline mode.';
                               _isError = false;
                             });
                           }
@@ -265,7 +265,9 @@ class _ServerConnectScreenState extends State<ServerConnectScreen> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Cloudflare Access Service Token'),
-                  subtitle: const Text('Optional headers for Zero Trust servers'),
+                  subtitle: const Text(
+                    'Optional headers for Zero Trust servers',
+                  ),
                   value: _showCfAccess,
                   onChanged: (v) => setState(() => _showCfAccess = v),
                 ),

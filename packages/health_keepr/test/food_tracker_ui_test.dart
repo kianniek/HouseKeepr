@@ -66,11 +66,14 @@ class _InMemoryHealthDataStore implements HealthDataStore {
     final id = (copy['id'] as String?) ?? HealthRecordMetadata.generateId();
     copy['id'] = id;
     _data
-        .putIfAbsent(
-          moduleId,
-          () => <String, Map<String, Map<String, dynamic>>>{},
-        )
-        .putIfAbsent(collection, () => <String, Map<String, dynamic>>{})[id] =
+            .putIfAbsent(
+              moduleId,
+              () => <String, Map<String, Map<String, dynamic>>>{},
+            )
+            .putIfAbsent(
+              collection,
+              () => <String, Map<String, dynamic>>{},
+            )[id] =
         copy;
   }
 }
@@ -168,8 +171,7 @@ class _FakeHealthConnectGateway implements NutritionHealthConnectGateway {
   Future<int> pruneOrphanedNutritionRecords({
     required List<String> validLocalIds,
     required List<String> validHcIds,
-  }) async =>
-      0;
+  }) async => 0;
 }
 
 class _FakeLlmRunner implements OnDeviceLlmRunner {
@@ -226,15 +228,73 @@ class _FakeLlmStorageBackend implements OnDeviceLlmStorageBackend {
 
 // 1x1 transparent PNG
 final Uint8List _valid1x1Png = Uint8List.fromList(<int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-  0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 NutritionCatalog _testCatalog() {
@@ -430,14 +490,8 @@ void main() {
         find.widgetWithText(TextField, 'Protein (g)'),
         '38',
       );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Carbs (g)'),
-        '14',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Fat (g)'),
-        '22',
-      );
+      await tester.enterText(find.widgetWithText(TextField, 'Carbs (g)'), '14');
+      await tester.enterText(find.widgetWithText(TextField, 'Fat (g)'), '22');
 
       await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Lunch'));
       await tester.tap(find.widgetWithText(ChoiceChip, 'Lunch'));
@@ -464,7 +518,7 @@ void main() {
     });
 
     testWidgets(
-      'Snap Food uses full image without cropping, allows editing in confirmation sheet, and saves',
+      'Snap Food crops image when cropper is provided, allows editing in confirmation sheet, and saves',
       (tester) async {
         final store = _InMemoryHealthDataStore();
         final callOrder = <String>[];
@@ -500,7 +554,7 @@ void main() {
         await tester.tap(find.text('Choose from Gallery'));
         await tester.pumpAndSettle();
 
-        expect(callOrder, <String>['picker:gallery']);
+        expect(callOrder, <String>['picker:gallery', 'cropper:/tmp/plate.jpg']);
         expect(classifier.classifyCalls, 1);
         expect(classifier.lastBytes, _valid1x1Png);
         expect(find.text('Confirm Snap'), findsOneWidget);
@@ -560,9 +614,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        final disabledSwitch = tester.widget<Switch>(
-          find.byType(Switch).last,
-        );
+        final disabledSwitch = tester.widget<Switch>(find.byType(Switch).last);
         expect(disabledSwitch.onChanged, isNull);
         expect(disabledSwitch.value, isFalse);
         expect(find.text('Unavailable'), findsOneWidget);
@@ -596,14 +648,8 @@ void main() {
         await tester.tap(find.byType(Switch).last);
         await tester.pumpAndSettle();
 
-        expect(
-          tester.widget<Switch>(find.byType(Switch).last).value,
-          isFalse,
-        );
-        expect(
-          find.textContaining('permission was declined'),
-          findsWidgets,
-        );
+        expect(tester.widget<Switch>(find.byType(Switch).last).value, isFalse);
+        expect(find.textContaining('permission was declined'), findsWidgets);
 
         // 3) Available + granted syncs logged meals
         await tester.pumpWidget(const SizedBox.shrink());
@@ -643,10 +689,7 @@ void main() {
         );
         await tester.tap(hcSyncSwitch);
         await tester.pumpAndSettle();
-        expect(
-          tester.widget<Switch>(hcSyncSwitch).value,
-          isTrue,
-        );
+        expect(tester.widget<Switch>(hcSyncSwitch).value, isTrue);
 
         await tester.pageBack();
         await tester.pumpAndSettle();
@@ -765,7 +808,9 @@ void main() {
         await repo.saveMealLog(pendingLog);
 
         gateway.hasPermission = true;
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
         await tester.pumpAndSettle();
 
         expect(gateway.writtenLogs, hasLength(3));
@@ -780,10 +825,11 @@ void main() {
       tester,
     ) async {
       final catalog = _testCatalog();
-      final mapped = NutritionMapper(catalog).mapPredictions(const <FoodPrediction>[
-        FoodPrediction(label: 'Apple', rawIndex: 1, confidence: 0.8),
-        FoodPrediction(label: 'Banana', rawIndex: 2, confidence: 0.2),
-      ]);
+      final mapped = NutritionMapper(catalog)
+          .mapPredictions(const <FoodPrediction>[
+            FoodPrediction(label: 'Apple', rawIndex: 1, confidence: 0.8),
+            FoodPrediction(label: 'Banana', rawIndex: 2, confidence: 0.2),
+          ]);
 
       MealLog? result;
       await tester.pumpWidget(
@@ -835,73 +881,76 @@ void main() {
       expect(result!.mealType, MealType.snack);
     });
 
-    testWidgets('supports portion hints (Small/Medium/Large) and multi-item plate', (
-      tester,
-    ) async {
-      final catalog = _testCatalog();
-      final mapped = NutritionMapper(catalog).mapPredictions(const <FoodPrediction>[
-        FoodPrediction(label: 'Pizza', rawIndex: 1, confidence: 0.9),
-      ]);
+    testWidgets(
+      'supports portion hints (Small/Medium/Large) and multi-item plate',
+      (tester) async {
+        final catalog = _testCatalog();
+        final mapped = NutritionMapper(catalog).mapPredictions(
+          const <FoodPrediction>[
+            FoodPrediction(label: 'Pizza', rawIndex: 1, confidence: 0.9),
+          ],
+        );
 
-      List<MealLog>? plateResult;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () async {
-                  await showModalBottomSheet<MealLog>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => FoodConfirmationSheet(
-                      mappedPredictions: mapped,
-                      catalog: catalog,
-                      initialMealType: MealType.dinner,
-                      onConfirmPlate: (items) {
-                        plateResult = items;
-                      },
-                    ),
-                  );
-                },
-                child: const Text('Open'),
+        List<MealLog>? plateResult;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    await showModalBottomSheet<MealLog>(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (_) => FoodConfirmationSheet(
+                        mappedPredictions: mapped,
+                        catalog: catalog,
+                        initialMealType: MealType.dinner,
+                        onConfirmPlate: (items) {
+                          plateResult = items;
+                        },
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
 
-      // Default Pizza serving is 150g; edit Serving size (g) to 225g
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Serving size (g)'),
-        '225',
-      );
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(TextField, '225'), findsOneWidget);
+        // Default Pizza serving is 150g; edit Serving size (g) to 225g
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Serving size (g)'),
+          '225',
+        );
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(TextField, '225'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Add to plate'));
-      await tester.tap(find.text('Add to plate'));
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Add to plate'));
+        await tester.tap(find.text('Add to plate'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Plate items (1)'), findsOneWidget);
-      expect(find.text('Log 2 Items'), findsOneWidget);
+        expect(find.text('Plate items (1)'), findsOneWidget);
+        expect(find.text('Log 2 Items'), findsOneWidget);
 
-      // Select Banana from search results and log both items
-      await tester.tap(find.text('Banana').first);
-      await tester.pumpAndSettle();
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
-      await tester.ensureVisible(find.text('Log 2 Items'));
-      await tester.tap(find.text('Log 2 Items'));
-      await tester.pumpAndSettle();
+        // Select Banana from search results and log both items
+        await tester.tap(find.text('Banana').first);
+        await tester.pumpAndSettle();
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.ensureVisible(find.text('Log 2 Items'));
+        await tester.tap(find.text('Log 2 Items'));
+        await tester.pumpAndSettle();
 
-      expect(plateResult, isNotNull);
-      expect(plateResult, hasLength(2));
-      expect(plateResult![0].servingGrams, 225);
-      expect(plateResult![1].foodName, 'Banana');
-    });
+        expect(plateResult, isNotNull);
+        expect(plateResult, hasLength(2));
+        expect(plateResult![0].servingGrams, 225);
+        expect(plateResult![1].foodName, 'Banana');
+      },
+    );
   });
 
   group('FoodTrackerScreen edit/delete and custom/favorites', () {
@@ -993,46 +1042,46 @@ void main() {
       expect(await repo.loadFavoriteFoodIds(), <String>['pizza']);
 
       await repo.saveMealLog(
-        MealLog.fromNutritionFood(
-          food: custom,
-          mealType: MealType.snack,
-        ),
+        MealLog.fromNutritionFood(food: custom, mealType: MealType.snack),
       );
       expect(await repo.loadRecentFoodIds(), <String>['custom_protein_shake']);
     });
   });
 
   group('On-device AI Nutrition Auto-fill & Model Manager', () {
-    test('HybridNutritionEstimator uses LLM when ready and falls back to catalog', () async {
-      final catalog = _testCatalog();
+    test(
+      'HybridNutritionEstimator uses LLM when ready and falls back to catalog',
+      () async {
+        final catalog = _testCatalog();
 
-      final fallbackEstimator = HybridNutritionEstimator(
-        catalog: catalog,
-        llmRunner: _FakeLlmRunner(ready: false),
-      );
-      final inferred = await fallbackEstimator.estimate(foodName: 'Pizza');
-      expect(inferred, isNotNull);
-      expect(inferred!.source, NutritionEstimateSource.localCatalog);
-      expect(inferred.servingGrams, 150);
-      expect(inferred.kcal, closeTo(399, 0.1));
+        final fallbackEstimator = HybridNutritionEstimator(
+          catalog: catalog,
+          llmRunner: _FakeLlmRunner(ready: false),
+        );
+        final inferred = await fallbackEstimator.estimate(foodName: 'Pizza');
+        expect(inferred, isNotNull);
+        expect(inferred!.source, NutritionEstimateSource.localCatalog);
+        expect(inferred.servingGrams, 150);
+        expect(inferred.kcal, closeTo(399, 0.1));
 
-      final llmEstimator = HybridNutritionEstimator(
-        catalog: catalog,
-        llmRunner: _FakeLlmRunner(
-          ready: true,
-          responseJson:
-              '{"servingGrams":200,"kcal":520,"proteinGrams":24,"carbsGrams":45,"fatGrams":22}',
-        ),
-      );
-      final llmEstimate = await llmEstimator.estimate(
-        foodName: 'Custom Pasta',
-        servingGrams: 200,
-      );
-      expect(llmEstimate, isNotNull);
-      expect(llmEstimate!.source, NutritionEstimateSource.onDeviceLlm);
-      expect(llmEstimate.kcal, 520);
-      expect(llmEstimate.proteinGrams, 24);
-    });
+        final llmEstimator = HybridNutritionEstimator(
+          catalog: catalog,
+          llmRunner: _FakeLlmRunner(
+            ready: true,
+            responseJson:
+                '{"servingGrams":200,"kcal":520,"proteinGrams":24,"carbsGrams":45,"fatGrams":22}',
+          ),
+        );
+        final llmEstimate = await llmEstimator.estimate(
+          foodName: 'Custom Pasta',
+          servingGrams: 200,
+        );
+        expect(llmEstimate, isNotNull);
+        expect(llmEstimate!.source, NutritionEstimateSource.onDeviceLlm);
+        expect(llmEstimate.kcal, 520);
+        expect(llmEstimate.proteinGrams, 24);
+      },
+    );
 
     testWidgets(
       'ManualFoodAddSheet Auto-fill populates empty fields and never overwrites user-typed values',
@@ -1102,9 +1151,11 @@ void main() {
       'FoodConfirmationSheet Custom mode supports Clear + Auto-fill after camera detection',
       (tester) async {
         final catalog = _testCatalog();
-        final mapped = NutritionMapper(catalog).mapPredictions(const <FoodPrediction>[
-          FoodPrediction(label: 'Pizza', rawIndex: 1, confidence: 0.9),
-        ]);
+        final mapped = NutritionMapper(catalog).mapPredictions(
+          const <FoodPrediction>[
+            FoodPrediction(label: 'Pizza', rawIndex: 1, confidence: 0.9),
+          ],
+        );
 
         await tester.pumpWidget(
           MaterialApp(
@@ -1205,10 +1256,7 @@ void main() {
         for (final typed in <String>['35', '122.', '', '200']) {
           await tester.enterText(kcalField, typed);
           await tester.pump();
-          expect(
-            tester.widget<TextField>(kcalField).controller?.text,
-            typed,
-          );
+          expect(tester.widget<TextField>(kcalField).controller?.text, typed);
           expect(
             tester
                 .widget<TextField>(
@@ -1229,18 +1277,14 @@ void main() {
           );
           expect(
             tester
-                .widget<TextField>(
-                  find.widgetWithText(TextField, 'Carbs (g)'),
-                )
+                .widget<TextField>(find.widgetWithText(TextField, 'Carbs (g)'))
                 .controller
                 ?.text,
             '40',
           );
           expect(
             tester
-                .widget<TextField>(
-                  find.widgetWithText(TextField, 'Fat (g)'),
-                )
+                .widget<TextField>(find.widgetWithText(TextField, 'Fat (g)'))
                 .controller
                 ?.text,
             '12',
@@ -1392,63 +1436,67 @@ void main() {
       },
     );
 
-    testWidgets('On-Device AI Model dialog starts ready, supports delete and re-download', (
-      tester,
-    ) async {
-      final manager = OnDeviceLlmModelManager(
-        backend: _FakeLlmStorageBackend(),
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: FoodTrackerScreen(
-            store: _InMemoryHealthDataStore(),
-            catalog: _testCatalog(),
-            healthConnectGateway: _FakeHealthConnectGateway(),
-            llmModelManager: manager,
+    testWidgets(
+      'On-Device AI Model dialog starts ready, supports delete and re-download',
+      (tester) async {
+        final manager = OnDeviceLlmModelManager(
+          backend: _FakeLlmStorageBackend(),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FoodTrackerScreen(
+              store: _InMemoryHealthDataStore(),
+              catalog: _testCatalog(),
+              healthConnectGateway: _FakeHealthConnectGateway(),
+              llmModelManager: manager,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Settings & On-Device AI'), findsOneWidget);
-      expect(manager.isReady, isTrue);
-      await tester.scrollUntilVisible(
-        find.text('Delete Model'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Delete Model'), findsOneWidget);
+        expect(find.text('Settings & On-Device AI'), findsOneWidget);
+        expect(manager.isReady, isTrue);
+        await tester.scrollUntilVisible(
+          find.text('Delete Model'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Delete Model'), findsOneWidget);
 
-      await tester.tap(find.text('Delete Model'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete Model'));
+        await tester.pumpAndSettle();
 
-      expect(manager.isReady, isFalse);
-      expect(find.text('Download Model'), findsOneWidget);
+        expect(manager.isReady, isFalse);
+        expect(find.text('Download Model'), findsOneWidget);
 
-      await tester.tap(find.text('Download Model'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Download Model'));
+        await tester.pumpAndSettle();
 
-      expect(manager.isReady, isTrue);
-      expect(find.text('Delete Model'), findsOneWidget);
-    });
+        expect(manager.isReady, isTrue);
+        expect(find.text('Delete Model'), findsOneWidget);
+      },
+    );
 
-    test('HybridNutritionEstimator parses "40g muesli en 50g kwark" with title cleanup', () async {
-      final estimator = HybridNutritionEstimator(
-        catalog: _testCatalog(),
-        llmRunner: _FakeLlmRunner(ready: false),
-      );
-      final estimate = await estimator.estimate(
-        foodName: '40g muesli en 50g kwark',
-      );
-      expect(estimate, isNotNull);
-      expect(estimate!.cleanedTitle, 'Muesli & Kwark');
-      expect(estimate.servingGrams, 90);
-      expect(estimate.kcal, closeTo(174.5, 0.1));
-      expect(estimate.proteinGrams, closeTo(8.75, 0.1));
-    });
+    test(
+      'HybridNutritionEstimator parses "40g muesli en 50g kwark" with title cleanup',
+      () async {
+        final estimator = HybridNutritionEstimator(
+          catalog: _testCatalog(),
+          llmRunner: _FakeLlmRunner(ready: false),
+        );
+        final estimate = await estimator.estimate(
+          foodName: '40g muesli en 50g kwark',
+        );
+        expect(estimate, isNotNull);
+        expect(estimate!.cleanedTitle, 'Muesli & Kwark');
+        expect(estimate.servingGrams, 90);
+        expect(estimate.kcal, closeTo(174.5, 0.1));
+        expect(estimate.proteinGrams, closeTo(8.75, 0.1));
+      },
+    );
 
     testWidgets(
       'ManualFoodAddSheet Catalog search offers "Estimate with AI" and fixes title, weight, and macros',
@@ -1488,11 +1536,16 @@ void main() {
           find.text('Estimate "40g muesli en 50g kwark" with AI'),
           findsOneWidget,
         );
-        await tester.tap(find.text('Estimate "40g muesli en 50g kwark" with AI'));
+        await tester.tap(
+          find.text('Estimate "40g muesli en 50g kwark" with AI'),
+        );
         await tester.pumpAndSettle();
 
         // Title fixed, total weight 90g, kcal 174.5
-        expect(find.widgetWithText(TextField, 'Muesli & Kwark'), findsOneWidget);
+        expect(
+          find.widgetWithText(TextField, 'Muesli & Kwark'),
+          findsOneWidget,
+        );
         expect(find.widgetWithText(TextField, '90'), findsOneWidget);
         expect(find.widgetWithText(TextField, '174.5'), findsOneWidget);
       },
@@ -1528,20 +1581,25 @@ void main() {
 
         // Verify vertical order: Food name & Serving (g) above Auto-fill;
         // Calories, Protein, Carbs, Fat below Auto-fill.
-        final nameY =
-            tester.getTopLeft(find.widgetWithText(TextField, 'Food name')).dy;
-        final servingY =
-            tester.getTopLeft(find.widgetWithText(TextField, 'Serving (g)')).dy;
+        final nameY = tester
+            .getTopLeft(find.widgetWithText(TextField, 'Food name'))
+            .dy;
+        final servingY = tester
+            .getTopLeft(find.widgetWithText(TextField, 'Serving (g)'))
+            .dy;
         final autoFillY = tester.getTopLeft(find.text('Auto-fill')).dy;
         final kcalY = tester
             .getTopLeft(find.widgetWithText(TextField, 'Calories (kcal)'))
             .dy;
-        final proteinY =
-            tester.getTopLeft(find.widgetWithText(TextField, 'Protein (g)')).dy;
-        final carbsY =
-            tester.getTopLeft(find.widgetWithText(TextField, 'Carbs (g)')).dy;
-        final fatY =
-            tester.getTopLeft(find.widgetWithText(TextField, 'Fat (g)')).dy;
+        final proteinY = tester
+            .getTopLeft(find.widgetWithText(TextField, 'Protein (g)'))
+            .dy;
+        final carbsY = tester
+            .getTopLeft(find.widgetWithText(TextField, 'Carbs (g)'))
+            .dy;
+        final fatY = tester
+            .getTopLeft(find.widgetWithText(TextField, 'Fat (g)'))
+            .dy;
 
         expect(nameY, lessThan(autoFillY));
         expect(servingY, lessThan(autoFillY));
@@ -1813,33 +1871,38 @@ void main() {
         await repo.saveDailyKcalGoal(2000);
 
         final today = DateTime.now();
-        final gateway = _FakeHealthConnectGateway(
-          status: NutritionHealthConnectStatus.available,
-          hasPermission: true,
-        )
-          ..hasReadPermission = true
-          ..inboundSyncData = HealthConnectDailySyncData(
-            externalMeals: <MealLog>[
-              MealLog(
-                id: 'ext_meal_1',
-                foodName: 'Greek Yogurt',
-                mealType: MealType.breakfast,
-                servingGrams: 150,
-                kcal: 250,
-                proteinGrams: 18,
-                carbsGrams: 15,
-                fatGrams: 8,
-                loggedAt: DateTime(today.year, today.month, today.day, 8, 30)
-                    .toUtc()
-                    .toIso8601String(),
-                healthConnectId: 'hc_ext_yogurt',
-                sourcePackage: 'com.myfitnesspal.android',
-                updatedAt: DateTime.now().toUtc().toIso8601String(),
-                isSynced: true,
-              ),
-            ],
-            activeBurnedKcal: 300,
-          );
+        final gateway =
+            _FakeHealthConnectGateway(
+                status: NutritionHealthConnectStatus.available,
+                hasPermission: true,
+              )
+              ..hasReadPermission = true
+              ..inboundSyncData = HealthConnectDailySyncData(
+                externalMeals: <MealLog>[
+                  MealLog(
+                    id: 'ext_meal_1',
+                    foodName: 'Greek Yogurt',
+                    mealType: MealType.breakfast,
+                    servingGrams: 150,
+                    kcal: 250,
+                    proteinGrams: 18,
+                    carbsGrams: 15,
+                    fatGrams: 8,
+                    loggedAt: DateTime(
+                      today.year,
+                      today.month,
+                      today.day,
+                      8,
+                      30,
+                    ).toUtc().toIso8601String(),
+                    healthConnectId: 'hc_ext_yogurt',
+                    sourcePackage: 'com.myfitnesspal.android',
+                    updatedAt: DateTime.now().toUtc().toIso8601String(),
+                    isSynced: true,
+                  ),
+                ],
+                activeBurnedKcal: 300,
+              );
 
         await tester.pumpWidget(
           MaterialApp(
@@ -1874,10 +1937,7 @@ void main() {
         await tester.ensureVisible(adjustLabel);
         await tester.pumpAndSettle();
         final adjustSwitch = find.descendant(
-          of: find.ancestor(
-            of: adjustLabel,
-            matching: find.byType(Row),
-          ).first,
+          of: find.ancestor(of: adjustLabel, matching: find.byType(Row)).first,
           matching: find.byType(Switch),
         );
         await tester.tap(adjustSwitch);

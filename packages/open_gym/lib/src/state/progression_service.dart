@@ -168,10 +168,12 @@ class ProgressionService {
     String unit = 'kg',
     String oneRmFormula = 'epley',
   }) {
-    final activePolicyKey =
-        routineIsDeload ? 'off' : (entry.progressionPolicy ?? routinePolicy);
+    final activePolicyKey = routineIsDeload
+        ? 'off'
+        : (entry.progressionPolicy ?? routinePolicy);
     final info = policyInfo(activePolicyKey);
-    final inc = entry.autoProgressionKg ?? defaultIncrement(unit, entry.equipment);
+    final inc =
+        entry.autoProgressionKg ?? defaultIncrement(unit, entry.equipment);
 
     if (routineIsDeload) {
       return ExercisePrescription(
@@ -198,14 +200,15 @@ class ProgressionService {
     }
 
     // Extract prior eligible sessions (newest first, as history is sorted).
-    final sessions = <({WorkoutLog log, WorkoutEntry entry, List<ExerciseSet> workSets})>[];
+    final sessions =
+        <({WorkoutLog log, WorkoutEntry entry, List<ExerciseSet> workSets})>[];
     for (final log in history) {
       if (!log.countForProgression) continue;
       for (final e in log.entries) {
-        if (e.exerciseId != entry.exerciseId || !e.countForProgression) continue;
-        final work = e.sets
-            .where((s) => s.isCompleted && !s.isWarmup)
-            .toList();
+        if (e.exerciseId != entry.exerciseId || !e.countForProgression) {
+          continue;
+        }
+        final work = e.sets.where((s) => s.isCompleted && !s.isWarmup).toList();
         if (work.isNotEmpty) {
           sessions.add((log: log, entry: e, workSets: work));
         }
@@ -240,15 +243,16 @@ class ProgressionService {
     final lowReps = graded.isEmpty
         ? 0
         : graded.map((s) => s.reps).reduce(math.min);
-    final isClean = graded.length >= plannedSets &&
+    final isClean =
+        graded.length >= plannedSets &&
         graded.every((s) => s.reps >= entry.targetReps);
 
     // Count consecutive misses at the top of history.
     int stalls = 0;
     for (final s in sessions) {
       final g = s.workSets.take(plannedSets).toList();
-      final clean = g.length >= plannedSets &&
-          g.every((r) => r.reps >= entry.targetReps);
+      final clean =
+          g.length >= plannedSets && g.every((r) => r.reps >= entry.targetReps);
       if (clean) break;
       stalls++;
     }
@@ -294,8 +298,11 @@ class ProgressionService {
 
       case 'double':
       case 'steady':
-        final minReps = (entry.targetRepsMin ?? math.max(1, entry.targetReps - 4))
-            .clamp(1, entry.targetReps);
+        final minReps =
+            (entry.targetRepsMin ?? math.max(1, entry.targetReps - 4)).clamp(
+              1,
+              entry.targetReps,
+            );
         if (isClean) {
           final nextW = topWeight > 0 ? snapToStep(topWeight + inc, inc) : 0.0;
           return ExercisePrescription(
@@ -331,12 +338,21 @@ class ProgressionService {
         );
 
       case 'triple':
-        final minReps = (entry.targetRepsMin ?? math.max(1, entry.targetReps - 4))
-            .clamp(1, entry.targetReps);
-        final maxSets = (entry.targetSetsMax ?? (plannedSets + 2)).clamp(plannedSets, 10);
+        final minReps =
+            (entry.targetRepsMin ?? math.max(1, entry.targetReps - 4)).clamp(
+              1,
+              entry.targetReps,
+            );
+        final maxSets = (entry.targetSetsMax ?? (plannedSets + 2)).clamp(
+          plannedSets,
+          10,
+        );
         final lastSetCount = latest.workSets.length.clamp(plannedSets, maxSets);
-        final cleanAtLastSets = latest.workSets.length >= lastSetCount &&
-            latest.workSets.take(lastSetCount).every((s) => s.reps >= entry.targetReps);
+        final cleanAtLastSets =
+            latest.workSets.length >= lastSetCount &&
+            latest.workSets
+                .take(lastSetCount)
+                .every((s) => s.reps >= entry.targetReps);
         if (cleanAtLastSets) {
           if (lastSetCount < maxSets) {
             return ExercisePrescription(
@@ -415,7 +431,8 @@ class ProgressionService {
           restSeconds: entry.restSeconds,
           policyKey: activePolicyKey,
           policyTitle: info.title,
-          insightReason: '$label: $plannedSets × $dayReps @ ${_fmtWeight(prescribedW)} $unit.',
+          insightReason:
+              '$label: $plannedSets × $dayReps @ ${_fmtWeight(prescribedW)} $unit.',
           lastSessionSummary: lastSummary,
           lastSessionDate: lastDate,
           lastSessionTimestamp: latest.log.startedAt,
@@ -425,7 +442,10 @@ class ProgressionService {
         final lastRest = latest.entry.restSeconds;
         if (isClean) {
           if (lastRest > densityFloorSeconds) {
-            final nextRest = math.max(densityFloorSeconds, lastRest - densityStepSeconds);
+            final nextRest = math.max(
+              densityFloorSeconds,
+              lastRest - densityStepSeconds,
+            );
             return ExercisePrescription(
               weight: topWeight,
               reps: entry.targetReps,
@@ -462,15 +482,19 @@ class ProgressionService {
           restSeconds: lastRest,
           policyKey: activePolicyKey,
           policyTitle: info.title,
-          insightReason: 'Hold ${_fmtWeight(topWeight)} $unit at ${lastRest}s rest.',
+          insightReason:
+              'Hold ${_fmtWeight(topWeight)} $unit at ${lastRest}s rest.',
           lastSessionSummary: lastSummary,
           lastSessionDate: lastDate,
           lastSessionTimestamp: latest.log.startedAt,
         );
 
       case 'ladder':
-        final minReps = (entry.targetRepsMin ?? math.max(1, entry.targetReps - 3))
-            .clamp(1, entry.targetReps);
+        final minReps =
+            (entry.targetRepsMin ?? math.max(1, entry.targetReps - 3)).clamp(
+              1,
+              entry.targetReps,
+            );
         if (isClean) {
           return ExercisePrescription(
             weight: topWeight,
@@ -493,7 +517,8 @@ class ProgressionService {
           restSeconds: entry.restSeconds,
           policyKey: activePolicyKey,
           policyTitle: info.title,
-          insightReason: 'Aim for ${(lowReps + 1).clamp(minReps, entry.targetReps)} reps.',
+          insightReason:
+              'Aim for ${(lowReps + 1).clamp(minReps, entry.targetReps)} reps.',
           lastSessionSummary: lastSummary,
           lastSessionDate: lastDate,
           lastSessionTimestamp: latest.log.startedAt,
@@ -585,10 +610,15 @@ class ProgressionService {
     final out = <PostWorkoutComparison>[];
 
     for (final entry in completed.entries) {
-      final work = entry.sets.where((s) => s.isCompleted && !s.isWarmup).toList();
+      final work = entry.sets
+          .where((s) => s.isCompleted && !s.isWarmup)
+          .toList();
       if (work.isEmpty) continue;
 
-      final todayTopW = work.fold<double>(0, (m, s) => s.weight > m ? s.weight : m);
+      final todayTopW = work.fold<double>(
+        0,
+        (m, s) => s.weight > m ? s.weight : m,
+      );
       final todayTopR = work.fold<int>(0, (m, s) => s.reps > m ? s.reps : m);
       final todaySummary =
           '${_fmtWeight(todayTopW)} $unit · ${work.length} × $todayTopR';
@@ -603,7 +633,10 @@ class ProgressionService {
             .where((s) => s.isCompleted && !s.isWarmup)
             .toList();
         if (prevWork.isEmpty) continue;
-        final pw = prevWork.fold<double>(0, (m, s) => s.weight > m ? s.weight : m);
+        final pw = prevWork.fold<double>(
+          0,
+          (m, s) => s.weight > m ? s.weight : m,
+        );
         final pr = prevWork.fold<int>(0, (m, s) => s.reps > m ? s.reps : m);
         lastSummary = '${_fmtWeight(pw)} $unit · ${prevWork.length} × $pr';
         break;

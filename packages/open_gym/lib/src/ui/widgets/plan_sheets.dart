@@ -102,8 +102,9 @@ Future<void> showPlanOptionsSheet(
               onTap: () async {
                 final payload = jsonEncode(<String, dynamic>{
                   'format': 'opengym_plan_v1',
-                  'routines':
-                      controller.templates.map((t) => t.toJson()).toList(),
+                  'routines': controller.templates
+                      .map((t) => t.toJson())
+                      .toList(),
                 });
                 await Clipboard.setData(ClipboardData(text: payload));
                 if (sheetCtx.mounted) {
@@ -266,7 +267,9 @@ Future<void> _showImportPlanDialog(
     int imported = 0;
     for (final item in rawList) {
       if (item is Map) {
-        final parsed = WorkoutTemplate.fromJson(Map<String, dynamic>.from(item));
+        final parsed = WorkoutTemplate.fromJson(
+          Map<String, dynamic>.from(item),
+        );
         final fresh = WorkoutTemplate.create(
           name: parsed.name,
           goal: parsed.goal,
@@ -326,8 +329,9 @@ Future<void> _showRoutineFromPastWorkoutSheet(
                 trailing: const Icon(Icons.add),
                 onTap: () async {
                   Navigator.of(sheetCtx).pop();
-                  final created =
-                      await controller.createRoutineFromWorkoutLog(log);
+                  final created = await controller.createRoutineFromWorkoutLog(
+                    log,
+                  );
                   onOpenRoutine(created);
                 },
               ),
@@ -483,10 +487,7 @@ Future<bool> showBackToFixedWeekDialog(BuildContext context) async {
     builder: (dialogCtx) {
       final theme = Theme.of(dialogCtx);
       return AlertDialog(
-        title: const Text(
-          'Back to a fixed week?',
-          textAlign: TextAlign.center,
-        ),
+        title: const Text('Back to a fixed week?', textAlign: TextAlign.center),
         content: Text(
           'The loop stops. Your weekdays stay as they are, and the loop is saved for later.',
           textAlign: TextAlign.center,
@@ -560,7 +561,10 @@ Future<void> showDayAssignSheet(
                 ),
                 title: const Text('Rest day'),
                 trailing: selectedIds.isEmpty
-                    ? Icon(Icons.check_rounded, color: theme.colorScheme.primary)
+                    ? Icon(
+                        Icons.check_rounded,
+                        color: theme.colorScheme.primary,
+                      )
                     : null,
                 onTap: () {
                   setSheetState(selectedIds.clear);
@@ -593,14 +597,8 @@ Future<void> showDayAssignSheet(
               SegmentedButton<bool>(
                 showSelectedIcon: false,
                 segments: const <ButtonSegment<bool>>[
-                  ButtonSegment<bool>(
-                    value: false,
-                    label: Text('Together'),
-                  ),
-                  ButtonSegment<bool>(
-                    value: true,
-                    label: Text('Separately'),
-                  ),
+                  ButtonSegment<bool>(value: false, label: Text('Together')),
+                  ButtonSegment<bool>(value: true, label: Text('Separately')),
                 ],
                 selected: <bool>{trainSeparately},
                 onSelectionChanged: (s) =>
@@ -911,8 +909,10 @@ Future<void> showExerciseConfigSheet(
                   ),
                   FilledButton(
                     onPressed: () {
-                      final w = double.tryParse(
-                              weightCtrl.text.replaceAll(',', '.')) ??
+                      final w =
+                          double.tryParse(
+                            weightCtrl.text.replaceAll(',', '.'),
+                          ) ??
                           0;
                       onSave(
                         current.copyWith(
@@ -961,8 +961,9 @@ Future<void> showExerciseConfigSheet(
                   Expanded(
                     child: TextField(
                       controller: weightCtrl,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       decoration: InputDecoration(
                         labelText: 'Start weight ($unit)',
                         border: const OutlineInputBorder(),

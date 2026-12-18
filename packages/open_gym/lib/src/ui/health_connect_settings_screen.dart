@@ -5,10 +5,7 @@ import '../state/open_gym_controller.dart';
 
 /// Settings screen for Android Health Connect permissions, toggles, and sync.
 class HealthConnectSettingsScreen extends StatelessWidget {
-  const HealthConnectSettingsScreen({
-    super.key,
-    required this.controller,
-  });
+  const HealthConnectSettingsScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -40,10 +37,10 @@ class HealthConnectSettingsScreen extends StatelessWidget {
       final summary = result == null
           ? 'Health Connect connected.'
           : 'Connected & synced: ${result.importedWeighIns} weigh-ins, '
-              '${result.externalWorkouts} external workouts.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(summary)),
-      );
+                '${result.externalWorkouts} external workouts.';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(summary)));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -145,7 +142,8 @@ class HealthConnectSettingsScreen extends StatelessWidget {
                 children: <Widget>[
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: status == HealthConnectSdkStatus.unavailable ||
+                      onPressed:
+                          status == HealthConnectSdkStatus.unavailable ||
                               syncing
                           ? null
                           : () => _onConnectTap(context),
@@ -154,15 +152,16 @@ class HealthConnectSettingsScreen extends StatelessWidget {
                         status == HealthConnectSdkStatus.providerUpdateRequired
                             ? 'Install / Update'
                             : settings.enabled
-                                ? 'Permissions'
-                                : 'Connect',
+                            ? 'Permissions'
+                            : 'Connect',
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.tonalIcon(
-                      onPressed: settings.enabled &&
+                      onPressed:
+                          settings.enabled &&
                               status == HealthConnectSdkStatus.available &&
                               !syncing
                           ? () => _onSyncNowTap(context)
@@ -188,8 +187,8 @@ class HealthConnectSettingsScreen extends StatelessWidget {
                 value: settings.enabled,
                 onChanged: status == HealthConnectSdkStatus.available
                     ? (v) => controller.saveHealthConnectSettings(
-                          settings.copyWith(enabled: v),
-                        )
+                        settings.copyWith(enabled: v),
+                      )
                     : null,
               ),
               const Divider(),
@@ -201,8 +200,8 @@ class HealthConnectSettingsScreen extends StatelessWidget {
                 value: settings.writeWorkouts,
                 onChanged: settings.enabled
                     ? (v) => controller.saveHealthConnectSettings(
-                          settings.copyWith(writeWorkouts: v),
-                        )
+                        settings.copyWith(writeWorkouts: v),
+                      )
                     : null,
               ),
               SwitchListTile(
@@ -213,8 +212,8 @@ class HealthConnectSettingsScreen extends StatelessWidget {
                 value: settings.syncBodyMetrics,
                 onChanged: settings.enabled
                     ? (v) => controller.saveHealthConnectSettings(
-                          settings.copyWith(syncBodyMetrics: v),
-                        )
+                        settings.copyWith(syncBodyMetrics: v),
+                      )
                     : null,
               ),
               SwitchListTile(
@@ -225,8 +224,8 @@ class HealthConnectSettingsScreen extends StatelessWidget {
                 value: settings.readExternalActivity,
                 onChanged: settings.enabled
                     ? (v) => controller.saveHealthConnectSettings(
-                          settings.copyWith(readExternalActivity: v),
-                        )
+                        settings.copyWith(readExternalActivity: v),
+                      )
                     : null,
               ),
               const Divider(),

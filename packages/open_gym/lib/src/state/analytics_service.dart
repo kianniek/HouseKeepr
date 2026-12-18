@@ -43,15 +43,22 @@ class OpenGymAnalyticsService {
     double barWeight = 20.0,
   }) {
     if (workingWeight <= barWeight) {
-      return <({double weight, int reps})>[
-        (weight: workingWeight, reps: 8),
-      ];
+      return <({double weight, int reps})>[(weight: workingWeight, reps: 8)];
     }
     double roundTo25(double v) => (v / 2.5).round() * 2.5;
     return <({double weight, int reps})>[
-      (weight: roundTo25(workingWeight * 0.45).clamp(barWeight, workingWeight), reps: 8),
-      (weight: roundTo25(workingWeight * 0.65).clamp(barWeight, workingWeight), reps: 5),
-      (weight: roundTo25(workingWeight * 0.85).clamp(barWeight, workingWeight), reps: 2),
+      (
+        weight: roundTo25(workingWeight * 0.45).clamp(barWeight, workingWeight),
+        reps: 8,
+      ),
+      (
+        weight: roundTo25(workingWeight * 0.65).clamp(barWeight, workingWeight),
+        reps: 5,
+      ),
+      (
+        weight: roundTo25(workingWeight * 0.85).clamp(barWeight, workingWeight),
+        reps: 2,
+      ),
     ];
   }
 
@@ -61,8 +68,9 @@ class OpenGymAnalyticsService {
     int days = 7,
     DateTime? now,
   }) {
-    final cutoff = (now ?? DateTime.now().toUtc())
-        .subtract(Duration(days: days));
+    final cutoff = (now ?? DateTime.now().toUtc()).subtract(
+      Duration(days: days),
+    );
     final counts = <String, int>{};
 
     for (final log in history) {

@@ -177,8 +177,7 @@ class _OpenGymDashboardScreenState extends State<OpenGymDashboardScreen> {
                       ),
                       _PlanTab(
                         controller: widget.controller,
-                        onOpenMuscleVolume: () =>
-                            setState(() => _tabIndex = 2),
+                        onOpenMuscleVolume: () => setState(() => _tabIndex = 2),
                       ),
                       StatsScreen(
                         controller: widget.controller,
@@ -278,8 +277,7 @@ class _NavTabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final color =
-        selected ? colorScheme.primary : colorScheme.onSurfaceVariant;
+    final color = selected ? colorScheme.primary : colorScheme.onSurfaceVariant;
 
     return Expanded(
       child: InkWell(
@@ -500,21 +498,25 @@ class _HomeTab extends StatelessWidget {
     final doneThisRound = controller.totalRoutinesInLoop > 0
         ? controller.completedInCurrentRound
         : (totalInLoop > 0
-            ? controller.preferences.rotationIndex % totalInLoop
-            : 0);
-    final latestWeighIn =
-        controller.weighIns.isNotEmpty ? controller.weighIns.first : null;
-    final prevWeighIn =
-        controller.weighIns.length > 1 ? controller.weighIns[1] : null;
+              ? controller.preferences.rotationIndex % totalInLoop
+              : 0);
+    final latestWeighIn = controller.weighIns.isNotEmpty
+        ? controller.weighIns.first
+        : null;
+    final prevWeighIn = controller.weighIns.length > 1
+        ? controller.weighIns[1]
+        : null;
     final weightDelta = (latestWeighIn != null && prevWeighIn != null)
         ? latestWeighIn.weightKg - prevWeighIn.weightKg
         : null;
     final unit = controller.preferences.weightUnit;
     final goal = controller.preferences.goalWeightKg;
-    final chartValues =
-        controller.weighIns.reversed.map((w) => w.weightKg).toList();
-    final lastWorkout =
-        controller.history.isNotEmpty ? controller.history.first : null;
+    final chartValues = controller.weighIns.reversed
+        .map((w) => w.weightKg)
+        .toList();
+    final lastWorkout = controller.history.isNotEmpty
+        ? controller.history.first
+        : null;
     final streak = controller.weeklyStreak;
 
     final now = DateTime.now();
@@ -569,8 +571,7 @@ class _HomeTab extends StatelessWidget {
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
-                  builder: (_) =>
-                      OpenGymSettingsScreen(controller: controller),
+                  builder: (_) => OpenGymSettingsScreen(controller: controller),
                 ),
               ),
             ),
@@ -604,7 +605,8 @@ class _HomeTab extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (controller.preferences.trainingMode == 'fixed_week') ...<Widget>[
+                if (controller.preferences.trainingMode ==
+                    'fixed_week') ...<Widget>[
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -620,10 +622,12 @@ class _HomeTab extends StatelessWidget {
                         'Sun',
                       ];
                       final isToday = i == now.weekday - 1;
-                      final done = loggedDays
-                          .contains('${day.year}-${day.month}-${day.day}');
-                      final planned =
-                          controller.routinesForWeekday(i + 1).isNotEmpty;
+                      final done = loggedDays.contains(
+                        '${day.year}-${day.month}-${day.day}',
+                      );
+                      final planned = controller
+                          .routinesForWeekday(i + 1)
+                          .isNotEmpty;
                       return Column(
                         children: <Widget>[
                           Text(
@@ -632,8 +636,9 @@ class _HomeTab extends StatelessWidget {
                               color: isToday
                                   ? colorScheme.primary
                                   : colorScheme.onSurfaceVariant,
-                              fontWeight:
-                                  isToday ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: isToday
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -665,8 +670,8 @@ class _HomeTab extends StatelessWidget {
                               color: done
                                   ? colorScheme.primary
                                   : (planned
-                                      ? colorScheme.tertiary
-                                      : Colors.transparent),
+                                        ? colorScheme.tertiary
+                                        : Colors.transparent),
                             ),
                           ),
                         ],
@@ -755,7 +760,10 @@ class _HomeTab extends StatelessWidget {
                       radius: 16,
                       backgroundColor: colorScheme.secondaryContainer,
                       foregroundColor: colorScheme.onSecondaryContainer,
-                      child: const Icon(Icons.monitor_weight_outlined, size: 18),
+                      child: const Icon(
+                        Icons.monitor_weight_outlined,
+                        size: 18,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Text('Body weight', style: theme.textTheme.titleMedium),
@@ -783,7 +791,8 @@ class _HomeTab extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        if (weightDelta != null && weightDelta.abs() >= 0.05) ...<Widget>[
+                        if (weightDelta != null &&
+                            weightDelta.abs() >= 0.05) ...<Widget>[
                           const SizedBox(width: 8),
                           Text(
                             '${weightDelta < 0 ? '▼' : '▲'} ${weightDelta.abs().toStringAsFixed(1)}',
@@ -835,7 +844,9 @@ class _HomeTab extends StatelessWidget {
                       onPressed: () => Navigator.of(context).push<void>(
                         MaterialPageRoute<void>(
                           builder: (_) => Scaffold(
-                            appBar: AppBar(title: const Text('Body & Weigh-ins')),
+                            appBar: AppBar(
+                              title: const Text('Body & Weigh-ins'),
+                            ),
                             body: MeasurementsScreen(controller: controller),
                           ),
                         ),
@@ -873,10 +884,7 @@ class _HomeTab extends StatelessWidget {
 }
 
 class _PlanTab extends StatefulWidget {
-  const _PlanTab({
-    required this.controller,
-    required this.onOpenMuscleVolume,
-  });
+  const _PlanTab({required this.controller, required this.onOpenMuscleVolume});
 
   final OpenGymController controller;
   final VoidCallback onOpenMuscleVolume;
@@ -929,8 +937,9 @@ class _PlanTabState extends State<_PlanTab> {
   }
 
   Future<void> _deleteRoutineWithUndo(WorkoutTemplate template) async {
-    final snapshot =
-        await widget.controller.deleteTemplateWithSnapshot(template.id);
+    final snapshot = await widget.controller.deleteTemplateWithSnapshot(
+      template.id,
+    );
     if (snapshot == null || !mounted) return;
     showOpenGymUndoToast(
       context,
@@ -989,9 +998,7 @@ class _PlanTabState extends State<_PlanTab> {
   Widget _buildRoutineRow(WorkoutTemplate t) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final partsMap = <String, int>{
-      for (final e in t.entries) e.bodyPart: 4,
-    };
+    final partsMap = <String, int>{for (final e in t.entries) e.bodyPart: 4};
 
     final card = Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1000,19 +1007,10 @@ class _PlanTabState extends State<_PlanTab> {
         title: Row(
           children: <Widget>[
             if (t.isFavorite) ...<Widget>[
-              Icon(
-                Icons.star_rounded,
-                size: 16,
-                color: colorScheme.primary,
-              ),
+              Icon(Icons.star_rounded, size: 16, color: colorScheme.primary),
               const SizedBox(width: 4),
             ],
-            Expanded(
-              child: Text(
-                t.name,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            Expanded(child: Text(t.name, overflow: TextOverflow.ellipsis)),
           ],
         ),
         subtitle: Text(_routineSubtitle(t)),
@@ -1020,10 +1018,7 @@ class _PlanTabState extends State<_PlanTab> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (t.entries.isNotEmpty)
-              BodyMapWidget(
-                weeklySetsByBodyPart: partsMap,
-                compact: true,
-              ),
+              BodyMapWidget(weeklySetsByBodyPart: partsMap, compact: true),
             const Icon(Icons.chevron_right),
           ],
         ),
@@ -1103,11 +1098,12 @@ class _PlanTabState extends State<_PlanTab> {
 
     final seq = widget.controller.rotationSequence;
     final nextLoopIdx = widget.controller.nextRotationStopIndex;
-    final completedLoopSet =
-        widget.controller.preferences.rotationCompletedIndices.toSet();
-    final byId = <String, WorkoutTemplate>{
-      for (final t in templates) t.id: t,
-    };
+    final completedLoopSet = widget
+        .controller
+        .preferences
+        .rotationCompletedIndices
+        .toSet();
+    final byId = <String, WorkoutTemplate>{for (final t in templates) t.id: t};
 
     // Group routines for non-edit Routines tab (Favourites, unfoldered, folders).
     final favTemplates = templates.where((t) => t.isFavorite).toList();
@@ -1160,9 +1156,8 @@ class _PlanTabState extends State<_PlanTab> {
                 icon: const Icon(Icons.public_outlined),
                 onPressed: () => Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
-                    builder: (_) => CommunityRoutinesScreen(
-                      controller: widget.controller,
-                    ),
+                    builder: (_) =>
+                        CommunityRoutinesScreen(controller: widget.controller),
                   ),
                 ),
               ),
@@ -1259,7 +1254,9 @@ class _PlanTabState extends State<_PlanTab> {
               child: Column(
                 children: List<Widget>.generate(7, (i) {
                   final weekday = i + 1;
-                  final dayRoutines = widget.controller.routinesForWeekday(weekday);
+                  final dayRoutines = widget.controller.routinesForWeekday(
+                    weekday,
+                  );
                   final isRest = dayRoutines.isEmpty;
                   final partsMap = <String, int>{
                     for (final r in dayRoutines)
@@ -1302,8 +1299,8 @@ class _PlanTabState extends State<_PlanTab> {
                           isRest
                               ? 'Tap to plan something'
                               : dayRoutines.length == 1
-                                  ? '${dayRoutines.first.entries.length} exercises'
-                                  : '${dayRoutines.length} routines',
+                              ? '${dayRoutines.first.entries.length} exercises'
+                              : '${dayRoutines.length} routines',
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1383,9 +1380,9 @@ class _PlanTabState extends State<_PlanTab> {
                   onPressed: templates.isEmpty
                       ? null
                       : () => showAddToRotationSheet(
-                            context,
-                            controller: widget.controller,
-                          ),
+                          context,
+                          controller: widget.controller,
+                        ),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Add'),
                 ),
@@ -1410,12 +1407,8 @@ class _PlanTabState extends State<_PlanTab> {
                 physics: const NeverScrollableScrollPhysics(),
                 buildDefaultDragHandles: false,
                 itemCount: seq.length,
-                onReorderItem: (oldIndex, newIndex) =>
-                    widget.controller.reorderRotation(
-                  oldIndex,
-                  newIndex,
-                  preAdjusted: true,
-                ),
+                onReorderItem: (oldIndex, newIndex) => widget.controller
+                    .reorderRotation(oldIndex, newIndex, preAdjusted: true),
                 itemBuilder: (context, idx) {
                   final id = seq[idx];
                   final isRest = id == OpenGymController.restStopId;
@@ -1456,7 +1449,9 @@ class _PlanTabState extends State<_PlanTab> {
                           ),
                           const SizedBox(width: 8),
                           RoutineGlyphBadge(
-                            iconKey: isRest ? 'moon' : (t?.iconKey ?? 'barbell'),
+                            iconKey: isRest
+                                ? 'moon'
+                                : (t?.iconKey ?? 'barbell'),
                             isRestDay: isRest,
                             size: 38,
                           ),
@@ -1467,8 +1462,8 @@ class _PlanTabState extends State<_PlanTab> {
                         isRest
                             ? 'A day off before the next one'
                             : isNext
-                                ? 'Up next'
-                                : '${t?.entries.length ?? 0} exercises',
+                            ? 'Up next'
+                            : '${t?.entries.length ?? 0} exercises',
                       ),
                       trailing: ReorderableDragStartListener(
                         index: idx,
@@ -1527,10 +1522,10 @@ class _PlanTabState extends State<_PlanTab> {
                       isRest
                           ? 'A day off before the next one'
                           : isDone
-                              ? 'Done'
-                              : isNext
-                                  ? 'Up next'
-                                  : '${t?.entries.length ?? 0} exercises',
+                          ? 'Done'
+                          : isNext
+                          ? 'Up next'
+                          : '${t?.entries.length ?? 0} exercises',
                     ),
                     trailing: (!isRest && t != null && t.entries.isNotEmpty)
                         ? BodyMapWidget(
@@ -1672,12 +1667,8 @@ class _PlanTabState extends State<_PlanTab> {
               physics: const NeverScrollableScrollPhysics(),
               buildDefaultDragHandles: false,
               itemCount: templates.length,
-              onReorderItem: (oldIndex, newIndex) =>
-                  widget.controller.reorderTemplates(
-                oldIndex,
-                newIndex,
-                preAdjusted: true,
-              ),
+              onReorderItem: (oldIndex, newIndex) => widget.controller
+                  .reorderTemplates(oldIndex, newIndex, preAdjusted: true),
               itemBuilder: (context, idx) {
                 final t = templates[idx];
                 return Card(
@@ -1721,7 +1712,11 @@ class _PlanTabState extends State<_PlanTab> {
             if (favTemplates.isNotEmpty) ...<Widget>[
               Row(
                 children: <Widget>[
-                  Icon(Icons.star_rounded, size: 16, color: colorScheme.primary),
+                  Icon(
+                    Icons.star_rounded,
+                    size: 16,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     'Favourites',
@@ -1748,8 +1743,10 @@ class _PlanTabState extends State<_PlanTab> {
                     children: <Widget>[
                       InkWell(
                         borderRadius: BorderRadius.circular(10),
-                        onTap: () => widget.controller
-                            .setFolderOpen(folderName, !isOpen),
+                        onTap: () => widget.controller.setFolderOpen(
+                          folderName,
+                          !isOpen,
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 4,

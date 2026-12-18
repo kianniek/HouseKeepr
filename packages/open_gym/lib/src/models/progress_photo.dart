@@ -54,10 +54,10 @@ class ProgressPhoto with HealthRecordMetadata {
   final bool isSynced;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'date': date,
-        'pose': pose,
-        'base64Image': base64Image,
-        if (note != null && note!.isNotEmpty) 'note': note,
-      };
+    ...metadataToJson(),
+    'date': date,
+    'pose': pose,
+    'base64Image': base64Image,
+    if (note != null && note!.isNotEmpty) 'note': note,
+  };
 }

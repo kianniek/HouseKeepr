@@ -226,30 +226,30 @@ class _ExerciseAnimationViewState extends State<ExerciseAnimationView> {
               ),
             )
           : _stillBytes != null
-              ? Image.memory(_stillBytes!, fit: BoxFit.contain)
-              : Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        _videoFailed
-                            ? Icons.videocam_off_outlined
-                            : Icons.fitness_center_rounded,
-                        size: 36,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _videoFailed
-                            ? 'Animation unavailable offline'
-                            : 'Loading visualization...',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                      ),
-                    ],
+          ? Image.memory(_stillBytes!, fit: BoxFit.contain)
+          : Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    _videoFailed
+                        ? Icons.videocam_off_outlined
+                        : Icons.fitness_center_rounded,
+                    size: 36,
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _videoFailed
+                        ? 'Animation unavailable offline'
+                        : 'Loading visualization...',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
     if (widget.height == null) {
       return AspectRatio(aspectRatio: 1.0, child: content);

@@ -4,12 +4,7 @@ import '../models/exercise_set.dart';
 import '../models/workout_log.dart';
 
 /// Kinds of personal records a completed set can earn.
-enum RecordKind {
-  weight,
-  reps,
-  e1rm,
-  volume,
-}
+enum RecordKind { weight, reps, e1rm, volume }
 
 /// Supported 1-Rep Max estimation formulas ported from openGym `onerm.js`.
 class OneRmEstimator {
@@ -51,11 +46,7 @@ class OneRmEstimator {
   }
 
   /// Estimates 1RM for [weight] and [reps] using [formula].
-  static double? estimate(
-    double weight,
-    int reps, {
-    String formula = 'epley',
-  }) {
+  static double? estimate(double weight, int reps, {String formula = 'epley'}) {
     if (weight <= 0 || reps <= 0 || reps > repCap) return null;
     if (reps == 1) return weight;
 
@@ -67,11 +58,9 @@ class OneRmEstimator {
       case 'oconner':
         return weight * (1.0 + reps / 40.0);
       case 'mayhew':
-        return (weight * 100.0) /
-            (52.2 + 41.9 * math.exp(-0.055 * reps));
+        return (weight * 100.0) / (52.2 + 41.9 * math.exp(-0.055 * reps));
       case 'wathan':
-        return (weight * 100.0) /
-            (48.8 + 53.8 * math.exp(-0.075 * reps));
+        return (weight * 100.0) / (48.8 + 53.8 * math.exp(-0.075 * reps));
       case 'lander':
         return (weight * 100.0) / (101.3 - 2.67123 * reps);
       case 'weighted':
@@ -196,11 +185,7 @@ class PersonalRecordService {
     if (recReps != null && set.reps > recReps) {
       kinds.add(RecordKind.reps);
     }
-    final est = OneRmEstimator.estimate(
-      set.weight,
-      set.reps,
-      formula: formula,
-    );
+    final est = OneRmEstimator.estimate(set.weight, set.reps, formula: formula);
     if (est != null &&
         baseline.bestE1RM > 0 &&
         est > baseline.bestE1RM + _eps) {

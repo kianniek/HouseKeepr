@@ -192,8 +192,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                       const SizedBox(width: 8),
                       IconButton.filledTonal(
                         icon: Icon(isGrid ? Icons.view_list : Icons.grid_view),
-                        onPressed: () =>
-                            setSheetState(() => isGrid = !isGrid),
+                        onPressed: () => setSheetState(() => isGrid = !isGrid),
                       ),
                     ],
                   ),
@@ -209,9 +208,8 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                         child: FilterChip(
                           label: Text('★ Chosen (${favIds.length})'),
                           selected: selectedPart == '__favs__',
-                          onSelected: (_) => setSheetState(
-                            () => selectedPart = '__favs__',
-                          ),
+                          onSelected: (_) =>
+                              setSheetState(() => selectedPart = '__favs__'),
                         ),
                       ),
                       ...bodyParts.map(
@@ -279,11 +277,11 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                           itemCount: filtered.length,
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 10,
-                            crossAxisSpacing: 10,
-                            childAspectRatio: 1.15,
-                          ),
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                childAspectRatio: 1.15,
+                              ),
                           itemBuilder: (_, idx) {
                             final ex = filtered[idx];
                             return Card(
@@ -301,8 +299,10 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                                           exerciseId: ex.id,
                                           mediaService:
                                               widget.controller.mediaService,
-                                          serverUrl: widget.controller
-                                              .serverConnection?.serverUrl,
+                                          serverUrl: widget
+                                              .controller
+                                              .serverConnection
+                                              ?.serverUrl,
                                         ),
                                       const Spacer(),
                                       Text(
@@ -341,8 +341,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                                     ),
                                     child: const Icon(Icons.add_circle_outline),
                                   ),
-                                  title:
-                                      const Text('Create your own exercise'),
+                                  title: const Text('Create your own exercise'),
                                   subtitle: const Text(
                                     'name + body part, and a photo or video if you like',
                                   ),
@@ -361,12 +360,15 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                                         exerciseId: ex.id,
                                         mediaService:
                                             widget.controller.mediaService,
-                                        serverUrl: widget.controller
-                                            .serverConnection?.serverUrl,
+                                        serverUrl: widget
+                                            .controller
+                                            .serverConnection
+                                            ?.serverUrl,
                                       ),
                                 title: Text(ex.name),
-                                subtitle:
-                                    Text('${ex.target} · ${ex.equipment}'),
+                                subtitle: Text(
+                                  '${ex.target} · ${ex.equipment}',
+                                ),
                                 trailing: const Icon(Icons.add),
                                 onTap: () => Navigator.of(sheetCtx).pop(ex),
                               ),
@@ -407,20 +409,24 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
               DropdownButtonFormField<String>(
                 initialValue: bodyPart,
                 decoration: const InputDecoration(labelText: 'Body Part'),
-                items: const <String>[
-                  'chest',
-                  'back',
-                  'upper legs',
-                  'lower legs',
-                  'shoulders',
-                  'upper arms',
-                  'waist',
-                  'full body',
-                ]
-                    .map(
-                      (b) => DropdownMenuItem<String>(value: b, child: Text(b)),
-                    )
-                    .toList(),
+                items:
+                    const <String>[
+                          'chest',
+                          'back',
+                          'upper legs',
+                          'lower legs',
+                          'shoulders',
+                          'upper arms',
+                          'waist',
+                          'full body',
+                        ]
+                        .map(
+                          (b) => DropdownMenuItem<String>(
+                            value: b,
+                            child: Text(b),
+                          ),
+                        )
+                        .toList(),
                 onChanged: (v) {
                   if (v != null) setDialogState(() => bodyPart = v);
                 },
@@ -429,19 +435,22 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
               DropdownButtonFormField<String>(
                 initialValue: equipment,
                 decoration: const InputDecoration(labelText: 'Equipment'),
-                items: const <String>[
-                  'barbell',
-                  'dumbbell',
-                  'body weight',
-                  'cable',
-                  'machine',
-                  'kettlebell',
-                ]
-                    .map(
-                      (eq) =>
-                          DropdownMenuItem<String>(value: eq, child: Text(eq)),
-                    )
-                    .toList(),
+                items:
+                    const <String>[
+                          'barbell',
+                          'dumbbell',
+                          'body weight',
+                          'cable',
+                          'machine',
+                          'kettlebell',
+                        ]
+                        .map(
+                          (eq) => DropdownMenuItem<String>(
+                            value: eq,
+                            child: Text(eq),
+                          ),
+                        )
+                        .toList(),
                 onChanged: (v) {
                   if (v != null) setDialogState(() => equipment = v);
                 },
@@ -486,7 +495,8 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
     if (cur.supersetId != null && cur.supersetId == prev.supersetId) {
       list[index] = cur.copyWith(clearSuperset: true);
     } else {
-      final gid = prev.supersetId ?? 'sg_${DateTime.now().millisecondsSinceEpoch}';
+      final gid =
+          prev.supersetId ?? 'sg_${DateTime.now().millisecondsSinceEpoch}';
       list[index - 1] = prev.copyWith(supersetId: gid);
       list[index] = cur.copyWith(supersetId: gid);
     }
@@ -531,9 +541,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Delete routine?'),
-        content: Text(
-          '“${_template.name}” and its exercises will be removed.',
-        ),
+        content: Text('“${_template.name}” and its exercises will be removed.'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
@@ -582,9 +590,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
         .toSet()
         .toList();
 
-    final bodyPartMap = <String, int>{
-      for (final e in entries) e.bodyPart: 4,
-    };
+    final bodyPartMap = <String, int>{for (final e in entries) e.bodyPart: 4};
 
     return Scaffold(
       body: SafeArea(
@@ -878,7 +884,8 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
               ...entries.asMap().entries.map((item) {
                 final idx = item.key;
                 final entry = item.value;
-                final linkedPrev = idx > 0 &&
+                final linkedPrev =
+                    idx > 0 &&
                     entry.supersetId != null &&
                     entry.supersetId == entries[idx - 1].supersetId;
                 final badge = ssBadges[idx];
@@ -939,8 +946,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.keyboard_arrow_up, size: 18),
-                          onPressed:
-                              idx > 0 ? () => _moveEntry(idx, -1) : null,
+                          onPressed: idx > 0 ? () => _moveEntry(idx, -1) : null,
                         ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
@@ -965,9 +971,10 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                           ..removeAt(idx);
                         _commitTemplate(
                           _template.copyWith(
-                            entries: ProgressionService.cleanupTemplateSupersets(
-                              list,
-                            ),
+                            entries:
+                                ProgressionService.cleanupTemplateSupersets(
+                                  list,
+                                ),
                           ),
                         );
                       },
@@ -1011,11 +1018,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(
-                  Icons.link,
-                  size: 16,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+                Icon(Icons.link, size: 16, color: colorScheme.onSurfaceVariant),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -1034,7 +1037,10 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
               child: Column(
                 children: <Widget>[
                   ListTile(
-                    leading: Icon(Icons.copy_rounded, color: colorScheme.primary),
+                    leading: Icon(
+                      Icons.copy_rounded,
+                      color: colorScheme.primary,
+                    ),
                     title: const Text('Copy routine'),
                     onTap: _copyRoutine,
                   ),
@@ -1047,7 +1053,9 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                         ? null
                         : () async {
                             final payload = jsonEncode(_template.toJson());
-                            await Clipboard.setData(ClipboardData(text: payload));
+                            await Clipboard.setData(
+                              ClipboardData(text: payload),
+                            );
                             if (context.mounted) {
                               showOpenGymUndoToast(
                                 context,

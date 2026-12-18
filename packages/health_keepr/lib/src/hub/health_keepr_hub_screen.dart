@@ -259,7 +259,10 @@ class _ModuleCard extends StatelessWidget {
                   CircleAvatar(
                     backgroundColor: colorScheme.primaryContainer,
                     foregroundColor: colorScheme.onPrimaryContainer,
-                    child: _buildModuleIcon(module, colorScheme.onPrimaryContainer),
+                    child: _buildModuleIcon(
+                      module,
+                      colorScheme.onPrimaryContainer,
+                    ),
                   ),
                   Chip(
                     label: Text(

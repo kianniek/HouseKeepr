@@ -22,7 +22,7 @@ abstract class OpenGymSecretStore {
 /// Persists all OpenGym data locally in `health_keepr.db` under `open_gym`.
 class OpenGymRepository {
   OpenGymRepository(this._store, {OpenGymSecretStore? secretStore})
-      : _secretStore = secretStore;
+    : _secretStore = secretStore;
 
   static const String moduleId = 'open_gym';
   static const String _exercisesCollection = 'exercises';
@@ -45,8 +45,10 @@ class OpenGymRepository {
   /// Loads the full bundled exercise catalogue merged with custom exercises.
   Future<List<Exercise>> loadExercises() async {
     final bundled = await ExerciseCatalog.loadBundledExercises();
-    final rawCustom =
-        await _store.readCollection(moduleId, _exercisesCollection);
+    final rawCustom = await _store.readCollection(
+      moduleId,
+      _exercisesCollection,
+    );
     final custom = rawCustom.map(Exercise.fromJson).toList();
     final merged = <String, Exercise>{
       for (final ex in bundled) ex.id: ex,
@@ -57,11 +59,8 @@ class OpenGymRepository {
     return list;
   }
 
-  Future<void> saveCustomExercise(Exercise exercise) => _store.upsertRecord(
-        moduleId,
-        _exercisesCollection,
-        exercise.toJson(),
-      );
+  Future<void> saveCustomExercise(Exercise exercise) =>
+      _store.upsertRecord(moduleId, _exercisesCollection, exercise.toJson());
 
   /// Loads saved workout templates, seeding starter routines on first use.
   Future<List<WorkoutTemplate>> loadTemplates() async {
@@ -77,19 +76,15 @@ class OpenGymRepository {
       }
       return starters;
     }
-    return raw.map(WorkoutTemplate.fromJson).toList()
-      ..sort((a, b) {
-        final orderCmp = a.sortOrder.compareTo(b.sortOrder);
-        if (orderCmp != 0) return orderCmp;
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
+    return raw.map(WorkoutTemplate.fromJson).toList()..sort((a, b) {
+      final orderCmp = a.sortOrder.compareTo(b.sortOrder);
+      if (orderCmp != 0) return orderCmp;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
   }
 
-  Future<void> saveTemplate(WorkoutTemplate template) => _store.upsertRecord(
-        moduleId,
-        _templatesCollection,
-        template.toJson(),
-      );
+  Future<void> saveTemplate(WorkoutTemplate template) =>
+      _store.upsertRecord(moduleId, _templatesCollection, template.toJson());
 
   Future<void> deleteTemplate(String id) =>
       _store.deleteRecord(moduleId, _templatesCollection, id);
@@ -102,11 +97,8 @@ class OpenGymRepository {
     return logs;
   }
 
-  Future<void> saveWorkout(WorkoutLog log) => _store.upsertRecord(
-        moduleId,
-        _workoutsCollection,
-        log.toJson(),
-      );
+  Future<void> saveWorkout(WorkoutLog log) =>
+      _store.upsertRecord(moduleId, _workoutsCollection, log.toJson());
 
   Future<void> deleteWorkout(String id) =>
       _store.deleteRecord(moduleId, _workoutsCollection, id);
@@ -117,11 +109,8 @@ class OpenGymRepository {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  Future<void> saveWeighIn(WeighIn weighIn) => _store.upsertRecord(
-        moduleId,
-        _weighInsCollection,
-        weighIn.toJson(),
-      );
+  Future<void> saveWeighIn(WeighIn weighIn) =>
+      _store.upsertRecord(moduleId, _weighInsCollection, weighIn.toJson());
 
   Future<void> deleteWeighIn(String id) =>
       _store.deleteRecord(moduleId, _weighInsCollection, id);
@@ -132,12 +121,8 @@ class OpenGymRepository {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  Future<void> saveMeasurement(BodyMeasurement measurement) =>
-      _store.upsertRecord(
-        moduleId,
-        _measurementsCollection,
-        measurement.toJson(),
-      );
+  Future<void> saveMeasurement(BodyMeasurement measurement) => _store
+      .upsertRecord(moduleId, _measurementsCollection, measurement.toJson());
 
   Future<void> deleteMeasurement(String id) =>
       _store.deleteRecord(moduleId, _measurementsCollection, id);
@@ -148,11 +133,8 @@ class OpenGymRepository {
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
-  Future<void> saveProgramme(Programme programme) => _store.upsertRecord(
-        moduleId,
-        _programmesCollection,
-        programme.toJson(),
-      );
+  Future<void> saveProgramme(Programme programme) =>
+      _store.upsertRecord(moduleId, _programmesCollection, programme.toJson());
 
   Future<void> deleteProgramme(String id) =>
       _store.deleteRecord(moduleId, _programmesCollection, id);
@@ -169,11 +151,8 @@ class OpenGymRepository {
     return OpenGymPreferences.fromJson(raw);
   }
 
-  Future<void> savePreferences(OpenGymPreferences prefs) => _store.upsertRecord(
-        moduleId,
-        _settingsCollection,
-        prefs.toJson(),
-      );
+  Future<void> savePreferences(OpenGymPreferences prefs) =>
+      _store.upsertRecord(moduleId, _settingsCollection, prefs.toJson());
 
   Future<ServerConnectionConfig?> loadServerConnection() async {
     final raw = await _store.readRecord(
@@ -233,16 +212,16 @@ class OpenGymRepository {
   }
 
   Future<List<ProgressPhoto>> loadProgressPhotos() async {
-    final raw = await _store.readCollection(moduleId, _progressPhotosCollection);
+    final raw = await _store.readCollection(
+      moduleId,
+      _progressPhotosCollection,
+    );
     return raw.map(ProgressPhoto.fromJson).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  Future<void> saveProgressPhoto(ProgressPhoto photo) => _store.upsertRecord(
-        moduleId,
-        _progressPhotosCollection,
-        photo.toJson(),
-      );
+  Future<void> saveProgressPhoto(ProgressPhoto photo) =>
+      _store.upsertRecord(moduleId, _progressPhotosCollection, photo.toJson());
 
   Future<void> deleteProgressPhoto(String id) =>
       _store.deleteRecord(moduleId, _progressPhotosCollection, id);
@@ -258,42 +237,34 @@ class OpenGymRepository {
   }
 
   Future<void> saveHealthConnectSettings(HealthConnectSettings settings) =>
-      _store.upsertRecord(
-        moduleId,
-        _settingsCollection,
-        <String, dynamic>{
-          'id': 'health_connect_settings',
-          ...settings.toJson(),
-        },
-      );
+      _store.upsertRecord(moduleId, _settingsCollection, <String, dynamic>{
+        'id': 'health_connect_settings',
+        ...settings.toJson(),
+      });
 
   Future<List<ExternalWorkoutSummary>> loadExternalWorkouts() async {
-    final raw =
-        await _store.readCollection(moduleId, _externalWorkoutsCollection);
+    final raw = await _store.readCollection(
+      moduleId,
+      _externalWorkoutsCollection,
+    );
     return raw.map(ExternalWorkoutSummary.fromJson).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
   }
 
-  Future<void> saveExternalWorkout(ExternalWorkoutSummary workout) =>
-      _store.upsertRecord(
-        moduleId,
-        _externalWorkoutsCollection,
-        workout.toJson(),
-      );
+  Future<void> saveExternalWorkout(ExternalWorkoutSummary workout) => _store
+      .upsertRecord(moduleId, _externalWorkoutsCollection, workout.toJson());
 
   Future<List<DailyHealthMetrics>> loadDailyHealthMetrics() async {
-    final raw =
-        await _store.readCollection(moduleId, _dailyHealthMetricsCollection);
+    final raw = await _store.readCollection(
+      moduleId,
+      _dailyHealthMetricsCollection,
+    );
     return raw.map(DailyHealthMetrics.fromJson).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  Future<void> saveDailyHealthMetrics(DailyHealthMetrics metrics) =>
-      _store.upsertRecord(
-        moduleId,
-        _dailyHealthMetricsCollection,
-        metrics.toJson(),
-      );
+  Future<void> saveDailyHealthMetrics(DailyHealthMetrics metrics) => _store
+      .upsertRecord(moduleId, _dailyHealthMetricsCollection, metrics.toJson());
 
   Future<ActiveWorkoutSnapshot?> loadActiveSession() async {
     final raw = await _store.readRecord(
@@ -309,16 +280,12 @@ class OpenGymRepository {
     }
   }
 
-  Future<void> saveActiveSession(ActiveWorkoutSnapshot snapshot) =>
-      _store.upsertRecord(
-        moduleId,
-        _activeSessionCollection,
-        snapshot.toJson(),
-      );
+  Future<void> saveActiveSession(ActiveWorkoutSnapshot snapshot) => _store
+      .upsertRecord(moduleId, _activeSessionCollection, snapshot.toJson());
 
   Future<void> clearActiveSession() => _store.deleteRecord(
-        moduleId,
-        _activeSessionCollection,
-        ActiveWorkoutSnapshot.recordId,
-      );
+    moduleId,
+    _activeSessionCollection,
+    ActiveWorkoutSnapshot.recordId,
+  );
 }

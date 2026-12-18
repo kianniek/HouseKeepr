@@ -73,7 +73,8 @@ class _StatsScreenState extends State<StatsScreen> {
                   icon: const Icon(Icons.calculate_outlined),
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
-                      builder: (_) => ToolsScreen(controller: widget.controller),
+                      builder: (_) =>
+                          ToolsScreen(controller: widget.controller),
                     ),
                   ),
                 ),
@@ -162,22 +163,23 @@ class _StatsScreenState extends State<StatsScreen> {
     final lifetimeWeightFun = lifetimeVol >= 75000
         ? 'About the weight of a space shuttle orbiter'
         : lifetimeVol >= 15000
-            ? 'About the weight of a school bus'
-            : lifetimeVol >= 5000
-                ? 'About the weight of an adult elephant'
-                : lifetimeVol >= 500
-                    ? 'About the weight of a grand piano'
-                    : 'Every rep adds up';
+        ? 'About the weight of a school bus'
+        : lifetimeVol >= 5000
+        ? 'About the weight of an adult elephant'
+        : lifetimeVol >= 500
+        ? 'About the weight of a grand piano'
+        : 'Every rep adds up';
 
     final cutoff30 = now.subtract(const Duration(days: 30));
     final weighIns = widget.controller.weighIns;
     String weight30dText = '—';
     if (weighIns.length >= 2) {
       final latestW = weighIns.first.weightKg;
-      final older = weighIns.where((w) {
-        final dt = DateTime.tryParse(w.date);
-        return dt != null && !dt.isAfter(cutoff30);
-      }).firstOrNull ??
+      final older =
+          weighIns.where((w) {
+            final dt = DateTime.tryParse(w.date);
+            return dt != null && !dt.isAfter(cutoff30);
+          }).firstOrNull ??
           weighIns.last;
       final diff = latestW - older.weightKg;
       final sign = diff > 0 ? '+' : '';
@@ -207,10 +209,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   ),
                   Expanded(
-                    child: _MiniStat(
-                      label: 'Weight 30d',
-                      value: weight30dText,
-                    ),
+                    child: _MiniStat(label: 'Weight 30d', value: weight30dText),
                   ),
                 ],
               ),
@@ -272,8 +271,9 @@ class _StatsScreenState extends State<StatsScreen> {
                   final reached = streak.longestWeeks >= w;
                   return Chip(
                     visualDensity: VisualDensity.compact,
-                    backgroundColor:
-                        reached ? colorScheme.primaryContainer : null,
+                    backgroundColor: reached
+                        ? colorScheme.primaryContainer
+                        : null,
                     label: Text(
                       '${w}w',
                       style: TextStyle(
@@ -325,7 +325,9 @@ class _StatsScreenState extends State<StatsScreen> {
           ),
         )
       else
-        ...history.take(3).map(
+        ...history
+            .take(3)
+            .map(
               (w) => Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
@@ -369,8 +371,8 @@ class _StatsScreenState extends State<StatsScreen> {
     final avgHr = hrDays.isEmpty
         ? null
         : (hrDays.fold<int>(0, (s, d) => s + d.avgHeartRateBpm!) /
-                hrDays.length)
-            .round();
+                  hrDays.length)
+              .round();
 
     return Card(
       child: Padding(
@@ -403,7 +405,9 @@ class _StatsScreenState extends State<StatsScreen> {
             if (externals.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
               const Divider(),
-              ...externals.take(3).map(
+              ...externals
+                  .take(3)
+                  .map(
                     (ext) => ListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
@@ -443,8 +447,10 @@ class _StatsScreenState extends State<StatsScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text('Body weight ($unit)',
-                      style: theme.textTheme.titleMedium),
+                  Text(
+                    'Body weight ($unit)',
+                    style: theme.textTheme.titleMedium,
+                  ),
                   TextButton(
                     onPressed: () => Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
@@ -521,7 +527,8 @@ class _StatsScreenState extends State<StatsScreen> {
   ) {
     final theme = Theme.of(context);
     final prs = widget.controller.allPersonalRecords;
-    final activeId = _selectedLiftId ?? (prs.isNotEmpty ? prs.first.exerciseId : null);
+    final activeId =
+        _selectedLiftId ?? (prs.isNotEmpty ? prs.first.exerciseId : null);
 
     final points = <double>[];
     String activeName = 'Select an exercise';
@@ -580,10 +587,7 @@ class _StatsScreenState extends State<StatsScreen> {
     ];
   }
 
-  List<Widget> _buildEffort(
-    BuildContext context,
-    List<WorkoutLog> history,
-  ) {
+  List<Widget> _buildEffort(BuildContext context, List<WorkoutLog> history) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -606,7 +610,8 @@ class _StatsScreenState extends State<StatsScreen> {
           if (s.isFailure || (s.rpe != null && s.rpe! >= 9.5)) {
             failureSets++;
           }
-          final effectiveRir = s.rir ?? (s.rpe != null ? (10 - s.rpe!).round() : null);
+          final effectiveRir =
+              s.rir ?? (s.rpe != null ? (10 - s.rpe!).round() : null);
           if (effectiveRir != null) {
             ratedSets++;
             rirSum += effectiveRir;
@@ -686,16 +691,17 @@ class _StatsScreenState extends State<StatsScreen> {
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 10,
-                  children: <String>['RIR 0', 'RIR 1', 'RIR 2', 'RIR 3', 'RIR 4+']
-                      .asMap()
-                      .entries
-                      .map(
-                        (e) => Text(
-                          '${e.value}: ${rirBuckets[e.key]}',
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      )
-                      .toList(),
+                  children:
+                      <String>['RIR 0', 'RIR 1', 'RIR 2', 'RIR 3', 'RIR 4+']
+                          .asMap()
+                          .entries
+                          .map(
+                            (e) => Text(
+                              '${e.value}: ${rirBuckets[e.key]}',
+                              style: theme.textTheme.labelSmall,
+                            ),
+                          )
+                          .toList(),
                 ),
               ],
             ],
@@ -763,7 +769,8 @@ class _StatsScreenState extends State<StatsScreen> {
                 const SizedBox(height: 8),
                 ...history
                     .where(
-                      (w) => w.caloriesKcal != null || w.avgHeartRateBpm != null,
+                      (w) =>
+                          w.caloriesKcal != null || w.avgHeartRateBpm != null,
                     )
                     .take(5)
                     .map(

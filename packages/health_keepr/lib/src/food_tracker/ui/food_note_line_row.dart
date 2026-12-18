@@ -120,16 +120,19 @@ class FoodNoteLineRow extends StatelessWidget {
 
     final log = linkedLog;
     if (log != null) {
-      final isAi = lastEstimate?.source == NutritionEstimateSource.onDeviceLlm ||
+      final isAi =
+          lastEstimate?.source == NutritionEstimateSource.onDeviceLlm ||
           log.estimationSource == NutritionEstimateSource.onDeviceLlm.name;
-      final bgColor =
-          isAi ? colorScheme.primaryContainer : colorScheme.secondaryContainer;
+      final bgColor = isAi
+          ? colorScheme.primaryContainer
+          : colorScheme.secondaryContainer;
       final fgColor = isAi
           ? colorScheme.onPrimaryContainer
           : colorScheme.onSecondaryContainer;
       final kcalText = '~${log.kcal.round()} kcal';
-      final proteinSuffix =
-          log.proteinGrams >= 1 ? ' · ${log.proteinGrams.round()}g P' : '';
+      final proteinSuffix = log.proteinGrams >= 1
+          ? ' · ${log.proteinGrams.round()}g P'
+          : '';
 
       return Material(
         color: bgColor,

@@ -9,9 +9,7 @@ void main() {
 
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('health_keepr_test_');
-    store = LocalHealthDataStore(
-      storagePathProvider: () async => tempDir.path,
-    );
+    store = LocalHealthDataStore(storagePathProvider: () async => tempDir.path);
   });
 
   tearDown(() async {
@@ -29,8 +27,7 @@ void main() {
     expect(store.isInitialized, isTrue);
   });
 
-  test('populates UUID v4, UTC ISO-8601 updatedAt, and isSynced=false',
-      () async {
+  test('populates UUID v4, UTC ISO-8601 updatedAt, and isSynced=false', () async {
     await store.upsertRecord('open_gym', 'exercises', <String, dynamic>{
       'name': 'Bench Press',
     });
@@ -82,20 +79,22 @@ void main() {
     await reopened.close();
   });
 
-  test('clearModuleData only wipes target module and isolates others',
-      () async {
-    await store.upsertRecord('open_gym', 'workouts', <String, dynamic>{
-      'title': 'Leg Day',
-    });
-    await store.upsertRecord('nutrition', 'meals', <String, dynamic>{
-      'title': 'Oatmeal',
-    });
+  test(
+    'clearModuleData only wipes target module and isolates others',
+    () async {
+      await store.upsertRecord('open_gym', 'workouts', <String, dynamic>{
+        'title': 'Leg Day',
+      });
+      await store.upsertRecord('nutrition', 'meals', <String, dynamic>{
+        'title': 'Oatmeal',
+      });
 
-    await store.clearModuleData('open_gym');
+      await store.clearModuleData('open_gym');
 
-    expect(await store.readCollection('open_gym', 'workouts'), isEmpty);
-    final nutritionMeals = await store.readCollection('nutrition', 'meals');
-    expect(nutritionMeals, hasLength(1));
-    expect(nutritionMeals.first['title'], 'Oatmeal');
-  });
+      expect(await store.readCollection('open_gym', 'workouts'), isEmpty);
+      final nutritionMeals = await store.readCollection('nutrition', 'meals');
+      expect(nutritionMeals, hasLength(1));
+      expect(nutritionMeals.first['title'], 'Oatmeal');
+    },
+  );
 }

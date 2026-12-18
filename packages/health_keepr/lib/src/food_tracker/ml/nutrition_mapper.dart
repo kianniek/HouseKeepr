@@ -3,13 +3,7 @@ import '../models/nutrition_food.dart';
 import 'nutrition_catalog.dart';
 
 /// Resolution tier used by [NutritionMapper].
-enum NutritionMatchKind {
-  exact,
-  alias,
-  keyword,
-  category,
-  fallback,
-}
+enum NutritionMatchKind { exact, alias, keyword, category, fallback }
 
 /// Detailed match outcome produced by [NutritionMapper.mapLabelDetailed].
 class NutritionMatch {
@@ -26,10 +20,7 @@ class NutritionMatch {
 
 /// A [FoodPrediction] paired with its resolved [NutritionMatch].
 class MappedFoodPrediction {
-  const MappedFoodPrediction({
-    required this.prediction,
-    required this.match,
-  });
+  const MappedFoodPrediction({required this.prediction, required this.match});
 
   final FoodPrediction prediction;
   final NutritionMatch match;
@@ -110,7 +101,7 @@ class NutritionMapper {
   );
 
   static const List<({String needle, String targetId, String? category})>
-      _categoryRules = <({String needle, String targetId, String? category})>[
+  _categoryRules = <({String needle, String targetId, String? category})>[
     (needle: 'pizza', targetId: 'pizza', category: 'pizza'),
     (needle: 'calzone', targetId: 'calzone', category: 'pizza'),
     (needle: 'flatbread', targetId: 'focaccia', category: 'pizza'),
@@ -273,7 +264,8 @@ class NutritionMapper {
       mainClauseTokens,
       hasVietnameseBun: hasVietnameseBun,
     );
-    final bestCategoryCandidate = mainClauseCategoryCandidate ??
+    final bestCategoryCandidate =
+        mainClauseCategoryCandidate ??
         (hasAccompanimentClause
             ? _findBestCategoryCandidateFromTokens(
                 labelTokens,
@@ -374,58 +366,60 @@ class NutritionMapper {
   }
 
   static List<_IndexedFood> _buildIndex(NutritionCatalog catalog) {
-    return catalog.foods.map((food) {
-      final normName = normalizeNutritionTerm(food.name);
-      final normId = normalizeNutritionTerm(food.id);
-      final aliasEntries = <_TermEntry>[];
-      final phraseEntries = <_PhraseEntry>[];
+    return catalog.foods
+        .map((food) {
+          final normName = normalizeNutritionTerm(food.name);
+          final normId = normalizeNutritionTerm(food.id);
+          final aliasEntries = <_TermEntry>[];
+          final phraseEntries = <_PhraseEntry>[];
 
-      if (normName.isNotEmpty) {
-        phraseEntries.add(
-          _PhraseEntry(
-            raw: food.name,
-            normalized: normName,
-            tokens: _tokenize(normName),
-            priorityBoost: 3,
-          ),
-        );
-      }
+          if (normName.isNotEmpty) {
+            phraseEntries.add(
+              _PhraseEntry(
+                raw: food.name,
+                normalized: normName,
+                tokens: _tokenize(normName),
+                priorityBoost: 3,
+              ),
+            );
+          }
 
-      for (final alias in food.aliases) {
-        final normAlias = normalizeNutritionTerm(alias);
-        if (normAlias.isEmpty) continue;
-        aliasEntries.add(_TermEntry(raw: alias, normalized: normAlias));
-        phraseEntries.add(
-          _PhraseEntry(
-            raw: alias,
-            normalized: normAlias,
-            tokens: _tokenize(normAlias),
-            priorityBoost: 2,
-          ),
-        );
-      }
+          for (final alias in food.aliases) {
+            final normAlias = normalizeNutritionTerm(alias);
+            if (normAlias.isEmpty) continue;
+            aliasEntries.add(_TermEntry(raw: alias, normalized: normAlias));
+            phraseEntries.add(
+              _PhraseEntry(
+                raw: alias,
+                normalized: normAlias,
+                tokens: _tokenize(normAlias),
+                priorityBoost: 2,
+              ),
+            );
+          }
 
-      for (final keyword in food.keywords) {
-        final normKeyword = normalizeNutritionTerm(keyword);
-        if (normKeyword.isEmpty) continue;
-        phraseEntries.add(
-          _PhraseEntry(
-            raw: keyword,
-            normalized: normKeyword,
-            tokens: _tokenize(normKeyword),
-            priorityBoost: 1,
-          ),
-        );
-      }
+          for (final keyword in food.keywords) {
+            final normKeyword = normalizeNutritionTerm(keyword);
+            if (normKeyword.isEmpty) continue;
+            phraseEntries.add(
+              _PhraseEntry(
+                raw: keyword,
+                normalized: normKeyword,
+                tokens: _tokenize(normKeyword),
+                priorityBoost: 1,
+              ),
+            );
+          }
 
-      return _IndexedFood(
-        food: food,
-        normalizedName: normName,
-        normalizedId: normId,
-        aliases: aliasEntries,
-        phrases: phraseEntries,
-      );
-    }).toList(growable: false);
+          return _IndexedFood(
+            food: food,
+            normalizedName: normName,
+            normalizedId: normId,
+            aliases: aliasEntries,
+            phrases: phraseEntries,
+          );
+        })
+        .toList(growable: false);
   }
 
   static List<String> _tokenize(String normalized) {
@@ -446,7 +440,9 @@ class NutritionMapper {
         if (phrase.tokens.isEmpty) continue;
         // Let Tier 4 _categoryRules handle single-token generic category needles.
         if (phrase.tokens.length == 1 &&
-            _categoryNeedleSingles.contains(_singularize(phrase.tokens.single))) {
+            _categoryNeedleSingles.contains(
+              _singularize(phrase.tokens.single),
+            )) {
           continue;
         }
         final span = _findTokenSubsequenceSpan(tokens, phrase.tokens);
@@ -470,7 +466,8 @@ class NutritionMapper {
           continue;
         }
 
-        final score = (phrase.tokens.length * 100) +
+        final score =
+            (phrase.tokens.length * 100) +
             phrase.normalized.length +
             phrase.priorityBoost;
         if (bestKeyword == null || score > bestKeyword.score) {
@@ -490,9 +487,7 @@ class NutritionMapper {
         .toLowerCase()
         .replaceAll(RegExp(r'''[-_/,'’‘"“”().:&+]'''), ' ')
         .split(RegExp(r'\s+'));
-    return rawTokens.any(
-      (token) => token == 'bún' || token == 'bu\u0301n',
-    );
+    return rawTokens.any((token) => token == 'bún' || token == 'bu\u0301n');
   }
 
   static int _findMainClauseEnd(List<String> labelTokens) {
@@ -686,10 +681,7 @@ class _IndexedFood {
 }
 
 class _TermEntry {
-  const _TermEntry({
-    required this.raw,
-    required this.normalized,
-  });
+  const _TermEntry({required this.raw, required this.normalized});
 
   final String raw;
   final String normalized;

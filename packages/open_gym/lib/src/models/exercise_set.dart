@@ -1,37 +1,27 @@
 import 'package:health_keepr/health_keepr.dart';
 
 /// Tracking mode for an exercise entry.
-enum ExerciseMode {
-  reps,
-  time,
-  cardio,
-  distance,
-}
+enum ExerciseMode { reps, time, cardio, distance }
 
 /// Structural type of a set row.
-enum SetType {
-  straight,
-  dropset,
-  restpause,
-  cluster,
-}
+enum SetType { straight, dropset, restpause, cluster }
 
 /// A weight drop inside a drop-set.
 class SetDrop {
   const SetDrop({required this.weight, required this.reps});
 
   factory SetDrop.fromJson(Map<String, dynamic> json) => SetDrop(
-        weight: (json['weight'] as num?)?.toDouble() ?? 0,
-        reps: (json['reps'] as num?)?.toInt() ?? 0,
-      );
+    weight: (json['weight'] as num?)?.toDouble() ?? 0,
+    reps: (json['reps'] as num?)?.toInt() ?? 0,
+  );
 
   final double weight;
   final int reps;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'weight': weight,
-        'reps': reps,
-      };
+    'weight': weight,
+    'reps': reps,
+  };
 }
 
 /// A short-rest mini-set burst inside a rest-pause or cluster set.
@@ -39,17 +29,17 @@ class SetCluster {
   const SetCluster({required this.reps, this.restSeconds = 20});
 
   factory SetCluster.fromJson(Map<String, dynamic> json) => SetCluster(
-        reps: (json['reps'] as num?)?.toInt() ?? 0,
-        restSeconds: (json['restSeconds'] as num?)?.toInt() ?? 20,
-      );
+    reps: (json['reps'] as num?)?.toInt() ?? 0,
+    restSeconds: (json['restSeconds'] as num?)?.toInt() ?? 20,
+  );
 
   final int reps;
   final int restSeconds;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'reps': reps,
-        'restSeconds': restSeconds,
-      };
+    'reps': reps,
+    'restSeconds': restSeconds,
+  };
 }
 
 /// A single logged set within a [WorkoutEntry].
@@ -129,11 +119,15 @@ class ExerciseSet with HealthRecordMetadata {
       speed: (json['speed'] as num?)?.toDouble(),
       incline: (json['incline'] as num?)?.toDouble(),
       setType: parsedType,
-      drops: (json['drops'] as List<dynamic>?)
-              ?.map((e) => SetDrop.fromJson(Map<String, dynamic>.from(e as Map)))
+      drops:
+          (json['drops'] as List<dynamic>?)
+              ?.map(
+                (e) => SetDrop.fromJson(Map<String, dynamic>.from(e as Map)),
+              )
               .toList() ??
           const <SetDrop>[],
-      clusters: (json['clusters'] as List<dynamic>?)
+      clusters:
+          (json['clusters'] as List<dynamic>?)
               ?.map(
                 (e) => SetCluster.fromJson(Map<String, dynamic>.from(e as Map)),
               )
@@ -235,23 +229,22 @@ class ExerciseSet with HealthRecordMetadata {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'weight': weight,
-        'reps': reps,
-        if (durationSeconds != null) 'durationSeconds': durationSeconds,
-        if (distanceMeters != null) 'distanceMeters': distanceMeters,
-        if (speed != null) 'speed': speed,
-        if (incline != null) 'incline': incline,
-        if (setType != SetType.straight) 'setType': setType.name,
-        if (drops.isNotEmpty)
-          'drops': drops.map((d) => d.toJson()).toList(),
-        if (clusters.isNotEmpty)
-          'clusters': clusters.map((c) => c.toJson()).toList(),
-        'isWarmup': isWarmup,
-        'isFailure': isFailure,
-        'isCompleted': isCompleted,
-        if (rpe != null) 'rpe': rpe,
-        if (rir != null) 'rir': rir,
-        if (notes != null) 'notes': notes,
-      };
+    ...metadataToJson(),
+    'weight': weight,
+    'reps': reps,
+    if (durationSeconds != null) 'durationSeconds': durationSeconds,
+    if (distanceMeters != null) 'distanceMeters': distanceMeters,
+    if (speed != null) 'speed': speed,
+    if (incline != null) 'incline': incline,
+    if (setType != SetType.straight) 'setType': setType.name,
+    if (drops.isNotEmpty) 'drops': drops.map((d) => d.toJson()).toList(),
+    if (clusters.isNotEmpty)
+      'clusters': clusters.map((c) => c.toJson()).toList(),
+    'isWarmup': isWarmup,
+    'isFailure': isFailure,
+    'isCompleted': isCompleted,
+    if (rpe != null) 'rpe': rpe,
+    if (rir != null) 'rir': rir,
+    if (notes != null) 'notes': notes,
+  };
 }

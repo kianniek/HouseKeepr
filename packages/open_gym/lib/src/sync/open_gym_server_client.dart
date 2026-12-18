@@ -34,8 +34,8 @@ class ServerCapabilities {
 /// Uses `package:http` so it works identically on Android and Flutter Web.
 class OpenGymServerClient {
   OpenGymServerClient({http.Client? httpClient})
-      : _client = httpClient ?? http.Client(),
-        _ownsClient = httpClient == null;
+    : _client = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -53,8 +53,8 @@ class OpenGymServerClient {
     if (trimmed.isEmpty) return null;
     final withScheme =
         RegExp(r'^https?://', caseSensitive: false).hasMatch(trimmed)
-            ? trimmed
-            : 'https://$trimmed';
+        ? trimmed
+        : 'https://$trimmed';
     final uri = Uri.tryParse(withScheme);
     if (uri == null || uri.host.isEmpty) return null;
     final normalized = uri.toString();
@@ -271,8 +271,9 @@ class OpenGymServerClient {
     if (base == null || !config.isConnected) {
       throw const OpenGymServerException('Not connected to a server');
     }
-    final query =
-        since != null && since.isNotEmpty ? '?since=${Uri.encodeQueryComponent(since)}' : '';
+    final query = since != null && since.isNotEmpty
+        ? '?since=${Uri.encodeQueryComponent(since)}'
+        : '';
     return _send(
       'GET',
       '$base/api/sync$query',

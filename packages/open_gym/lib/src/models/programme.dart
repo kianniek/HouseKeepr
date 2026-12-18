@@ -10,7 +10,8 @@ class ProgrammeWeek {
   });
 
   factory ProgrammeWeek.fromJson(Map<String, dynamic> json) {
-    final rawPcts = json['liftPercentages'] as Map? ?? const <String, dynamic>{};
+    final rawPcts =
+        json['liftPercentages'] as Map? ?? const <String, dynamic>{};
     final parsedPcts = <String, double>{};
     for (final entry in rawPcts.entries) {
       if (entry.value is num) {
@@ -46,11 +47,11 @@ class ProgrammeWeek {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'weekNumber': weekNumber,
-        'isDeload': isDeload,
-        if (targetRpe != null) 'targetRpe': targetRpe,
-        if (liftPercentages.isNotEmpty) 'liftPercentages': liftPercentages,
-      };
+    'weekNumber': weekNumber,
+    'isDeload': isDeload,
+    if (targetRpe != null) 'targetRpe': targetRpe,
+    if (liftPercentages.isNotEmpty) 'liftPercentages': liftPercentages,
+  };
 }
 
 /// A training programme mapping weekdays (1=Mon .. 7=Sun) to
@@ -159,15 +160,15 @@ class Programme with HealthRecordMetadata {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'name': name,
-        'description': description,
-        'weekdayToTemplateId': weekdayToTemplateId
-            .map((k, v) => MapEntry<String, String>(k.toString(), v)),
-        'isActive': isActive,
-        if (weeks.isNotEmpty)
-          'weeks': weeks.map((w) => w.toJson()).toList(),
-        if (currentWeek != 1) 'currentWeek': currentWeek,
-        if (isPaused) 'isPaused': isPaused,
-      };
+    ...metadataToJson(),
+    'name': name,
+    'description': description,
+    'weekdayToTemplateId': weekdayToTemplateId.map(
+      (k, v) => MapEntry<String, String>(k.toString(), v),
+    ),
+    'isActive': isActive,
+    if (weeks.isNotEmpty) 'weeks': weeks.map((w) => w.toJson()).toList(),
+    if (currentWeek != 1) 'currentWeek': currentWeek,
+    if (isPaused) 'isPaused': isPaused,
+  };
 }

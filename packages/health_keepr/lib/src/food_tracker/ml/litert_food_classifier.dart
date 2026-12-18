@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import '../models/food_prediction.dart';
 import 'food_classifier.dart';
 import 'litert_food_classifier_stub.dart'
-    if (dart.library.io) 'litert_food_classifier_io.dart' as impl;
+    if (dart.library.io) 'litert_food_classifier_io.dart'
+    as impl;
 
 /// Default asset configuration for [LiteRtFoodClassifier].
 abstract final class LiteRtFoodClassifierConfig {
@@ -20,11 +21,11 @@ class LiteRtFoodClassifier implements FoodClassifier {
     AssetBundle? bundle,
     int threads = 2,
   }) : _delegate = impl.createLiteRtFoodClassifier(
-          modelAssetPath: modelAssetPath,
-          labelsAssetPath: labelsAssetPath,
-          bundle: bundle,
-          threads: threads,
-        );
+         modelAssetPath: modelAssetPath,
+         labelsAssetPath: labelsAssetPath,
+         bundle: bundle,
+         threads: threads,
+       );
 
   final FoodClassifier _delegate;
 
@@ -35,8 +36,7 @@ class LiteRtFoodClassifier implements FoodClassifier {
   Future<List<FoodPrediction>> classifyImageBytes(
     Uint8List imageBytes, {
     int topK = 5,
-  }) =>
-      _delegate.classifyImageBytes(imageBytes, topK: topK);
+  }) => _delegate.classifyImageBytes(imageBytes, topK: topK);
 
   @override
   Future<void> dispose() => _delegate.dispose();

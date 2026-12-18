@@ -537,13 +537,15 @@ class ExerciseCatalog {
 
   /// Named starter plans for the "Load starter plan" sheet.
   static List<
-      ({
-        String id,
-        String title,
-        String subtitle,
-        List<WorkoutTemplate> templates,
-        Map<int, List<String>> weeklySchedule,
-      })> starterPlans() {
+    ({
+      String id,
+      String title,
+      String subtitle,
+      List<WorkoutTemplate> templates,
+      Map<int, List<String>> weeklySchedule,
+    })
+  >
+  starterPlans() {
     final all = starterTemplates();
     final push = all[0];
     final pull = all[1];
@@ -605,13 +607,15 @@ class ExerciseCatalog {
       ],
     );
 
-    return <({
-      String id,
-      String title,
-      String subtitle,
-      List<WorkoutTemplate> templates,
-      Map<int, List<String>> weeklySchedule,
-    })>[
+    return <
+      ({
+        String id,
+        String title,
+        String subtitle,
+        List<WorkoutTemplate> templates,
+        Map<int, List<String>> weeklySchedule,
+      })
+    >[
       (
         id: 'ppl',
         title: 'Push / Pull / Legs',

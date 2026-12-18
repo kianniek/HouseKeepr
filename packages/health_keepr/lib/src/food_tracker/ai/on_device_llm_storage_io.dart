@@ -76,7 +76,11 @@ class _IoOnDeviceLlmStorageBackend implements OnDeviceLlmStorageBackend {
   }) async {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme.toLowerCase() != 'https') {
-      throw ArgumentError.value(url, 'url', 'Only HTTPS model URLs are allowed');
+      throw ArgumentError.value(
+        url,
+        'url',
+        'Only HTTPS model URLs are allowed',
+      );
     }
     final target = await _resolveFile(fileName);
     final partFile = File('${target.path}.part');

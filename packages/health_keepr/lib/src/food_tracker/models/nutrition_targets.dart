@@ -10,9 +10,10 @@ class NutritionTargets {
     this.carbsGoalGrams = defaultCarbsGoalGrams,
     this.fatGoalGrams = defaultFatGoalGrams,
     this.proteinGoalGrams = defaultProteinGoalGrams,
-  })  : kcalZoneMin = kcalZoneMin ??
-            (dailyKcalGoal > 100.0 ? dailyKcalGoal - 100.0 : dailyKcalGoal),
-        kcalZoneMax = kcalZoneMax ?? (dailyKcalGoal + 100.0);
+  }) : kcalZoneMin =
+           kcalZoneMin ??
+           (dailyKcalGoal > 100.0 ? dailyKcalGoal - 100.0 : dailyKcalGoal),
+       kcalZoneMax = kcalZoneMax ?? (dailyKcalGoal + 100.0);
 
   static const double defaultDailyKcalGoal = 2000.0;
   static const double defaultCarbsGoalGrams = 225.0;
@@ -96,11 +97,11 @@ class NutritionTargets {
 
   @override
   int get hashCode => Object.hash(
-        dailyKcalGoal,
-        kcalZoneMin,
-        kcalZoneMax,
-        carbsGoalGrams,
-        fatGoalGrams,
-        proteinGoalGrams,
-      );
+    dailyKcalGoal,
+    kcalZoneMin,
+    kcalZoneMax,
+    carbsGoalGrams,
+    fatGoalGrams,
+    proteinGoalGrams,
+  );
 }

@@ -8,11 +8,11 @@ import 'food_asset_loader.dart';
 /// Offline searchable catalog of bundled [NutritionFood] profiles.
 class NutritionCatalog {
   NutritionCatalog._(List<NutritionFood> foods)
-      : foods = List<NutritionFood>.unmodifiable(foods),
-        _byId = <String, NutritionFood>{
-          for (final food in foods)
-            if (food.id.isNotEmpty) food.id: food,
-        };
+    : foods = List<NutritionFood>.unmodifiable(foods),
+      _byId = <String, NutritionFood>{
+        for (final food in foods)
+          if (food.id.isNotEmpty) food.id: food,
+      };
 
   static const String defaultAssetPath =
       'assets/nutrition/nutrition_foods.json';
@@ -39,7 +39,9 @@ class NutritionCatalog {
       if (entry is Map<String, dynamic>) {
         parsedFoods.add(NutritionFood.fromJson(entry));
       } else if (entry is Map) {
-        parsedFoods.add(NutritionFood.fromJson(Map<String, dynamic>.from(entry)));
+        parsedFoods.add(
+          NutritionFood.fromJson(Map<String, dynamic>.from(entry)),
+        );
       }
     }
     return NutritionCatalog._(parsedFoods);
@@ -78,26 +80,23 @@ class NutritionCatalog {
     final unique = <String>{
       for (final food in foods)
         if (food.category.isNotEmpty) food.category,
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     return List<String>.unmodifiable(unique);
   }
 
   /// Searches foods offline by [query] and optional [category] filter.
-  List<NutritionFood> search(
-    String query, {
-    String? category,
-    int limit = 50,
-  }) {
+  List<NutritionFood> search(String query, {String? category, int limit = 50}) {
     if (limit <= 0) return const <NutritionFood>[];
 
     final normalizedCategory = category?.trim().toLowerCase();
-    final filteredByCategory = (normalizedCategory == null ||
-            normalizedCategory.isEmpty)
+    final filteredByCategory =
+        (normalizedCategory == null || normalizedCategory.isEmpty)
         ? foods
         : foods
-            .where((food) => food.category.toLowerCase() == normalizedCategory)
-            .toList();
+              .where(
+                (food) => food.category.toLowerCase() == normalizedCategory,
+              )
+              .toList();
 
     final normalizedQuery = normalizeNutritionTerm(query);
     if (normalizedQuery.isEmpty) {
@@ -106,7 +105,10 @@ class NutritionCatalog {
       return List<NutritionFood>.unmodifiable(sorted.take(limit));
     }
 
-    final queryTokens = normalizedQuery.split(' ').where((t) => t.isNotEmpty).toList();
+    final queryTokens = normalizedQuery
+        .split(' ')
+        .where((t) => t.isNotEmpty)
+        .toList();
     final scored = <({NutritionFood food, int score})>[];
 
     for (final food in filteredByCategory) {
@@ -151,7 +153,8 @@ class NutritionCatalog {
     }
 
     final normCategory = normalizeNutritionTerm(food.category);
-    if (normCategory == normalizedQuery || normCategory.contains(normalizedQuery)) {
+    if (normCategory == normalizedQuery ||
+        normCategory.contains(normalizedQuery)) {
       return 300;
     }
 

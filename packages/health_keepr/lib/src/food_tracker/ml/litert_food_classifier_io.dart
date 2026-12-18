@@ -59,17 +59,17 @@ class _IoLiteRtFoodClassifier implements FoodClassifier {
     if (_isolateInterpreter != null) {
       return Future<void>.value();
     }
-    return _initFuture ??= _initialize().catchError((Object error, StackTrace stack) {
+    return _initFuture ??= _initialize().catchError((
+      Object error,
+      StackTrace stack,
+    ) {
       _initFuture = null;
       Error.throwWithStackTrace(error, stack);
     });
   }
 
   Future<void> _initialize() async {
-    final modelBytes = await loadFoodAssetBytes(
-      modelAssetPath,
-      bundle: bundle,
-    );
+    final modelBytes = await loadFoodAssetBytes(modelAssetPath, bundle: bundle);
     final rawLabels = await loadFoodAssetString(
       labelsAssetPath,
       bundle: bundle,
@@ -86,9 +86,7 @@ class _IoLiteRtFoodClassifier implements FoodClassifier {
       final outputTensor = interpreter.getOutputTensor(0);
 
       final inputShape = inputTensor.shape;
-      if (inputShape.length == 4 &&
-          inputShape[1] > 0 &&
-          inputShape[2] > 0) {
+      if (inputShape.length == 4 && inputShape[1] > 0 && inputShape[2] > 0) {
         _inputHeight = inputShape[1];
         _inputWidth = inputShape[2];
       }
@@ -101,8 +99,7 @@ class _IoLiteRtFoodClassifier implements FoodClassifier {
       }
 
       final quantParams = outputTensor.params;
-      _outputScale =
-          quantParams.scale > 0 ? quantParams.scale : (1.0 / 256.0);
+      _outputScale = quantParams.scale > 0 ? quantParams.scale : (1.0 / 256.0);
       _outputZeroPoint = quantParams.zeroPoint;
 
       final isolateInterpreter = await IsolateInterpreter.create(
@@ -152,12 +149,16 @@ class _IoLiteRtFoodClassifier implements FoodClassifier {
       if (_disposed) {
         throw StateError('LiteRtFoodClassifier has already been disposed.');
       }
-      final input = rgbBytes.reshape<int>(
-        <int>[1, _inputHeight, _inputWidth, 3],
-      );
-      final output = List<int>.filled(_numClasses, 0).reshape<int>(
-        <int>[1, _numClasses],
-      );
+      final input = rgbBytes.reshape<int>(<int>[
+        1,
+        _inputHeight,
+        _inputWidth,
+        3,
+      ]);
+      final output = List<int>.filled(
+        _numClasses,
+        0,
+      ).reshape<int>(<int>[1, _numClasses]);
 
       await isolateInterpreter.run(input, output);
       final rawScores = (output[0] as List<dynamic>).cast<int>();

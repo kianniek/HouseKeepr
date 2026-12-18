@@ -21,10 +21,8 @@ Future<void> showExerciseMenuSheet(
     showDragHandle: true,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetCtx) => _ExerciseMenuSheetBody(
-      controller: controller,
-      entryIndex: entryIndex,
-    ),
+    builder: (sheetCtx) =>
+        _ExerciseMenuSheetBody(controller: controller, entryIndex: entryIndex),
   );
 }
 
@@ -68,9 +66,11 @@ class _ExerciseMenuSheetBodyState extends State<_ExerciseMenuSheetBody> {
         final prefs = widget.controller.preferences;
         final isFirst = widget.entryIndex == 0;
         final isLast = widget.entryIndex >= workout.entries.length - 1;
-        final hasNextSuperset = !isLast &&
+        final hasNextSuperset =
+            !isLast &&
             entry.supersetId != null &&
-            entry.supersetId == workout.entries[widget.entryIndex + 1].supersetId;
+            entry.supersetId ==
+                workout.entries[widget.entryIndex + 1].supersetId;
         final restIsDefault = entry.restSeconds == prefs.defaultRestSeconds;
         final restSubtitle = restIsDefault
             ? 'Default (${formatRestLabel(entry.restSeconds)})'
@@ -213,7 +213,9 @@ class _ExerciseMenuSheetBodyState extends State<_ExerciseMenuSheetBody> {
                       ListTile(
                         leading: const Icon(Icons.tune_outlined),
                         title: const Text('Exercise settings'),
-                        subtitle: Text(_progressionLabel(entry.progressionMode)),
+                        subtitle: Text(
+                          _progressionLabel(entry.progressionMode),
+                        ),
                         onTap: () async {
                           final navCtx = Navigator.of(context).context;
                           Navigator.of(context).pop();
@@ -427,8 +429,8 @@ Future<void> _showEntryNoteSheet(
                 Text(
                   '${entry.exerciseName} note',
                   style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 FilledButton(
                   onPressed: () {
@@ -516,9 +518,8 @@ Future<void> _showEntryRestTimerSheet(
                               setSheetState(() => selectedMin = idx),
                           childDelegate: ListWheelChildBuilderDelegate(
                             childCount: 11,
-                            builder: (_, idx) => Center(
-                              child: Text('$idx min'),
-                            ),
+                            builder: (_, idx) =>
+                                Center(child: Text('$idx min')),
                           ),
                         ),
                       ),
@@ -531,9 +532,8 @@ Future<void> _showEntryRestTimerSheet(
                               setSheetState(() => selectedSec = idx * 5),
                           childDelegate: ListWheelChildBuilderDelegate(
                             childCount: 12,
-                            builder: (_, idx) => Center(
-                              child: Text('${idx * 5} sec'),
-                            ),
+                            builder: (_, idx) =>
+                                Center(child: Text('${idx * 5} sec')),
                           ),
                         ),
                       ),
@@ -633,9 +633,9 @@ Future<void> _showEntryProgressionSheet(
         children: <Widget>[
           Text(
             'Exercise settings',
-            style: Theme.of(sheetCtx).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              sheetCtx,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           ...ProgressionService.policies.map(
@@ -718,24 +718,24 @@ Future<void> _showHowToDoItSheet(
               )
             else
               ...instructions.asMap().entries.map(
-                    (step) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          CircleAvatar(
-                            radius: 12,
-                            child: Text(
-                              '${step.key + 1}',
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(child: Text(step.value)),
-                        ],
+                (step) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      CircleAvatar(
+                        radius: 12,
+                        child: Text(
+                          '${step.key + 1}',
+                          style: theme.textTheme.labelSmall,
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(step.value)),
+                    ],
                   ),
+                ),
+              ),
           ],
         ),
       );

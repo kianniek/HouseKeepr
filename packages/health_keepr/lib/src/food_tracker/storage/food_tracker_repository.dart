@@ -21,8 +21,7 @@ class FoodTrackerRepository {
   static const String settingsCollection = 'settings';
   static const String dailyGoalRecordId = 'daily_goal';
   static const String favoriteFoodIdsRecordId = 'favorite_food_ids';
-  static const String healthConnectSettingsRecordId =
-      'health_connect_settings';
+  static const String healthConnectSettingsRecordId = 'health_connect_settings';
   static const String dismissedHcIdsRecordId = 'dismissed_health_connect_ids';
   static const String foodReminderSettingsRecordId = 'food_reminder_settings';
   static const double defaultDailyKcalGoal = 2000.0;
@@ -31,11 +30,7 @@ class FoodTrackerRepository {
 
   /// Inserts or updates a [MealLog] record.
   Future<void> saveMealLog(MealLog log) {
-    return _store.upsertRecord(
-      moduleId,
-      mealLogsCollection,
-      log.toJson(),
-    );
+    return _store.upsertRecord(moduleId, mealLogsCollection, log.toJson());
   }
 
   /// Loads all persisted [MealLog] records sorted newest-first by [MealLog.loggedAt].
@@ -122,16 +117,12 @@ class FoodTrackerRepository {
       kcalZoneMin: zoneMin,
       kcalZoneMax: zoneMax,
     );
-    return _store.upsertRecord(
-      moduleId,
-      settingsCollection,
-      <String, dynamic>{
-        'id': dailyGoalRecordId,
-        ...normalized.toJson(),
-        'updatedAt': HealthRecordMetadata.nowUtcIso(),
-        'isSynced': false,
-      },
-    );
+    return _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      'id': dailyGoalRecordId,
+      ...normalized.toJson(),
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
   }
 
   /// Loads [NutritionTargets] from `'settings'` (`'daily_goal'`).
@@ -154,17 +145,13 @@ class FoodTrackerRepository {
       settingsCollection,
       healthConnectSettingsRecordId,
     );
-    await _store.upsertRecord(
-      moduleId,
-      settingsCollection,
-      <String, dynamic>{
-        ...?existing,
-        'id': healthConnectSettingsRecordId,
-        'enabled': enabled,
-        'updatedAt': HealthRecordMetadata.nowUtcIso(),
-        'isSynced': false,
-      },
-    );
+    await _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      ...?existing,
+      'id': healthConnectSettingsRecordId,
+      'enabled': enabled,
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
   }
 
   /// Loads whether Health Connect nutrition sync is enabled (defaults to `false`).
@@ -185,17 +172,13 @@ class FoodTrackerRepository {
       settingsCollection,
       healthConnectSettingsRecordId,
     );
-    await _store.upsertRecord(
-      moduleId,
-      settingsCollection,
-      <String, dynamic>{
-        ...?existing,
-        'id': healthConnectSettingsRecordId,
-        'adjustGoalWithActiveCalories': adjust,
-        'updatedAt': HealthRecordMetadata.nowUtcIso(),
-        'isSynced': false,
-      },
-    );
+    await _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      ...?existing,
+      'id': healthConnectSettingsRecordId,
+      'adjustGoalWithActiveCalories': adjust,
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
   }
 
   /// Loads whether active burned calories are added to the daily goal (defaults to `false`).
@@ -255,10 +238,7 @@ class FoodTrackerRepository {
     );
     final rawIds = raw?['ids'];
     if (rawIds is! List) return const <String>{};
-    return rawIds
-        .map((e) => e.toString())
-        .where((id) => id.isNotEmpty)
-        .toSet();
+    return rawIds.map((e) => e.toString()).where((id) => id.isNotEmpty).toSet();
   }
 
   /// Marks [hcId] as dismissed so it is not re-imported on future syncs.
@@ -266,16 +246,12 @@ class FoodTrackerRepository {
     if (hcId.trim().isEmpty) return;
     final current = (await loadDismissedHealthConnectIds()).toSet();
     if (!current.add(hcId)) return;
-    await _store.upsertRecord(
-      moduleId,
-      settingsCollection,
-      <String, dynamic>{
-        'id': dismissedHcIdsRecordId,
-        'ids': current.toList(growable: false),
-        'updatedAt': HealthRecordMetadata.nowUtcIso(),
-        'isSynced': false,
-      },
-    );
+    await _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      'id': dismissedHcIdsRecordId,
+      'ids': current.toList(growable: false),
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
   }
 
   /// Removes [hcId] from the dismissed Health Connect IDs set (e.g. on Undo).
@@ -283,16 +259,12 @@ class FoodTrackerRepository {
     if (hcId.trim().isEmpty) return;
     final current = (await loadDismissedHealthConnectIds()).toSet();
     if (!current.remove(hcId)) return;
-    await _store.upsertRecord(
-      moduleId,
-      settingsCollection,
-      <String, dynamic>{
-        'id': dismissedHcIdsRecordId,
-        'ids': current.toList(growable: false),
-        'updatedAt': HealthRecordMetadata.nowUtcIso(),
-        'isSynced': false,
-      },
-    );
+    await _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      'id': dismissedHcIdsRecordId,
+      'ids': current.toList(growable: false),
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
   }
 
   Future<void> _importChain = Future<void>.value();
@@ -302,7 +274,9 @@ class FoodTrackerRepository {
   /// skipping dismissed IDs. Returns the count imported.
   Future<int> importExternalMealLogs(List<MealLog> externalLogs) {
     if (externalLogs.isEmpty) return Future<int>.value(0);
-    final run = _importChain.then((_) => _importExternalMealLogsImpl(externalLogs));
+    final run = _importChain.then(
+      (_) => _importExternalMealLogsImpl(externalLogs),
+    );
     _importChain = run.then((_) {}, onError: (_) {});
     return run;
   }
@@ -328,8 +302,9 @@ class FoodTrackerRepository {
           dismissedIds.contains(hcId)) {
         continue;
       }
-      final normalized =
-          log.id == deterministicId ? log : log.copyWith(id: deterministicId);
+      final normalized = log.id == deterministicId
+          ? log
+          : log.copyWith(id: deterministicId);
       knownHcIds.add(hcId);
       knownLocalIds.add(normalized.id);
       await saveMealLog(normalized);
@@ -356,16 +331,12 @@ class FoodTrackerRepository {
 
   /// Persists [FoodReminderSettings] in `'settings'` (`'food_reminder_settings'`).
   Future<void> saveFoodReminderSettings(FoodReminderSettings settings) {
-    return _store.upsertRecord(
-      moduleId,
-      settingsCollection,
-      <String, dynamic>{
-        'id': foodReminderSettingsRecordId,
-        ...settings.toJson(),
-        'updatedAt': HealthRecordMetadata.nowUtcIso(),
-        'isSynced': false,
-      },
-    );
+    return _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      'id': foodReminderSettingsRecordId,
+      ...settings.toJson(),
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
   }
 
   /// Loads [FoodReminderSettings], defaulting to [FoodReminderSettings()] if unset.
@@ -409,16 +380,12 @@ class FoodTrackerRepository {
   /// Persists the list of favorite food IDs.
   Future<void> saveFavoriteFoodIds(List<String> ids) {
     final deduplicated = ids.where((id) => id.isNotEmpty).toSet().toList();
-    return _store.upsertRecord(
-      moduleId,
-      settingsCollection,
-      <String, dynamic>{
-        'id': favoriteFoodIdsRecordId,
-        'ids': deduplicated,
-        'updatedAt': HealthRecordMetadata.nowUtcIso(),
-        'isSynced': false,
-      },
-    );
+    return _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      'id': favoriteFoodIdsRecordId,
+      'ids': deduplicated,
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
   }
 
   /// Loads the persisted list of favorite food IDs.

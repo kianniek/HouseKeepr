@@ -16,10 +16,10 @@ class OpenGymLiveNextSet {
   final int restSeconds;
 
   Map<String, dynamic> toMap() => <String, dynamic>{
-        'exerciseName': exerciseName,
-        'setSummary': setSummary,
-        'restSeconds': restSeconds,
-      };
+    'exerciseName': exerciseName,
+    'setSummary': setSummary,
+    'restSeconds': restSeconds,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -69,21 +69,21 @@ class OpenGymLiveWorkoutPayload {
   final int accentColor;
 
   Map<String, dynamic> toMap() => <String, dynamic>{
-        'workoutTitle': workoutTitle,
-        'exerciseName': exerciseName,
-        'setSummary': setSummary,
-        'completedSets': completedSets,
-        'totalSets': totalSets,
-        'workoutStartedAtMs': workoutStartedAtMs,
-        'elapsedSecondsAtUpdate': elapsedSecondsAtUpdate,
-        'isPaused': isPaused,
-        'pausedAtMs': pausedAtMs,
-        'restEndsAtMs': restEndsAtMs,
-        'restTotalSeconds': restTotalSeconds,
-        'hasNextIncompleteSet': hasNextIncompleteSet,
-        'nextSetsQueue': nextSetsQueue.map((e) => e.toMap()).toList(),
-        'accentColor': accentColor,
-      };
+    'workoutTitle': workoutTitle,
+    'exerciseName': exerciseName,
+    'setSummary': setSummary,
+    'completedSets': completedSets,
+    'totalSets': totalSets,
+    'workoutStartedAtMs': workoutStartedAtMs,
+    'elapsedSecondsAtUpdate': elapsedSecondsAtUpdate,
+    'isPaused': isPaused,
+    'pausedAtMs': pausedAtMs,
+    'restEndsAtMs': restEndsAtMs,
+    'restTotalSeconds': restTotalSeconds,
+    'hasNextIncompleteSet': hasNextIncompleteSet,
+    'nextSetsQueue': nextSetsQueue.map((e) => e.toMap()).toList(),
+    'accentColor': accentColor,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -106,20 +106,20 @@ class OpenGymLiveWorkoutPayload {
 
   @override
   int get hashCode => Object.hash(
-        workoutTitle,
-        exerciseName,
-        setSummary,
-        completedSets,
-        totalSets,
-        workoutStartedAtMs,
-        isPaused,
-        pausedAtMs,
-        restEndsAtMs,
-        restTotalSeconds,
-        hasNextIncompleteSet,
-        accentColor,
-        Object.hashAll(nextSetsQueue),
-      );
+    workoutTitle,
+    exerciseName,
+    setSummary,
+    completedSets,
+    totalSets,
+    workoutStartedAtMs,
+    isPaused,
+    pausedAtMs,
+    restEndsAtMs,
+    restTotalSeconds,
+    hasNextIncompleteSet,
+    accentColor,
+    Object.hashAll(nextSetsQueue),
+  );
 }
 
 enum OpenGymLiveActionType {
@@ -182,10 +182,10 @@ class OpenGymLiveUpdateStatus {
 
   @override
   int get hashCode => Object.hash(
-        isSupported,
-        canPostPromotedNotifications,
-        notificationsEnabled,
-      );
+    isSupported,
+    canPostPromotedNotifications,
+    notificationsEnabled,
+  );
 }
 
 /// Bridges OpenGym workout state and notification button actions to Android's
@@ -194,8 +194,8 @@ class OpenGymLiveNotificationService {
   OpenGymLiveNotificationService({
     MethodChannel? channel,
     EventChannel? eventChannel,
-  })  : _channel = channel ?? const MethodChannel(_channelName),
-        _eventChannel = eventChannel ?? const EventChannel(_eventChannelName);
+  }) : _channel = channel ?? const MethodChannel(_channelName),
+       _eventChannel = eventChannel ?? const EventChannel(_eventChannelName);
 
   static const String _channelName = 'housekeepr/opengym_live';
   static const String _eventChannelName = 'housekeepr/opengym_live_events';

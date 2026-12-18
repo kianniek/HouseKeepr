@@ -114,11 +114,10 @@ class OpenGymLauncher {
   static void Function({
     required bool autoStartNextWorkout,
     bool openActiveWorkout,
-  })? _activeDeepLinkHandler;
-  static Future<bool> Function({
-    bool force,
-    Duration minInterval,
-  })? _activeSyncHandler;
+  })?
+  _activeDeepLinkHandler;
+  static Future<bool> Function({bool force, Duration minInterval})?
+  _activeSyncHandler;
   static WorkoutNotificationScheduler? _defaultNotificationScheduler;
 
   /// Whether the `open_gym` deferred library has been loaded in this session.
@@ -129,20 +128,15 @@ class OpenGymLauncher {
 
   /// Registers the active `OpenGymRoot` deep-link handler while mounted.
   static void registerActiveSession(
-    void Function({
-      required bool autoStartNextWorkout,
-      bool openActiveWorkout,
-    })? handler,
+    void Function({required bool autoStartNextWorkout, bool openActiveWorkout})?
+    handler,
   ) {
     _activeDeepLinkHandler = handler;
   }
 
   /// Registers the active `OpenGymRoot` Health Connect sync handler while mounted.
   static void registerActiveSyncHandler(
-    Future<bool> Function({
-      bool force,
-      Duration minInterval,
-    })? handler,
+    Future<bool> Function({bool force, Duration minInterval})? handler,
   ) {
     _activeSyncHandler = handler;
   }
@@ -292,8 +286,8 @@ class OpenGymLauncher {
 
       try {
         debugPrint('OpenGymLauncher: calling openGym.loadLibrary()');
-        final loaderFuture =
-            _loadingFuture ??= (libraryLoader ?? () => openGym.loadLibrary())();
+        final loaderFuture = _loadingFuture ??=
+            (libraryLoader ?? () => openGym.loadLibrary())();
         try {
           await loaderFuture;
         } finally {

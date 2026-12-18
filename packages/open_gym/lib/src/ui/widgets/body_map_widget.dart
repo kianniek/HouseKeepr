@@ -287,7 +287,10 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
                   const Spacer(),
                   SegmentedButton<String>(
                     segments: const <ButtonSegment<String>>[
-                      ButtonSegment<String>(value: 'front', label: Text('Front')),
+                      ButtonSegment<String>(
+                        value: 'front',
+                        label: Text('Front'),
+                      ),
                       ButtonSegment<String>(value: 'back', label: Text('Back')),
                     ],
                     selected: <String>{_side},
@@ -302,7 +305,10 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
                 if (!widget.showHeader)
                   SegmentedButton<String>(
                     segments: const <ButtonSegment<String>>[
-                      ButtonSegment<String>(value: 'front', label: Text('Front')),
+                      ButtonSegment<String>(
+                        value: 'front',
+                        label: Text('Front'),
+                      ),
                       ButtonSegment<String>(value: 'back', label: Text('Back')),
                     ],
                     selected: <String>{_side},
@@ -312,9 +318,8 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
                 ChoiceChip(
                   label: Text(_sex == 'male' ? 'Male' : 'Female'),
                   selected: true,
-                  onSelected: (_) => setState(
-                    () => _sex = _sex == 'male' ? 'female' : 'male',
-                  ),
+                  onSelected: (_) =>
+                      setState(() => _sex = _sex == 'male' ? 'female' : 'male'),
                 ),
               ],
             ),
@@ -390,9 +395,9 @@ class _BodyMapPainter extends CustomPainter {
 
       final activeStroke = isSelected
           ? (Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.0 / scale
-            ..color = heatColor)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3.0 / scale
+              ..color = heatColor)
           : strokePaint;
 
       for (final path in entry.value) {

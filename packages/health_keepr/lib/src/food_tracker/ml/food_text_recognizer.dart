@@ -10,9 +10,8 @@ abstract class FoodTextRecognizer {
 ///
 /// Degrades gracefully when no native OCR plugin/recognizer is available.
 class MethodChannelFoodTextRecognizer implements FoodTextRecognizer {
-  MethodChannelFoodTextRecognizer({
-    MethodChannel? channel,
-  }) : _channel = channel ?? const MethodChannel('housekeepr/food_ocr');
+  MethodChannelFoodTextRecognizer({MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel('housekeepr/food_ocr');
 
   final MethodChannel _channel;
 

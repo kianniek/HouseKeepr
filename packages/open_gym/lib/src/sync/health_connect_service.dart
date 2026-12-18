@@ -80,9 +80,8 @@ abstract class HealthConnectGateway {
 
 /// Default [HealthConnectGateway] backed by the `housekeepr/health_connect` channel.
 class MethodChannelHealthConnectGateway implements HealthConnectGateway {
-  MethodChannelHealthConnectGateway({
-    MethodChannel? channel,
-  }) : _channel = channel ?? const MethodChannel('housekeepr/health_connect');
+  MethodChannelHealthConnectGateway({MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel('housekeepr/health_connect');
 
   final MethodChannel _channel;
 
@@ -92,7 +91,8 @@ class MethodChannelHealthConnectGateway implements HealthConnectGateway {
       final raw = await _channel.invokeMethod<String>('getSdkStatus');
       return switch (raw) {
         'available' => HealthConnectSdkStatus.available,
-        'providerUpdateRequired' => HealthConnectSdkStatus.providerUpdateRequired,
+        'providerUpdateRequired' =>
+          HealthConnectSdkStatus.providerUpdateRequired,
         _ => HealthConnectSdkStatus.unavailable,
       };
     } on MissingPluginException {
@@ -149,16 +149,14 @@ class MethodChannelHealthConnectGateway implements HealthConnectGateway {
     required String endIso,
     String? notes,
   }) async {
-    return _channel.invokeMethod<String>(
-      'writeExerciseSession',
-      <String, dynamic>{
-        'id': id,
-        'title': title,
-        'startIso': startIso,
-        'endIso': endIso,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
-      },
-    );
+    return _channel
+        .invokeMethod<String>('writeExerciseSession', <String, dynamic>{
+          'id': id,
+          'title': title,
+          'startIso': startIso,
+          'endIso': endIso,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        });
   }
 
   @override
@@ -167,14 +165,11 @@ class MethodChannelHealthConnectGateway implements HealthConnectGateway {
     required double weightKg,
     required String timeIso,
   }) async {
-    return _channel.invokeMethod<String>(
-      'writeWeight',
-      <String, dynamic>{
-        'id': id,
-        'weightKg': weightKg,
-        'timeIso': timeIso,
-      },
-    );
+    return _channel.invokeMethod<String>('writeWeight', <String, dynamic>{
+      'id': id,
+      'weightKg': weightKg,
+      'timeIso': timeIso,
+    });
   }
 
   @override
@@ -183,14 +178,11 @@ class MethodChannelHealthConnectGateway implements HealthConnectGateway {
     required double percentage,
     required String timeIso,
   }) async {
-    return _channel.invokeMethod<String>(
-      'writeBodyFat',
-      <String, dynamic>{
-        'id': id,
-        'percentage': percentage,
-        'timeIso': timeIso,
-      },
-    );
+    return _channel.invokeMethod<String>('writeBodyFat', <String, dynamic>{
+      'id': id,
+      'percentage': percentage,
+      'timeIso': timeIso,
+    });
   }
 
   @override
@@ -200,10 +192,7 @@ class MethodChannelHealthConnectGateway implements HealthConnectGateway {
   }) async {
     final map = await _channel.invokeMapMethod<dynamic, dynamic>(
       'readRecords',
-      <String, dynamic>{
-        'startIso': startIso,
-        'endIso': endIso,
-      },
+      <String, dynamic>{'startIso': startIso, 'endIso': endIso},
     );
     if (map == null) return const HealthConnectRawData();
     return HealthConnectRawData.fromMap(map);
@@ -229,9 +218,8 @@ class MethodChannelHealthConnectGateway implements HealthConnectGateway {
 
 /// High-level Health Connect sync & mapping service for OpenGym.
 class HealthConnectService {
-  HealthConnectService({
-    HealthConnectGateway? gateway,
-  }) : _gateway = gateway ?? MethodChannelHealthConnectGateway();
+  HealthConnectService({HealthConnectGateway? gateway})
+    : _gateway = gateway ?? MethodChannelHealthConnectGateway();
 
   final HealthConnectGateway _gateway;
 
@@ -293,7 +281,8 @@ class HealthConnectService {
   }
 
   Future<String?> writeWeighIn(WeighIn weighIn) async {
-    final parsedDate = DateTime.tryParse('${weighIn.date}T12:00:00Z') ??
+    final parsedDate =
+        DateTime.tryParse('${weighIn.date}T12:00:00Z') ??
         DateTime.now().toUtc();
     return _gateway.writeWeight(
       id: weighIn.id,
@@ -305,7 +294,8 @@ class HealthConnectService {
   Future<String?> writeBodyFat(BodyMeasurement measurement) async {
     final pct = measurement.bodyFatPct;
     if (pct == null) return null;
-    final parsedDate = DateTime.tryParse('${measurement.date}T12:00:00Z') ??
+    final parsedDate =
+        DateTime.tryParse('${measurement.date}T12:00:00Z') ??
         DateTime.now().toUtc();
     return _gateway.writeBodyFat(
       id: measurement.id,
@@ -455,11 +445,7 @@ class HealthConnectService {
 
   /// Computes calories and heart rate stats overlapping `[start, end]`.
   ({double? caloriesKcal, int? avgHeartRateBpm, int? maxHeartRateBpm})
-      computeWindowMetrics(
-    HealthConnectRawData raw,
-    DateTime start,
-    DateTime end,
-  ) {
+  computeWindowMetrics(HealthConnectRawData raw, DateTime start, DateTime end) {
     double kcalSum = 0;
     for (final item in raw.activeCalories) {
       final s = DateTime.tryParse((item['startIso'] as String?) ?? '');

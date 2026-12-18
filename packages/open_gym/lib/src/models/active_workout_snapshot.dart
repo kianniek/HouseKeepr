@@ -41,7 +41,8 @@ class ActiveWorkoutSnapshot {
       final rawList = entry.value as List<dynamic>? ?? const [];
       final kinds = rawList
           .map(
-            (name) => RecordKind.values.where((k) => k.name == name).firstOrNull,
+            (name) =>
+                RecordKind.values.where((k) => k.name == name).firstOrNull,
           )
           .whereType<RecordKind>()
           .toList();
@@ -54,7 +55,8 @@ class ActiveWorkoutSnapshot {
       workout: WorkoutLog.fromJson(
         Map<String, dynamic>.from(json['workout'] as Map),
       ),
-      workoutStartedAt: (json['workoutStartedAt'] as String?) ??
+      workoutStartedAt:
+          (json['workoutStartedAt'] as String?) ??
           HealthRecordMetadata.nowUtcIso(),
       pausedAt: json['pausedAt'] as String?,
       accumulatedPausedMs: (json['accumulatedPausedMs'] as num?)?.toInt() ?? 0,
@@ -71,20 +73,20 @@ class ActiveWorkoutSnapshot {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': recordId,
-        'workout': workout.toJson(),
-        'workoutStartedAt': workoutStartedAt,
-        if (pausedAt != null) 'pausedAt': pausedAt,
-        'accumulatedPausedMs': accumulatedPausedMs,
-        'isPaused': isPaused,
-        if (restEndsAt != null) 'restEndsAt': restEndsAt,
-        'restTotalSeconds': restTotalSeconds,
-        'sessionPrs': <String, List<String>>{
-          for (final entry in sessionPrs.entries)
-            entry.key: entry.value.map((k) => k.name).toList(),
-        },
-        'selectedEntryIndex': selectedEntryIndex,
-        'isInActiveWorkoutScreen': isInActiveWorkoutScreen,
-        'updatedAt': updatedAt,
-      };
+    'id': recordId,
+    'workout': workout.toJson(),
+    'workoutStartedAt': workoutStartedAt,
+    if (pausedAt != null) 'pausedAt': pausedAt,
+    'accumulatedPausedMs': accumulatedPausedMs,
+    'isPaused': isPaused,
+    if (restEndsAt != null) 'restEndsAt': restEndsAt,
+    'restTotalSeconds': restTotalSeconds,
+    'sessionPrs': <String, List<String>>{
+      for (final entry in sessionPrs.entries)
+        entry.key: entry.value.map((k) => k.name).toList(),
+    },
+    'selectedEntryIndex': selectedEntryIndex,
+    'isInActiveWorkoutScreen': isInActiveWorkoutScreen,
+    'updatedAt': updatedAt,
+  };
 }

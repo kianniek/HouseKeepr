@@ -74,8 +74,8 @@ class MealLog with HealthRecordMetadata {
   }) {
     final grams =
         (servingGrams != null && servingGrams.isFinite && servingGrams > 0)
-            ? servingGrams
-            : food.defaultServingGrams;
+        ? servingGrams
+        : food.defaultServingGrams;
     final macros = food.macrosForGrams(grams);
     return MealLog.create(
       foodName: food.name,
@@ -129,8 +129,9 @@ class MealLog with HealthRecordMetadata {
           ? rawSourcePackage
           : null,
       rawNoteText: rawNoteText is String ? rawNoteText : null,
-      estimationSource:
-          rawEstimationSource is String ? rawEstimationSource : null,
+      estimationSource: rawEstimationSource is String
+          ? rawEstimationSource
+          : null,
       updatedAt: updatedAt,
       isSynced: rawIsSynced is bool ? rawIsSynced : false,
     );
@@ -203,8 +204,9 @@ class MealLog with HealthRecordMetadata {
       final now = DateTime.now().toUtc();
       final previous = DateTime.tryParse(this.updatedAt)?.toUtc();
       if (previous != null && !now.isAfter(previous)) {
-        resolvedUpdatedAt =
-            previous.add(const Duration(microseconds: 1)).toIso8601String();
+        resolvedUpdatedAt = previous
+            .add(const Duration(microseconds: 1))
+            .toIso8601String();
       } else {
         resolvedUpdatedAt = now.toIso8601String();
       }
@@ -245,21 +247,21 @@ class MealLog with HealthRecordMetadata {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'foodName': foodName,
-        if (foodId != null) 'foodId': foodId,
-        'mealType': mealType.name,
-        'servingGrams': servingGrams,
-        'kcal': kcal,
-        'proteinGrams': proteinGrams,
-        'carbsGrams': carbsGrams,
-        'fatGrams': fatGrams,
-        'loggedAt': loggedAt,
-        if (healthConnectId != null) 'healthConnectId': healthConnectId,
-        if (sourcePackage != null) 'sourcePackage': sourcePackage,
-        if (rawNoteText != null) 'rawNoteText': rawNoteText,
-        if (estimationSource != null) 'estimationSource': estimationSource,
-      };
+    ...metadataToJson(),
+    'foodName': foodName,
+    if (foodId != null) 'foodId': foodId,
+    'mealType': mealType.name,
+    'servingGrams': servingGrams,
+    'kcal': kcal,
+    'proteinGrams': proteinGrams,
+    'carbsGrams': carbsGrams,
+    'fatGrams': fatGrams,
+    'loggedAt': loggedAt,
+    if (healthConnectId != null) 'healthConnectId': healthConnectId,
+    if (sourcePackage != null) 'sourcePackage': sourcePackage,
+    if (rawNoteText != null) 'rawNoteText': rawNoteText,
+    if (estimationSource != null) 'estimationSource': estimationSource,
+  };
 
   static double _sanitizeNonNegativeFinite(double value) {
     if (value.isNaN || value <= 0) return 0.0;
@@ -302,21 +304,21 @@ class MealLog with HealthRecordMetadata {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        foodName,
-        foodId,
-        mealType,
-        servingGrams,
-        kcal,
-        proteinGrams,
-        carbsGrams,
-        fatGrams,
-        loggedAt,
-        healthConnectId,
-        sourcePackage,
-        rawNoteText,
-        estimationSource,
-        updatedAt,
-        isSynced,
-      );
+    id,
+    foodName,
+    foodId,
+    mealType,
+    servingGrams,
+    kcal,
+    proteinGrams,
+    carbsGrams,
+    fatGrams,
+    loggedAt,
+    healthConnectId,
+    sourcePackage,
+    rawNoteText,
+    estimationSource,
+    updatedAt,
+    isSynced,
+  );
 }

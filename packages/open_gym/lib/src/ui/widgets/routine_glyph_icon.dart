@@ -180,9 +180,7 @@ class RoutineGlyphBadge extends StatelessWidget {
       child: Icon(
         isRestDay ? Icons.nightlight_outlined : routineGlyphIconData(iconKey),
         size: size * 0.55,
-        color: isRestDay
-            ? colorScheme.onSurfaceVariant
-            : colorScheme.onPrimary,
+        color: isRestDay ? colorScheme.onSurfaceVariant : colorScheme.onPrimary,
       ),
     );
   }
@@ -232,32 +230,33 @@ Future<String?> showRoutineGlyphPickerSheet(
                 children: kRoutineGlyphOptions
                     .where((opt) => opt.category == category)
                     .map((opt) {
-                  final selected = opt.key == currentIconKey;
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => Navigator.of(sheetCtx).pop(opt.key),
-                        child: Container(
-                          height: 54,
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? colorScheme.primary
-                                : colorScheme.surfaceContainerHighest,
+                      final selected = opt.key == currentIconKey;
+                      return Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: InkWell(
                             borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            opt.icon,
-                            color: selected
-                                ? colorScheme.onPrimary
-                                : colorScheme.onSurface,
+                            onTap: () => Navigator.of(sheetCtx).pop(opt.key),
+                            child: Container(
+                              height: 54,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? colorScheme.primary
+                                    : colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(
+                                opt.icon,
+                                color: selected
+                                    ? colorScheme.onPrimary
+                                    : colorScheme.onSurface,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+                      );
+                    })
+                    .toList(),
               ),
               const SizedBox(height: 16),
             ],

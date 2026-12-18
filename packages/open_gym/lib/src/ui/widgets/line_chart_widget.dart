@@ -42,7 +42,8 @@ class OpenGymLineChart extends StatelessWidget {
           lineColor: colorScheme.primary,
           goalColor: colorScheme.tertiary,
           gridColor: colorScheme.outlineVariant,
-          labelStyle: textTheme.labelSmall?.copyWith(
+          labelStyle:
+              textTheme.labelSmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ) ??
               const TextStyle(fontSize: 10),
@@ -71,10 +72,7 @@ class _LineChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final allVals = <double>[
-      ...values,
-      ?goalValue,
-    ];
+    final allVals = <double>[...values, ?goalValue];
     final minVal = allVals.reduce((a, b) => a < b ? a : b);
     final maxVal = allVals.reduce((a, b) => a > b ? a : b);
     final span = (maxVal - minVal).abs() < 0.01 ? 10.0 : (maxVal - minVal);

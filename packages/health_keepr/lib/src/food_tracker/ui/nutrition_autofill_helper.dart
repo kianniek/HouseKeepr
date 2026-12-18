@@ -44,8 +44,9 @@ class NutritionAutoFillHelper {
     final foodName = nameController.text.trim();
     if (foodName.isEmpty) return null;
 
-    final requestedGrams =
-        allowOverwriteGrams ? null : parsePositive(gramsController.text);
+    final requestedGrams = allowOverwriteGrams
+        ? null
+        : parsePositive(gramsController.text);
     final estimate = await estimator.estimate(
       foodName: foodName,
       servingGrams: requestedGrams,
@@ -183,7 +184,8 @@ class NutritionAutoFillSourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isFallback = estimate.matchKind == NutritionMatchKind.fallback &&
+    final isFallback =
+        estimate.matchKind == NutritionMatchKind.fallback &&
         estimate.source == NutritionEstimateSource.localCatalog;
     final colorScheme = Theme.of(context).colorScheme;
 

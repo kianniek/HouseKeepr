@@ -49,9 +49,8 @@ abstract class NutritionHealthConnectGateway {
 /// exceptions so local food logging never fails.
 class MethodChannelNutritionHealthConnectGateway
     implements NutritionHealthConnectGateway {
-  MethodChannelNutritionHealthConnectGateway({
-    MethodChannel? channel,
-  }) : _channel = channel ?? const MethodChannel('housekeepr/health_connect');
+  MethodChannelNutritionHealthConnectGateway({MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel('housekeepr/health_connect');
 
   static const String writeNutritionPermissionKey = 'write_nutrition';
   static const String readNutritionPermissionKey = 'read_nutrition';
@@ -139,9 +138,7 @@ class MethodChannelNutritionHealthConnectGateway
     try {
       final granted = await _channel.invokeMethod<bool>(
         'hasPermissions',
-        <String, dynamic>{
-          'permissions': readNutritionPermissionKeys,
-        },
+        <String, dynamic>{'permissions': readNutritionPermissionKeys},
       );
       return granted ?? false;
     } on MissingPluginException {
@@ -159,9 +156,7 @@ class MethodChannelNutritionHealthConnectGateway
     try {
       final res = await _channel.invokeMapMethod<String, dynamic>(
         'requestPermissions',
-        <String, dynamic>{
-          'permissions': allNutritionPermissionKeys,
-        },
+        <String, dynamic>{'permissions': allNutritionPermissionKeys},
       );
       return res?['granted'] == true;
     } on MissingPluginException {
@@ -195,19 +190,17 @@ class MethodChannelNutritionHealthConnectGateway
       return null;
     }
     try {
-      return await _channel.invokeMethod<String>(
-        'writeNutrition',
-        <String, dynamic>{
-          'id': log.id,
-          'name': trimmedName,
-          'mealType': log.mealType.name,
-          'timeIso': log.loggedAt,
-          'kcal': _nonNegativeFinite(log.kcal),
-          'proteinGrams': _nonNegativeFinite(log.proteinGrams),
-          'carbsGrams': _nonNegativeFinite(log.carbsGrams),
-          'fatGrams': _nonNegativeFinite(log.fatGrams),
-        },
-      );
+      return await _channel
+          .invokeMethod<String>('writeNutrition', <String, dynamic>{
+            'id': log.id,
+            'name': trimmedName,
+            'mealType': log.mealType.name,
+            'timeIso': log.loggedAt,
+            'kcal': _nonNegativeFinite(log.kcal),
+            'proteinGrams': _nonNegativeFinite(log.proteinGrams),
+            'carbsGrams': _nonNegativeFinite(log.carbsGrams),
+            'fatGrams': _nonNegativeFinite(log.fatGrams),
+          });
     } on MissingPluginException {
       return null;
     } on PlatformException {
@@ -224,13 +217,11 @@ class MethodChannelNutritionHealthConnectGateway
       return null;
     }
     try {
-      final res = await _channel.invokeMapMethod<String, dynamic>(
-        'readRecords',
-        <String, dynamic>{
-          'startIso': start.toUtc().toIso8601String(),
-          'endIso': end.toUtc().toIso8601String(),
-        },
-      );
+      final res = await _channel
+          .invokeMapMethod<String, dynamic>('readRecords', <String, dynamic>{
+            'startIso': start.toUtc().toIso8601String(),
+            'endIso': end.toUtc().toIso8601String(),
+          });
       if (res == null) return null;
 
       final rawNutrition = res['nutrition'] is List
@@ -253,13 +244,16 @@ class MethodChannelNutritionHealthConnectGateway
         final timeIso = rawTimeIso is String ? rawTimeIso.trim() : '';
         if (timeIso.isEmpty) continue;
 
-        final mealTypeStr =
-            item['mealType'] is String ? item['mealType'] as String : null;
+        final mealTypeStr = item['mealType'] is String
+            ? item['mealType'] as String
+            : null;
         final kcalNum = item['kcal'] is num ? item['kcal'] as num : null;
-        final proteinNum =
-            item['proteinGrams'] is num ? item['proteinGrams'] as num : null;
-        final carbsNum =
-            item['carbsGrams'] is num ? item['carbsGrams'] as num : null;
+        final proteinNum = item['proteinGrams'] is num
+            ? item['proteinGrams'] as num
+            : null;
+        final carbsNum = item['carbsGrams'] is num
+            ? item['carbsGrams'] as num
+            : null;
         final fatNum = item['fatGrams'] is num ? item['fatGrams'] as num : null;
 
         final nowIso = HealthRecordMetadata.nowUtcIso();
@@ -289,7 +283,9 @@ class MethodChannelNutritionHealthConnectGateway
       var activeBurnedKcal = 0.0;
       for (final item in rawActive) {
         if (item is! Map) continue;
-        final kcal = item['kcal'] is num ? (item['kcal'] as num).toDouble() : 0.0;
+        final kcal = item['kcal'] is num
+            ? (item['kcal'] as num).toDouble()
+            : 0.0;
         activeBurnedKcal += _nonNegativeFinite(kcal);
       }
 
@@ -311,14 +307,12 @@ class MethodChannelNutritionHealthConnectGateway
   }) async {
     if (!_isAndroid) return 0;
     try {
-      final deleted = await _channel.invokeMethod<int>(
-        'pruneOrphanedRecords',
-        <String, dynamic>{
-          'recordType': 'nutrition',
-          'validIds': validLocalIds,
-          'validHcIds': validHcIds,
-        },
-      );
+      final deleted = await _channel
+          .invokeMethod<int>('pruneOrphanedRecords', <String, dynamic>{
+            'recordType': 'nutrition',
+            'validIds': validLocalIds,
+            'validHcIds': validHcIds,
+          });
       return deleted ?? 0;
     } on MissingPluginException {
       return 0;

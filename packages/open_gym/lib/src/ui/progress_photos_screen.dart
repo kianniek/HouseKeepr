@@ -9,10 +9,7 @@ import '../state/open_gym_controller.dart';
 
 /// Local-first progress photos gallery and side-by-side comparison screen.
 class ProgressPhotosScreen extends StatefulWidget {
-  const ProgressPhotosScreen({
-    super.key,
-    required this.controller,
-  });
+  const ProgressPhotosScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -173,11 +170,11 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
                         itemCount: photos.length,
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 0.78,
-                        ),
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 0.78,
+                            ),
                         itemBuilder: (context, index) {
                           final photo = photos[index];
                           final selected = _compareIds.contains(photo.id);
@@ -221,7 +218,9 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 6),
+                                      horizontal: 8,
+                                      vertical: 6,
+                                    ),
                                     child: Row(
                                       children: <Widget>[
                                         Expanded(

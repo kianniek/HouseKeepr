@@ -10,7 +10,8 @@ class _IoHealthStorageBackend implements HealthStorageBackend {
 
   @override
   Future<String?> init({String? customPath}) async {
-    final path = customPath ??
+    final path =
+        customPath ??
         '${(await getApplicationDocumentsDirectory()).path}'
             '${Platform.pathSeparator}$_dbDirectoryName';
     final dir = Directory(path);

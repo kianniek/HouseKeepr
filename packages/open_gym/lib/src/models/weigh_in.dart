@@ -61,11 +61,11 @@ class WeighIn with HealthRecordMetadata {
   final bool isSynced;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'date': date,
-        'weightKg': weightKg,
-        if (note != null && note!.isNotEmpty) 'note': note,
-        if (source != null) 'source': source,
-        if (healthConnectId != null) 'healthConnectId': healthConnectId,
-      };
+    ...metadataToJson(),
+    'date': date,
+    'weightKg': weightKg,
+    if (note != null && note!.isNotEmpty) 'note': note,
+    if (source != null) 'source': source,
+    if (healthConnectId != null) 'healthConnectId': healthConnectId,
+  };
 }

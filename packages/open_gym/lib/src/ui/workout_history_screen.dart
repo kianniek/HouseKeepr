@@ -5,10 +5,7 @@ import '../state/open_gym_controller.dart';
 
 /// Displays completed workout logs, summary volume stats, and personal records.
 class WorkoutHistoryScreen extends StatelessWidget {
-  const WorkoutHistoryScreen({
-    super.key,
-    required this.controller,
-  });
+  const WorkoutHistoryScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -59,7 +56,8 @@ class WorkoutHistoryScreen extends StatelessWidget {
                 Expanded(
                   child: _StatCard(
                     label: 'Total Volume',
-                    value: '${controller.totalLifetimeVolume.toStringAsFixed(0)} $unit',
+                    value:
+                        '${controller.totalLifetimeVolume.toStringAsFixed(0)} $unit',
                     icon: Icons.bar_chart_rounded,
                   ),
                 ),
@@ -157,8 +155,7 @@ class WorkoutHistoryScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             ...log.entries.map((entry) {
-              final completed =
-                  entry.sets.where((s) => s.isCompleted).toList();
+              final completed = entry.sets.where((s) => s.isCompleted).toList();
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Column(
@@ -172,11 +169,11 @@ class WorkoutHistoryScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     ...completed.asMap().entries.map(
-                          (item) => Text(
-                            'Set ${item.key + 1}: ${item.value.weight} $unit × ${item.value.reps} reps'
-                            '${item.value.isWarmup ? ' (Warm-up)' : ''}',
-                          ),
-                        ),
+                      (item) => Text(
+                        'Set ${item.key + 1}: ${item.value.weight} $unit × ${item.value.reps} reps'
+                        '${item.value.isWarmup ? ' (Warm-up)' : ''}',
+                      ),
+                    ),
                   ],
                 ),
               );

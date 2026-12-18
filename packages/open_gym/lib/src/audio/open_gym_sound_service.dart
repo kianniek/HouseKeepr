@@ -127,10 +127,9 @@ class OpenGymSoundService {
     if (kIsWeb) return;
     if (defaultTargetPlatform == TargetPlatform.android) {
       try {
-        await _hapticsChannel.invokeMethod<bool>(
-          'perform',
-          <String, String>{'type': type},
-        );
+        await _hapticsChannel.invokeMethod<bool>('perform', <String, String>{
+          'type': type,
+        });
         return;
       } on MissingPluginException {
         // Fall through to Flutter HapticFeedback when bridge is unavailable.
@@ -151,13 +150,16 @@ class OpenGymSoundService {
       usageType: AndroidUsageType.assistanceSonification,
       audioFocus: AndroidAudioFocus.gainTransientMayDuck,
     ),
-    iOS: AudioContextIOS(
-      category: AVAudioSessionCategory.ambient,
-    ),
+    iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
   );
 
-  Uint8List _bytesFor(String key, List<ToneNote> Function() buildNotes,
-      {double peak = 0.55, double hold = 0.0, String timbre = 'sine'}) {
+  Uint8List _bytesFor(
+    String key,
+    List<ToneNote> Function() buildNotes, {
+    double peak = 0.55,
+    double hold = 0.0,
+    String timbre = 'sine',
+  }) {
     return _cache.putIfAbsent(
       key,
       () => WavSynthesizer.synthesize(

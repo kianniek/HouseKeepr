@@ -89,18 +89,18 @@ class WorkoutEntry {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'exerciseId': exerciseId,
-        'exerciseName': exerciseName,
-        'bodyPart': bodyPart,
-        'equipment': equipment,
-        if (mode != ExerciseMode.reps) 'mode': mode.name,
-        'sets': sets.map((s) => s.toJson()).toList(),
-        'restSeconds': restSeconds,
-        if (notes != null) 'notes': notes,
-        if (!countForProgression) 'countForProgression': false,
-        if (supersetId != null) 'supersetId': supersetId,
-        if (progressionMode != 'linear') 'progressionMode': progressionMode,
-      };
+    'exerciseId': exerciseId,
+    'exerciseName': exerciseName,
+    'bodyPart': bodyPart,
+    'equipment': equipment,
+    if (mode != ExerciseMode.reps) 'mode': mode.name,
+    'sets': sets.map((s) => s.toJson()).toList(),
+    'restSeconds': restSeconds,
+    if (notes != null) 'notes': notes,
+    if (!countForProgression) 'countForProgression': false,
+    if (supersetId != null) 'supersetId': supersetId,
+    if (progressionMode != 'linear') 'progressionMode': progressionMode,
+  };
 }
 
 /// A completed or active workout session persisted locally.
@@ -194,9 +194,9 @@ class WorkoutLog with HealthRecordMetadata {
       entries.fold<double>(0, (sum, entry) => sum + entry.totalVolume);
 
   int get completedSetsCount => entries.fold<int>(
-        0,
-        (sum, e) => sum + e.sets.where((s) => s.isCompleted).length,
-      );
+    0,
+    (sum, e) => sum + e.sets.where((s) => s.isCompleted).length,
+  );
 
   int get totalSetsCount =>
       entries.fold<int>(0, (sum, e) => sum + e.sets.length);
@@ -233,18 +233,18 @@ class WorkoutLog with HealthRecordMetadata {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        if (templateId != null) 'templateId': templateId,
-        'title': title,
-        'startedAt': startedAt,
-        if (finishedAt != null) 'finishedAt': finishedAt,
-        'durationSeconds': durationSeconds,
-        'entries': entries.map((e) => e.toJson()).toList(),
-        if (notes != null) 'notes': notes,
-        if (!countForProgression) 'countForProgression': false,
-        if (healthConnectId != null) 'healthConnectId': healthConnectId,
-        if (caloriesKcal != null) 'caloriesKcal': caloriesKcal,
-        if (avgHeartRateBpm != null) 'avgHeartRateBpm': avgHeartRateBpm,
-        if (maxHeartRateBpm != null) 'maxHeartRateBpm': maxHeartRateBpm,
-      };
+    ...metadataToJson(),
+    if (templateId != null) 'templateId': templateId,
+    'title': title,
+    'startedAt': startedAt,
+    if (finishedAt != null) 'finishedAt': finishedAt,
+    'durationSeconds': durationSeconds,
+    'entries': entries.map((e) => e.toJson()).toList(),
+    if (notes != null) 'notes': notes,
+    if (!countForProgression) 'countForProgression': false,
+    if (healthConnectId != null) 'healthConnectId': healthConnectId,
+    if (caloriesKcal != null) 'caloriesKcal': caloriesKcal,
+    if (avgHeartRateBpm != null) 'avgHeartRateBpm': avgHeartRateBpm,
+    if (maxHeartRateBpm != null) 'maxHeartRateBpm': maxHeartRateBpm,
+  };
 }

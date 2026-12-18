@@ -16,7 +16,7 @@ import 'package:health_keepr/health_keepr.dart';
 /// directories on Windows.
 class TempHealthStoreHarness {
   TempHealthStoreHarness({String prefix = 'hk_food_e2e_'})
-      : dir = Directory.systemTemp.createTempSync(prefix);
+    : dir = Directory.systemTemp.createTempSync(prefix);
 
   final Directory dir;
   LocalHealthDataStore? _store;
@@ -177,9 +177,14 @@ class FoodTrackerRecordFixtures {
     required int minute,
     int second = 0,
   }) {
-    return DateTime(year, month, day, hour, minute, second)
-        .toUtc()
-        .toIso8601String();
+    return DateTime(
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      second,
+    ).toUtc().toIso8601String();
   }
 
   static Map<String, dynamic> mealLogRecord({
@@ -334,19 +339,21 @@ class NutritionDatasetFixtures {
   static String sampleCatalogJson() => jsonEncode(sampleCatalogList());
 
   static String malformedCatalogJson() => jsonEncode(<Map<String, dynamic>>[
-        <String, dynamic>{
-          'id': 'broken_item',
-          'name': 'Broken Item',
-          'kcalPer100g': -50.0,
-          'defaultServingGrams': 0.0,
-        },
-      ]);
+    <String, dynamic>{
+      'id': 'broken_item',
+      'name': 'Broken Item',
+      'kcalPer100g': -50.0,
+      'defaultServingGrams': 0.0,
+    },
+  ]);
 
   /// Validates a JSON nutrition dataset against `PROJECT.md § Interface Contracts #2`.
   static List<Map<String, dynamic>> validateCatalogJson(String rawJson) {
     final decoded = jsonDecode(rawJson);
     if (decoded is! List) {
-      throw const FormatException('Nutrition dataset root must be a JSON array.');
+      throw const FormatException(
+        'Nutrition dataset root must be a JSON array.',
+      );
     }
     if (decoded.isEmpty) {
       throw const FormatException('Nutrition dataset must not be empty.');
@@ -415,9 +422,7 @@ class NutritionDatasetFixtures {
     }
     final value = raw.toDouble();
     if (!value.isFinite || value < 0) {
-      throw FormatException(
-        'Entry "$id" has invalid "$field" value: $value.',
-      );
+      throw FormatException('Entry "$id" has invalid "$field" value: $value.');
     }
     return value;
   }
@@ -485,19 +490,19 @@ class ImageByteFixtures {
       Uint8List.fromList(<int>[0x89, 0x50, 0x4E, 0x47]);
 
   static Uint8List corruptPngBytes() => Uint8List.fromList(<int>[
-        ...pngSignature,
-        0x00,
-        0x00,
-        0x00,
-        0x0D,
-        0x49,
-        0x48,
-        0x44,
-        0x52,
-        0xFF,
-        0xFF,
-        0xFF,
-      ]);
+    ...pngSignature,
+    0x00,
+    0x00,
+    0x00,
+    0x0D,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    0xFF,
+    0xFF,
+    0xFF,
+  ]);
 
   static Uint8List _encodeStoredZlib(Uint8List raw) {
     final builder = BytesBuilder(copy: false)
@@ -585,7 +590,9 @@ enum MockHcMode {
 /// MethodChannel driver for `housekeepr/health_connect` validating the
 /// `writeNutrition` payload contract in `PROJECT.md § Interface Contracts #4`.
 class MockHealthConnectChannelDriver {
-  static const MethodChannel channel = MethodChannel('housekeepr/health_connect');
+  static const MethodChannel channel = MethodChannel(
+    'housekeepr/health_connect',
+  );
 
   MockHcMode mode = MockHcMode.available;
   Set<String> grantedPermissions = <String>{'write_nutrition'};
@@ -614,7 +621,8 @@ class MockHealthConnectChannelDriver {
           default:
             throw PlatformException(
               code: 'UNSUPPORTED_SDK',
-              message: 'Health Connect requires Android 8.0 (API 26) or higher.',
+              message:
+                  'Health Connect requires Android 8.0 (API 26) or higher.',
             );
         }
       }
@@ -624,13 +632,11 @@ class MockHealthConnectChannelDriver {
           return switch (mode) {
             MockHcMode.available ||
             MockHcMode.permissionsDeclined ||
-            MockHcMode.writeFailure =>
-              'available',
+            MockHcMode.writeFailure => 'available',
             MockHcMode.providerUpdateRequired => 'providerUpdateRequired',
             MockHcMode.unavailable ||
             MockHcMode.missingPlugin ||
-            MockHcMode.unsupportedSdk =>
-              'unavailable',
+            MockHcMode.unsupportedSdk => 'unavailable',
           };
         case 'openHealthConnectSettings':
           if (openSettingsException != null) {
@@ -836,10 +842,7 @@ class HubScreenTestHarness {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: HealthKeeprHubScreen(
-          store: store,
-          modules: modules,
-        ),
+        home: HealthKeeprHubScreen(store: store, modules: modules),
       ),
     );
     await tester.pump();

@@ -5,10 +5,7 @@ import '../state/open_gym_controller.dart';
 
 /// Weekly training programmes screen mapping weekdays (Mon–Sun) to routines.
 class ProgrammesScreen extends StatelessWidget {
-  const ProgrammesScreen({
-    super.key,
-    required this.controller,
-  });
+  const ProgrammesScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -167,15 +164,16 @@ class ProgrammesScreen extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     p.name,
-                                    style: theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w600),
                                   ),
                                 ),
                                 if (p.isActive)
                                   Chip(
-                                    label: Text('Active',
-                                        style: theme.textTheme.labelSmall),
+                                    label: Text(
+                                      'Active',
+                                      style: theme.textTheme.labelSmall,
+                                    ),
                                     visualDensity: VisualDensity.compact,
                                   )
                                 else
@@ -198,11 +196,14 @@ class ProgrammesScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 6),
                             ...p.weekdayToTemplateId.entries.map((e) {
-                              final dayName = _weekdayNames[(e.key - 1).clamp(0, 6)];
+                              final dayName =
+                                  _weekdayNames[(e.key - 1).clamp(0, 6)];
                               final routineName =
                                   templatesById[e.value] ?? 'Routine';
-                              return Text('$dayName: $routineName',
-                                  style: theme.textTheme.bodySmall);
+                              return Text(
+                                '$dayName: $routineName',
+                                style: theme.textTheme.bodySmall,
+                              );
                             }),
                           ],
                         ),

@@ -60,8 +60,10 @@ Future<void> showSkillLaddersSheet(
                       highestDone = r;
                     }
                   }
-                  final currentRung = (highestDone + 1)
-                      .clamp(0, ladder.rungs.length - 1);
+                  final currentRung = (highestDone + 1).clamp(
+                    0,
+                    ladder.rungs.length - 1,
+                  );
                   final statusText = highestDone < 0
                       ? 'Not started'
                       : 'Rung ${highestDone + 1} of ${ladder.rungs.length}';
@@ -118,12 +120,15 @@ Future<void> showSkillLaddersSheet(
                                     child: Text(
                                       entry.value,
                                       style: isCurrent
-                                          ? theme.textTheme.bodyMedium?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            )
-                                          : theme.textTheme.bodyMedium?.copyWith(
-                                              color: colorScheme.onSurfaceVariant,
-                                            ),
+                                          ? theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                )
+                                          : theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
                                     ),
                                   ),
                                   if (isCurrent)
@@ -131,10 +136,11 @@ Future<void> showSkillLaddersSheet(
                                       highestDone < 0
                                           ? 'Start here'
                                           : 'Up next',
-                                      style: theme.textTheme.labelMedium?.copyWith(
-                                        color: colorScheme.primary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            color: colorScheme.primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                 ],
                               ),
@@ -146,11 +152,13 @@ Future<void> showSkillLaddersSheet(
                               Navigator.of(sheetContext).pop();
                               controller.startEmptyWorkout(title: ladder.title);
                               final targetRung = ladder.rungs[currentRung];
-                              final match = controller.exercises.where(
-                                (e) => e.name.toLowerCase().contains(
+                              final match = controller.exercises
+                                  .where(
+                                    (e) => e.name.toLowerCase().contains(
                                       targetRung.split(' ').first.toLowerCase(),
                                     ),
-                              ).firstOrNull;
+                                  )
+                                  .firstOrNull;
                               controller.addExerciseToActiveWorkout(
                                 match ??
                                     Exercise.create(
@@ -201,7 +209,8 @@ Future<void> showSkillLaddersSheet(
                               maxLines: 3,
                               decoration: const InputDecoration(
                                 labelText: 'Rungs (comma separated)',
-                                hintText: 'Chest-to-bar Pull-Up, Explosive Pull-Up, Muscle-Up',
+                                hintText:
+                                    'Chest-to-bar Pull-Up, Explosive Pull-Up, Muscle-Up',
                                 border: OutlineInputBorder(),
                               ),
                             ),

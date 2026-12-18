@@ -34,12 +34,12 @@ class FoodNoteCard extends StatefulWidget {
   final bool isAiModelReady;
   final List<String> recentFoodIds;
   final Future<MealLog> Function(MealLog log, {required bool isUpdate})
-      onUpsertMealLog;
+  onUpsertMealLog;
   final Future<void> Function(String mealLogId) onDeleteMealLog;
   final Future<void> Function(MealLog log, NutritionEstimate? estimate)
-      onInspectMealLog;
+  onInspectMealLog;
   final Future<MealLog?> Function(String rawText, MealType mealType)
-      onRefineUnrecognizedLine;
+  onRefineUnrecognizedLine;
   final VoidCallback? onOpenAiModelManager;
 
   @override
@@ -170,9 +170,7 @@ class _FoodNoteCardState extends State<FoodNoteCard> {
   }
 
   void _reconcileLines(List<MealLog> dayLogs) {
-    final logsById = <String, MealLog>{
-      for (final log in dayLogs) log.id: log,
-    };
+    final logsById = <String, MealLog>{for (final log in dayLogs) log.id: log};
 
     final toRemove = <_NoteLineItem>[];
     final linkedIds = <String>{};
@@ -343,7 +341,8 @@ class _FoodNoteCardState extends State<FoodNoteCard> {
 
     if (!mounted || line.generation != token) return;
 
-    final isFallback = estimate == null ||
+    final isFallback =
+        estimate == null ||
         (estimate.source == NutritionEstimateSource.localCatalog &&
             estimate.matchKind == NutritionMatchKind.fallback);
 
@@ -484,8 +483,9 @@ class _FoodNoteCardState extends State<FoodNoteCard> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final focused = _focusedLine();
-    final suggestions =
-        focused != null ? _suggestionsFor(focused) : const <NutritionFood>[];
+    final suggestions = focused != null
+        ? _suggestionsFor(focused)
+        : const <NutritionFood>[];
 
     return Card(
       elevation: 0,

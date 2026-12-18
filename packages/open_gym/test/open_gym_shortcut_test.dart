@@ -72,9 +72,9 @@ void main() {
     calls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      return true;
-    });
+          calls.add(call);
+          return true;
+        });
   });
 
   tearDown(() {
@@ -82,104 +82,113 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  test('OpenGymShortcutService sends template name and fallback labels', () async {
-    const service = OpenGymShortcutService(channel: channel);
-    final template = WorkoutTemplate.create(
-      name: 'Push Day',
-      iconKey: 'dumbbell',
-      entries: const <WorkoutTemplateEntry>[],
-    );
+  test(
+    'OpenGymShortcutService sends template name and fallback labels',
+    () async {
+      const service = OpenGymShortcutService(channel: channel);
+      final template = WorkoutTemplate.create(
+        name: 'Push Day',
+        iconKey: 'dumbbell',
+        entries: const <WorkoutTemplateEntry>[],
+      );
 
-    await service.updateNextWorkoutShortcut(template);
-    expect(calls, hasLength(1));
-    expect(calls.first.method, 'updateNextWorkoutShortcut');
-    final args = calls.first.arguments as Map<Object?, Object?>;
-    expect(args['shortLabel'], 'Next: Push Day');
-    expect(args['longLabel'], 'Start Push Day');
-    expect(args['iconKey'], 'dumbbell');
-    expect(args['iconColor'], OpenGymShortcutService.defaultIconColor.toARGB32());
-    expect(
-      args['backgroundColor'],
-      OpenGymShortcutService.defaultBackgroundColor.toARGB32(),
-    );
-    expect(args['iconBytes'], isA<Uint8List>());
-    expect((args['iconBytes'] as Uint8List).isNotEmpty, isTrue);
+      await service.updateNextWorkoutShortcut(template);
+      expect(calls, hasLength(1));
+      expect(calls.first.method, 'updateNextWorkoutShortcut');
+      final args = calls.first.arguments as Map<Object?, Object?>;
+      expect(args['shortLabel'], 'Next: Push Day');
+      expect(args['longLabel'], 'Start Push Day');
+      expect(args['iconKey'], 'dumbbell');
+      expect(
+        args['iconColor'],
+        OpenGymShortcutService.defaultIconColor.toARGB32(),
+      );
+      expect(
+        args['backgroundColor'],
+        OpenGymShortcutService.defaultBackgroundColor.toARGB32(),
+      );
+      expect(args['iconBytes'], isA<Uint8List>());
+      expect((args['iconBytes'] as Uint8List).isNotEmpty, isTrue);
 
-    await service.updateNextWorkoutShortcut(
-      null,
-      iconColor: const Color(0xFF1565C0),
-      backgroundColor: const Color(0xFF0D111A),
-    );
-    expect(calls, hasLength(2));
-    expect(calls.last.arguments, <String, dynamic>{
-      'shortLabel': 'Quick Workout',
-      'longLabel': 'Start Quick Workout',
-      'iconColor': const Color(0xFF1565C0).toARGB32(),
-      'backgroundColor': const Color(0xFF0D111A).toARGB32(),
-    });
-  });
+      await service.updateNextWorkoutShortcut(
+        null,
+        iconColor: const Color(0xFF1565C0),
+        backgroundColor: const Color(0xFF0D111A),
+      );
+      expect(calls, hasLength(2));
+      expect(calls.last.arguments, <String, dynamic>{
+        'shortLabel': 'Quick Workout',
+        'longLabel': 'Start Quick Workout',
+        'iconColor': const Color(0xFF1565C0).toARGB32(),
+        'backgroundColor': const Color(0xFF0D111A).toARGB32(),
+      });
+    },
+  );
 
-  test('OpenGymController syncs dynamic shortcut on initialize and finishWorkout', () async {
-    final store = _InMemoryHealthDataStore();
-    final repo = OpenGymRepository(store);
-    final push = WorkoutTemplate.create(
-      name: 'Push A',
-      entries: const <WorkoutTemplateEntry>[],
-    );
-    final pull = WorkoutTemplate.create(
-      name: 'Pull A',
-      entries: const <WorkoutTemplateEntry>[],
-    );
-    await repo.saveTemplate(push);
-    await repo.saveTemplate(pull);
-    await repo.savePreferences(
-      OpenGymPreferences(
-        rotationSequence: <String>[push.id, pull.id],
-        updatedAt: HealthRecordMetadata.nowUtcIso(),
-      ),
-    );
+  test(
+    'OpenGymController syncs dynamic shortcut on initialize and finishWorkout',
+    () async {
+      final store = _InMemoryHealthDataStore();
+      final repo = OpenGymRepository(store);
+      final push = WorkoutTemplate.create(
+        name: 'Push A',
+        entries: const <WorkoutTemplateEntry>[],
+      );
+      final pull = WorkoutTemplate.create(
+        name: 'Pull A',
+        entries: const <WorkoutTemplateEntry>[],
+      );
+      await repo.saveTemplate(push);
+      await repo.saveTemplate(pull);
+      await repo.savePreferences(
+        OpenGymPreferences(
+          rotationSequence: <String>[push.id, pull.id],
+          updatedAt: HealthRecordMetadata.nowUtcIso(),
+        ),
+      );
 
-    final controller = OpenGymController(store: store);
-    await controller.initialize();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+      final controller = OpenGymController(store: store);
+      await controller.initialize();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    expect(calls, isNotEmpty);
-    final initArgs = calls.last.arguments as Map<Object?, Object?>;
-    expect(initArgs['shortLabel'], 'Next: Push A');
-    expect(initArgs['longLabel'], 'Start Push A');
-    expect(
-      initArgs['iconColor'],
-      OpenGymShortcutService.defaultIconColor.toARGB32(),
-    );
-    expect(
-      initArgs['backgroundColor'],
-      OpenGymShortcutService.defaultBackgroundColor.toARGB32(),
-    );
-    expect(initArgs['iconBytes'], isA<Uint8List>());
+      expect(calls, isNotEmpty);
+      final initArgs = calls.last.arguments as Map<Object?, Object?>;
+      expect(initArgs['shortLabel'], 'Next: Push A');
+      expect(initArgs['longLabel'], 'Start Push A');
+      expect(
+        initArgs['iconColor'],
+        OpenGymShortcutService.defaultIconColor.toARGB32(),
+      );
+      expect(
+        initArgs['backgroundColor'],
+        OpenGymShortcutService.defaultBackgroundColor.toARGB32(),
+      );
+      expect(initArgs['iconBytes'], isA<Uint8List>());
 
-    controller.updateShortcutColors(
-      iconColor: const Color(0xFF64B5F6),
-      backgroundColor: const Color(0xFF0D111A),
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+      controller.updateShortcutColors(
+        iconColor: const Color(0xFF64B5F6),
+        backgroundColor: const Color(0xFF0D111A),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    final themedArgs = calls.last.arguments as Map<Object?, Object?>;
-    expect(themedArgs['iconColor'], const Color(0xFF64B5F6).toARGB32());
-    expect(themedArgs['backgroundColor'], const Color(0xFF0D111A).toARGB32());
+      final themedArgs = calls.last.arguments as Map<Object?, Object?>;
+      expect(themedArgs['iconColor'], const Color(0xFF64B5F6).toARGB32());
+      expect(themedArgs['backgroundColor'], const Color(0xFF0D111A).toARGB32());
 
-    controller.startFromTemplate(push);
-    await controller.finishWorkout();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+      controller.startFromTemplate(push);
+      await controller.finishWorkout();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    final nextArgs = calls.last.arguments as Map<Object?, Object?>;
-    expect(nextArgs['shortLabel'], 'Next: Pull A');
-    expect(nextArgs['longLabel'], 'Start Pull A');
-    expect(nextArgs['iconColor'], const Color(0xFF64B5F6).toARGB32());
-    expect(nextArgs['backgroundColor'], const Color(0xFF0D111A).toARGB32());
-    expect(nextArgs['iconBytes'], isA<Uint8List>());
+      final nextArgs = calls.last.arguments as Map<Object?, Object?>;
+      expect(nextArgs['shortLabel'], 'Next: Pull A');
+      expect(nextArgs['longLabel'], 'Start Pull A');
+      expect(nextArgs['iconColor'], const Color(0xFF64B5F6).toARGB32());
+      expect(nextArgs['backgroundColor'], const Color(0xFF0D111A).toARGB32());
+      expect(nextArgs['iconBytes'], isA<Uint8List>());
 
-    controller.dispose();
-  });
+      controller.dispose();
+    },
+  );
 
   testWidgets(
     'OpenGymDashboardScreen auto-starts next workout when autoStartNextWorkout is true',

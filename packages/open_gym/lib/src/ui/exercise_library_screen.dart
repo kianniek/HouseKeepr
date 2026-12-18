@@ -36,13 +36,11 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
     final categories = <String>{
       'all',
       ...all.map((e) => e.category).where((c) => c.isNotEmpty),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     final equipments = <String>{
       'all',
       ...all.map((e) => e.equipment).where((eq) => eq.isNotEmpty),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
 
     String tempCat = _selectedCategory;
     String tempEq = _selectedEquipment;
@@ -82,8 +80,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                           return FilterChip(
                             label: Text(c == 'all' ? 'Any type' : c),
                             selected: tempCat == c,
-                            onSelected: (_) =>
-                                setSheetState(() => tempCat = c),
+                            onSelected: (_) => setSheetState(() => tempCat = c),
                           );
                         }).toList(),
                       ),
@@ -97,8 +94,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                           return FilterChip(
                             label: Text(eq == 'all' ? 'Any equipment' : eq),
                             selected: tempEq == eq,
-                            onSelected: (_) =>
-                                setSheetState(() => tempEq = eq),
+                            onSelected: (_) => setSheetState(() => tempEq = eq),
                           );
                         }).toList(),
                       ),
@@ -158,23 +154,24 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     DropdownButtonFormField<String>(
                       initialValue: bodyPart,
                       decoration: const InputDecoration(labelText: 'Body Part'),
-                      items: const <String>[
-                        'chest',
-                        'back',
-                        'upper legs',
-                        'lower legs',
-                        'shoulders',
-                        'upper arms',
-                        'waist',
-                        'full body',
-                      ]
-                          .map(
-                            (bp) => DropdownMenuItem<String>(
-                              value: bp,
-                              child: Text(bp),
-                            ),
-                          )
-                          .toList(),
+                      items:
+                          const <String>[
+                                'chest',
+                                'back',
+                                'upper legs',
+                                'lower legs',
+                                'shoulders',
+                                'upper arms',
+                                'waist',
+                                'full body',
+                              ]
+                              .map(
+                                (bp) => DropdownMenuItem<String>(
+                                  value: bp,
+                                  child: Text(bp),
+                                ),
+                              )
+                              .toList(),
                       onChanged: (v) {
                         if (v != null) setDialogState(() => bodyPart = v);
                       },
@@ -183,21 +180,22 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     DropdownButtonFormField<String>(
                       initialValue: equipment,
                       decoration: const InputDecoration(labelText: 'Equipment'),
-                      items: const <String>[
-                        'barbell',
-                        'dumbbell',
-                        'body weight',
-                        'cable',
-                        'machine',
-                        'kettlebell',
-                      ]
-                          .map(
-                            (eq) => DropdownMenuItem<String>(
-                              value: eq,
-                              child: Text(eq),
-                            ),
-                          )
-                          .toList(),
+                      items:
+                          const <String>[
+                                'barbell',
+                                'dumbbell',
+                                'body weight',
+                                'cable',
+                                'machine',
+                                'kettlebell',
+                              ]
+                              .map(
+                                (eq) => DropdownMenuItem<String>(
+                                  value: eq,
+                                  child: Text(eq),
+                                ),
+                              )
+                              .toList(),
                       onChanged: (v) {
                         if (v != null) setDialogState(() => equipment = v);
                       },
@@ -272,7 +270,8 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
       builder: (context, _) {
         final all = widget.controller.exercises;
         final unit = widget.controller.preferences.weightUnit;
-        final favIds = widget.controller.preferences.favoriteExerciseIds.toSet();
+        final favIds = widget.controller.preferences.favoriteExerciseIds
+            .toSet();
         final bestWeights = <String, double>{
           for (final pr in widget.controller.allPersonalRecords)
             if (pr.bestWeight > 0) pr.exerciseId: pr.bestWeight,
@@ -290,7 +289,8 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
           final matchesEq =
               _selectedEquipment == 'all' || e.equipment == _selectedEquipment;
           final q = _query.trim().toLowerCase();
-          final matchesQuery = q.isEmpty ||
+          final matchesQuery =
+              q.isEmpty ||
               e.name.toLowerCase().contains(q) ||
               e.target.toLowerCase().contains(q) ||
               e.equipment.toLowerCase().contains(q);
@@ -337,10 +337,8 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     ),
                     const SizedBox(width: 6),
                     FilledButton.tonalIcon(
-                      onPressed: () => showSkillLaddersSheet(
-                        context,
-                        widget.controller,
-                      ),
+                      onPressed: () =>
+                          showSkillLaddersSheet(context, widget.controller),
                       icon: const Icon(Icons.stairs, size: 18),
                       label: const Text('Ladders'),
                     ),
@@ -411,167 +409,167 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                       ),
                     )
                   : _isGrid
-                      ? GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                          itemCount: filtered.length,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
+                  ? GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: filtered.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 2,
                             mainAxisSpacing: 10,
                             crossAxisSpacing: 10,
                             childAspectRatio: 1.15,
                           ),
-                          itemBuilder: (context, index) {
-                            final ex = filtered[index];
-                            return Card(
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: () => widget.isPicker
-                                    ? Navigator.of(context).pop(ex)
-                                    : _showExerciseDetail(ex),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(10),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      if (!ex.isCustom)
-                                        ExerciseStillThumbnail(
-                                          exerciseId: ex.id,
-                                          mediaService:
-                                              widget.controller.mediaService,
-                                          serverUrl: widget.controller
-                                              .serverConnection?.serverUrl,
-                                        ),
-                                      const Spacer(),
-                                      Text(
-                                        ex.name,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleSmall,
-                                      ),
-                                      Text(
-                                        ex.equipment,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
+                      itemBuilder: (context, index) {
+                        final ex = filtered[index];
+                        return Card(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => widget.isPicker
+                                ? Navigator.of(context).pop(ex)
+                                : _showExerciseDetail(ex),
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  if (!ex.isCustom)
+                                    ExerciseStillThumbnail(
+                                      exerciseId: ex.id,
+                                      mediaService:
+                                          widget.controller.mediaService,
+                                      serverUrl: widget
+                                          .controller
+                                          .serverConnection
+                                          ?.serverUrl,
+                                    ),
+                                  const Spacer(),
+                                  Text(
+                                    ex.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall,
                                   ),
-                                ),
+                                  Text(
+                                    ex.equipment,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            );
-                          },
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                          itemCount: filtered.length + (widget.isPicker ? 0 : 1),
-                          itemBuilder: (context, index) {
-                            if (!widget.isPicker && index == 0) {
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 10),
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        colorScheme.surfaceContainerHighest,
-                                    child: const Icon(Icons.add),
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: filtered.length + (widget.isPicker ? 0 : 1),
+                      itemBuilder: (context, index) {
+                        if (!widget.isPicker && index == 0) {
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    colorScheme.surfaceContainerHighest,
+                                child: const Icon(Icons.add),
+                              ),
+                              title: const Text('Create your own exercise'),
+                              subtitle: const Text(
+                                'Name + body part, custom tracking',
+                              ),
+                              trailing: const Icon(Icons.add),
+                              onTap: _showCreateExerciseDialog,
+                            ),
+                          );
+                        }
+                        final ex =
+                            filtered[widget.isPicker ? index : index - 1];
+                        final bestW = bestWeights[ex.id];
+                        final isFav = favIds.contains(ex.id);
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            leading: ex.isCustom
+                                ? null
+                                : ExerciseStillThumbnail(
+                                    exerciseId: ex.id,
+                                    mediaService:
+                                        widget.controller.mediaService,
+                                    serverUrl: widget
+                                        .controller
+                                        .serverConnection
+                                        ?.serverUrl,
                                   ),
-                                  title: const Text('Create your own exercise'),
-                                  subtitle: const Text(
-                                    'Name + body part, custom tracking',
-                                  ),
-                                  trailing: const Icon(Icons.add),
-                                  onTap: _showCreateExerciseDialog,
-                                ),
-                              );
-                            }
-                            final ex =
-                                filtered[widget.isPicker ? index : index - 1];
-                            final bestW = bestWeights[ex.id];
-                            final isFav = favIds.contains(ex.id);
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: ex.isCustom
-                                    ? null
-                                    : ExerciseStillThumbnail(
-                                        exerciseId: ex.id,
-                                        mediaService:
-                                            widget.controller.mediaService,
-                                        serverUrl: widget.controller
-                                            .serverConnection?.serverUrl,
-                                      ),
-                                title: Text(ex.name),
-                                subtitle:
-                                    Text('${ex.target} • ${ex.equipment}'),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    if (bestW != null) ...<Widget>[
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: colorScheme.primaryContainer,
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: Text(
-                                          '${bestW % 1 == 0 ? bestW.toInt() : bestW.toStringAsFixed(1)} $unit',
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                            color: colorScheme.onPrimaryContainer,
+                            title: Text(ex.name),
+                            subtitle: Text('${ex.target} • ${ex.equipment}'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                if (bestW != null) ...<Widget>[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.primaryContainer,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      '${bestW % 1 == 0 ? bestW.toInt() : bestW.toStringAsFixed(1)} $unit',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color:
+                                                colorScheme.onPrimaryContainer,
                                             fontWeight: FontWeight.w700,
                                           ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      tooltip: isFav
-                                          ? 'Remove favourite'
-                                          : 'Favourite exercise',
-                                      icon: Icon(
-                                        isFav
-                                            ? Icons.star_rounded
-                                            : Icons.star_border_rounded,
-                                        size: 20,
-                                        color: isFav
-                                            ? Colors.amber.shade600
-                                            : null,
-                                      ),
-                                      onPressed: () => widget.controller
-                                          .toggleExerciseFavorite(ex.id),
                                     ),
-                                    IconButton(
-                                      tooltip: widget.isPicker
-                                          ? 'Select'
-                                          : 'Add to workout',
-                                      icon: const Icon(Icons.add),
-                                      onPressed: () {
-                                        if (widget.isPicker) {
-                                          Navigator.of(context).pop(ex);
-                                        } else {
-                                          _quickAddToWorkout(ex);
-                                        }
-                                      },
-                                    ),
-                                  ],
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: isFav
+                                      ? 'Remove favourite'
+                                      : 'Favourite exercise',
+                                  icon: Icon(
+                                    isFav
+                                        ? Icons.star_rounded
+                                        : Icons.star_border_rounded,
+                                    size: 20,
+                                    color: isFav ? Colors.amber.shade600 : null,
+                                  ),
+                                  onPressed: () => widget.controller
+                                      .toggleExerciseFavorite(ex.id),
                                 ),
-                                onTap: () {
-                                  if (widget.isPicker) {
-                                    Navigator.of(context).pop(ex);
-                                  } else {
-                                    _showExerciseDetail(ex);
-                                  }
-                                },
-                              ),
-                            );
-                          },
-                        ),
+                                IconButton(
+                                  tooltip: widget.isPicker
+                                      ? 'Select'
+                                      : 'Add to workout',
+                                  icon: const Icon(Icons.add),
+                                  onPressed: () {
+                                    if (widget.isPicker) {
+                                      Navigator.of(context).pop(ex);
+                                    } else {
+                                      _quickAddToWorkout(ex);
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                            onTap: () {
+                              if (widget.isPicker) {
+                                Navigator.of(context).pop(ex);
+                              } else {
+                                _showExerciseDetail(ex);
+                              }
+                            },
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         );
@@ -636,11 +634,11 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                 Text('Instructions', style: theme.textTheme.titleSmall),
                 const SizedBox(height: 4),
                 ...ex.instructions.asMap().entries.map(
-                      (entry) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text('${entry.key + 1}. ${entry.value}'),
-                      ),
-                    ),
+                  (entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('${entry.key + 1}. ${entry.value}'),
+                  ),
+                ),
               ],
             ],
           ),

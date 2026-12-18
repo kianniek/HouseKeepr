@@ -104,20 +104,20 @@ class BodyMeasurement with HealthRecordMetadata {
   final bool isSynced;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...metadataToJson(),
-        'date': date,
-        if (bodyFatPct != null) 'bodyFatPct': bodyFatPct,
-        if (chestCm != null) 'chestCm': chestCm,
-        if (waistCm != null) 'waistCm': waistCm,
-        if (hipsCm != null) 'hipsCm': hipsCm,
-        if (armsCm != null) 'armsCm': armsCm,
-        if (thighsCm != null) 'thighsCm': thighsCm,
-        if (calvesCm != null) 'calvesCm': calvesCm,
-        if (bpSys != null) 'bpSys': bpSys,
-        if (bpDia != null) 'bpDia': bpDia,
-        if (pulse != null) 'pulse': pulse,
-        if (note != null && note!.isNotEmpty) 'note': note,
-        if (source != null) 'source': source,
-        if (healthConnectId != null) 'healthConnectId': healthConnectId,
-      };
+    ...metadataToJson(),
+    'date': date,
+    if (bodyFatPct != null) 'bodyFatPct': bodyFatPct,
+    if (chestCm != null) 'chestCm': chestCm,
+    if (waistCm != null) 'waistCm': waistCm,
+    if (hipsCm != null) 'hipsCm': hipsCm,
+    if (armsCm != null) 'armsCm': armsCm,
+    if (thighsCm != null) 'thighsCm': thighsCm,
+    if (calvesCm != null) 'calvesCm': calvesCm,
+    if (bpSys != null) 'bpSys': bpSys,
+    if (bpDia != null) 'bpDia': bpDia,
+    if (pulse != null) 'pulse': pulse,
+    if (note != null && note!.isNotEmpty) 'note': note,
+    if (source != null) 'source': source,
+    if (healthConnectId != null) 'healthConnectId': healthConnectId,
+  };
 }

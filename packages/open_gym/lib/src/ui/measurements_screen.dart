@@ -7,10 +7,7 @@ import 'progress_photos_screen.dart';
 
 /// Local-first bodyweight weigh-ins and body measurements screen.
 class MeasurementsScreen extends StatelessWidget {
-  const MeasurementsScreen({
-    super.key,
-    required this.controller,
-  });
+  const MeasurementsScreen({super.key, required this.controller});
 
   final OpenGymController controller;
 
@@ -33,8 +30,9 @@ class MeasurementsScreen extends StatelessWidget {
           children: <Widget>[
             TextField(
               controller: weightCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: InputDecoration(
                 labelText: 'Weight (${controller.preferences.weightUnit})',
                 border: const OutlineInputBorder(),
@@ -59,8 +57,9 @@ class MeasurementsScreen extends StatelessWidget {
             onPressed: () {
               final w = double.tryParse(weightCtrl.text.replaceAll(',', '.'));
               if (w == null || w <= 0) return;
-              final weightKg =
-                  controller.preferences.usePounds ? w * 0.45359237 : w;
+              final weightKg = controller.preferences.usePounds
+                  ? w * 0.45359237
+                  : w;
               Navigator.of(dialogContext).pop(
                 WeighIn.create(
                   date: _todayIso(),
@@ -104,8 +103,9 @@ class MeasurementsScreen extends StatelessWidget {
             children: <Widget>[
               TextField(
                 controller: bfCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Body Fat (%)',
                   border: OutlineInputBorder(),
@@ -114,8 +114,9 @@ class MeasurementsScreen extends StatelessWidget {
               const SizedBox(height: 10),
               TextField(
                 controller: waistCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Waist (cm)',
                   border: OutlineInputBorder(),
@@ -124,8 +125,9 @@ class MeasurementsScreen extends StatelessWidget {
               const SizedBox(height: 10),
               TextField(
                 controller: chestCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Chest (cm)',
                   border: OutlineInputBorder(),
@@ -134,8 +136,9 @@ class MeasurementsScreen extends StatelessWidget {
               const SizedBox(height: 10),
               TextField(
                 controller: armsCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Arms (cm)',
                   border: OutlineInputBorder(),
@@ -149,8 +152,9 @@ class MeasurementsScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   TextField(
                     controller: hipsCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Hips (cm)',
                       border: OutlineInputBorder(),
@@ -159,8 +163,9 @@ class MeasurementsScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   TextField(
                     controller: thighsCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Thighs (cm)',
                       border: OutlineInputBorder(),
@@ -169,8 +174,9 @@ class MeasurementsScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   TextField(
                     controller: calvesCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Calves (cm)',
                       border: OutlineInputBorder(),
@@ -325,8 +331,7 @@ class MeasurementsScreen extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
-                  builder: (_) =>
-                      ProgressPhotosScreen(controller: controller),
+                  builder: (_) => ProgressPhotosScreen(controller: controller),
                 ),
               ),
               icon: const Icon(Icons.photo_library_outlined),
