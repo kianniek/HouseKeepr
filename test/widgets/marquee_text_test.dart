@@ -4,8 +4,9 @@ import 'package:housekeepr/ui/common/widgets/marquee_text.dart';
 import 'package:marquee/marquee.dart';
 
 void main() {
-  testWidgets('MarqueeText uses Text when short and Marquee when overflowing',
-      (tester) async {
+  testWidgets('MarqueeText uses Text when short and Marquee when overflowing', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(

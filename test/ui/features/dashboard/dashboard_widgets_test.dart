@@ -195,7 +195,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final loadedHeight = tester.getSize(find.byType(StableLoadingCard)).height;
+      final loadedHeight = tester
+          .getSize(find.byType(StableLoadingCard))
+          .height;
       expect(loadedHeight, greaterThanOrEqualTo(276));
 
       // Transition to loading state: height must stay at the previous height
@@ -217,7 +219,9 @@ void main() {
       );
       await tester.pump();
 
-      final reloadingHeight = tester.getSize(find.byType(StableLoadingCard)).height;
+      final reloadingHeight = tester
+          .getSize(find.byType(StableLoadingCard))
+          .height;
       expect(reloadingHeight, closeTo(loadedHeight, 1.0));
 
       // Simulate fresh mount (clear memory cache, read from SharedPreferences)

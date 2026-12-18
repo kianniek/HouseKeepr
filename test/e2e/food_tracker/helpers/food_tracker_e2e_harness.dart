@@ -111,7 +111,9 @@ enum FakeHealthConnectMode {
 
 /// MethodChannel fake for `housekeepr/health_connect` on the root app side.
 class FakeHealthConnectChannel {
-  static const MethodChannel channel = MethodChannel('housekeepr/health_connect');
+  static const MethodChannel channel = MethodChannel(
+    'housekeepr/health_connect',
+  );
   static const Set<String> validMealTypes = <String>{
     'breakfast',
     'lunch',
@@ -154,14 +156,12 @@ class FakeHealthConnectChannel {
             return switch (mode) {
               FakeHealthConnectMode.available ||
               FakeHealthConnectMode.permissionsDeclined ||
-              FakeHealthConnectMode.writeFailure =>
-                'available',
+              FakeHealthConnectMode.writeFailure => 'available',
               FakeHealthConnectMode.providerUpdateRequired =>
                 'providerUpdateRequired',
               FakeHealthConnectMode.unavailable ||
               FakeHealthConnectMode.missingPlugin ||
-              FakeHealthConnectMode.unsupportedSdk =>
-                'unavailable',
+              FakeHealthConnectMode.unsupportedSdk => 'unavailable',
             };
           case 'openHealthConnectSettings':
             if (openSettingsException != null) {
@@ -189,7 +189,8 @@ class FakeHealthConnectChannel {
                 message: 'Health Connect is not available.',
               );
             }
-            final granted = mode == FakeHealthConnectMode.available ||
+            final granted =
+                mode == FakeHealthConnectMode.available ||
                 mode == FakeHealthConnectMode.writeFailure;
             if (granted) {
               grantedPermissions.addAll(requested);

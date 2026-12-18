@@ -24,91 +24,97 @@ void main() {
       expect(layout.hidden, isEmpty);
     });
 
-    test('persists order and hidden widgets and handles unknown/missing ids', () async {
-      final prefs = await SharedPreferences.getInstance();
-      final store = DashboardLayoutStore(prefs: prefs);
+    test(
+      'persists order and hidden widgets and handles unknown/missing ids',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final store = DashboardLayoutStore(prefs: prefs);
 
-      await store.saveOrder([
-        DashboardWidgetId.shopping,
-        DashboardWidgetId.weather,
-        DashboardWidgetId.medications,
-        DashboardWidgetId.calendar,
-      ]);
-      await store.saveHidden({DashboardWidgetId.calendar});
+        await store.saveOrder([
+          DashboardWidgetId.shopping,
+          DashboardWidgetId.weather,
+          DashboardWidgetId.medications,
+          DashboardWidgetId.calendar,
+        ]);
+        await store.saveHidden({DashboardWidgetId.calendar});
 
-      final loaded = await store.load();
-      expect(loaded.order, [
-        DashboardWidgetId.shopping,
-        DashboardWidgetId.weather,
-        DashboardWidgetId.medications,
-        DashboardWidgetId.calendar,
-      ]);
-      expect(loaded.hidden, {DashboardWidgetId.calendar});
+        final loaded = await store.load();
+        expect(loaded.order, [
+          DashboardWidgetId.shopping,
+          DashboardWidgetId.weather,
+          DashboardWidgetId.medications,
+          DashboardWidgetId.calendar,
+        ]);
+        expect(loaded.hidden, {DashboardWidgetId.calendar});
 
-      // Simulate corrupted/partial stored list
-      await prefs.setStringList(DashboardLayoutStore.orderKey, [
-        'medications',
-        'unknown_widget',
-      ]);
-      final migrated = await store.load();
-      expect(migrated.order.first, DashboardWidgetId.medications);
-      expect(migrated.order.toSet(), DashboardWidgetId.values.toSet());
-    });
+        // Simulate corrupted/partial stored list
+        await prefs.setStringList(DashboardLayoutStore.orderKey, [
+          'medications',
+          'unknown_widget',
+        ]);
+        final migrated = await store.load();
+        expect(migrated.order.first, DashboardWidgetId.medications);
+        expect(migrated.order.toSet(), DashboardWidgetId.values.toSet());
+      },
+    );
   });
 
   group('EditableBentoTile & HiddenBentoTile', () {
-    testWidgets('long-press enters edit mode, × hides, tap restores, drag reorders', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: _TestBentoHarness())),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'long-press enters edit mode, × hides, tap restores, drag reorders',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: _TestBentoHarness())),
+        );
+        await tester.pumpAndSettle();
 
-      // Initially not in edit mode
-      expect(find.text('Done'), findsNothing);
-      expect(find.byIcon(Icons.close), findsNothing);
+        // Initially not in edit mode
+        expect(find.text('Done'), findsNothing);
+        expect(find.byIcon(Icons.close), findsNothing);
 
-      // Long-press first tile to enter edit mode
-      final weatherFinder = find.text('Weather Card');
-      final gesture = await tester.startGesture(tester.getCenter(weatherFinder));
-      await tester.pump(const Duration(milliseconds: 600));
-      await gesture.up();
-      await tester.pump();
+        // Long-press first tile to enter edit mode
+        final weatherFinder = find.text('Weather Card');
+        final gesture = await tester.startGesture(
+          tester.getCenter(weatherFinder),
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+        await gesture.up();
+        await tester.pump();
 
-      expect(find.text('Done'), findsOneWidget);
-      expect(find.byIcon(Icons.close), findsNWidgets(4));
+        expect(find.text('Done'), findsOneWidget);
+        expect(find.byIcon(Icons.close), findsNWidgets(4));
 
-      // Remove Weather via its × badge -> moves to hidden tray
-      await tester.tap(find.byIcon(Icons.close).first);
-      await tester.pump();
+        // Remove Weather via its × badge -> moves to hidden tray
+        await tester.tap(find.byIcon(Icons.close).first);
+        await tester.pump();
 
-      expect(find.text('Hidden widgets'), findsOneWidget);
-      expect(find.byIcon(Icons.add), findsOneWidget);
-      expect(find.byIcon(Icons.close), findsNWidgets(3));
+        expect(find.text('Hidden widgets'), findsOneWidget);
+        expect(find.byIcon(Icons.add), findsOneWidget);
+        expect(find.byIcon(Icons.close), findsNWidgets(3));
 
-      // Restore Weather by tapping it in the hidden tray
-      await tester.tap(find.byIcon(Icons.add));
-      await tester.pump();
+        // Restore Weather by tapping it in the hidden tray
+        await tester.tap(find.byIcon(Icons.add));
+        await tester.pump();
 
-      expect(find.text('Hidden widgets'), findsNothing);
-      expect(find.byIcon(Icons.close), findsNWidgets(4));
+        expect(find.text('Hidden widgets'), findsNothing);
+        expect(find.byIcon(Icons.close), findsNWidgets(4));
 
-      // Drag Calendar onto Weather to reorder
-      final calendarCenter = tester.getCenter(find.text('Calendar Card'));
-      final weatherCenter = tester.getCenter(find.text('Weather Card'));
-      await tester.timedDragFrom(
-        calendarCenter,
-        weatherCenter - calendarCenter,
-        const Duration(milliseconds: 300),
-      );
-      await tester.pump();
+        // Drag Calendar onto Weather to reorder
+        final calendarCenter = tester.getCenter(find.text('Calendar Card'));
+        final weatherCenter = tester.getCenter(find.text('Weather Card'));
+        await tester.timedDragFrom(
+          calendarCenter,
+          weatherCenter - calendarCenter,
+          const Duration(milliseconds: 300),
+        );
+        await tester.pump();
 
-      // Exit edit mode
-      await tester.tap(find.text('Done'));
-      await tester.pump();
-      expect(find.text('Done'), findsNothing);
-    });
+        // Exit edit mode
+        await tester.tap(find.text('Done'));
+        await tester.pump();
+        expect(find.text('Done'), findsNothing);
+      },
+    );
 
     testWidgets(
       'dragging ShoppingListWidget provides ShoppingCubit to Overlay feedback',

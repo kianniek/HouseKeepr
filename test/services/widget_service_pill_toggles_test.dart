@@ -44,18 +44,21 @@ void main() {
       expect(todaySummary.isEveningTaken, isFalse);
     });
 
-    test('applies today toggle and legacy 2-part toggle to fallback now date', () async {
-      final today = DateTime(2026, 11, 20);
+    test(
+      'applies today toggle and legacy 2-part toggle to fallback now date',
+      () async {
+        final today = DateTime(2026, 11, 20);
 
-      await WidgetService.instance.reconcilePendingPillTogglesData(
-        'morning:true,evening:true:2026-11-20',
-        repository,
-        now: today,
-      );
+        await WidgetService.instance.reconcilePendingPillTogglesData(
+          'morning:true,evening:true:2026-11-20',
+          repository,
+          now: today,
+        );
 
-      final todaySummary = await repository.getWidgetSummary(today);
-      expect(todaySummary.isMorningTaken, isTrue);
-      expect(todaySummary.isEveningTaken, isTrue);
-    });
+        final todaySummary = await repository.getWidgetSummary(today);
+        expect(todaySummary.isMorningTaken, isTrue);
+        expect(todaySummary.isEveningTaken, isTrue);
+      },
+    );
   });
 }

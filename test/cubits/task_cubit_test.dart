@@ -59,18 +59,21 @@ void main() {
       cubit.close();
     });
 
-    test('adds a task via upsertTask without wiping unpaginated tasks', () async {
-      final cubit = TaskCubit(mockRepo, settings: mockSettings);
-      await cubit.initializationFuture;
+    test(
+      'adds a task via upsertTask without wiping unpaginated tasks',
+      () async {
+        final cubit = TaskCubit(mockRepo, settings: mockSettings);
+        await cubit.initializationFuture;
 
-      await cubit.addTask(Task(id: '1', title: 'Test Task'));
+        await cubit.addTask(Task(id: '1', title: 'Test Task'));
 
-      expect(cubit.state.tasks.length, 1);
-      expect(cubit.state.tasks.first.title, 'Test Task');
-      verify(() => mockRepo.upsertTask(any())).called(1);
-      verifyNever(() => mockRepo.saveTasks(any()));
-      cubit.close();
-    });
+        expect(cubit.state.tasks.length, 1);
+        expect(cubit.state.tasks.first.title, 'Test Task');
+        verify(() => mockRepo.upsertTask(any())).called(1);
+        verifyNever(() => mockRepo.saveTasks(any()));
+        cubit.close();
+      },
+    );
 
     test('addTasksBatch upserts all tasks in a single batch', () async {
       final cubit = TaskCubit(mockRepo, settings: mockSettings);

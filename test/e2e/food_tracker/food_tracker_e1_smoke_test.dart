@@ -19,7 +19,10 @@ void main() {
           await pumpToolsLibraryPage(tester);
           expect(find.text('Tools Library'), findsOneWidget);
           expect(find.text('HealthKeepr'), findsOneWidget);
-          expect(shortcuts.calls.map((c) => c.method), contains('canPinShortcuts'));
+          expect(
+            shortcuts.calls.map((c) => c.method),
+            contains('canPinShortcuts'),
+          );
 
           await tester.tap(find.text('Health'));
           await tester.pump();
@@ -127,54 +130,62 @@ void main() {
   });
 
   group('E1 Root FakeHealthConnectChannel Smoke Tests', () {
-    test('FakeHealthConnectChannel verifies writeNutrition contract and fallback modes', () async {
-      final hc = FakeHealthConnectChannel()
-        ..mode = FakeHealthConnectMode.available
-        ..install();
+    test(
+      'FakeHealthConnectChannel verifies writeNutrition contract and fallback modes',
+      () async {
+        final hc = FakeHealthConnectChannel()
+          ..mode = FakeHealthConnectMode.available
+          ..install();
 
-      final status = await FakeHealthConnectChannel.channel
-          .invokeMethod<String>('getSdkStatus');
-      expect(status, 'available');
+        final status = await FakeHealthConnectChannel.channel
+            .invokeMethod<String>('getSdkStatus');
+        expect(status, 'available');
 
-      final recordId = await FakeHealthConnectChannel.channel
-          .invokeMethod<String>('writeNutrition', <String, dynamic>{
-        'id': 'root-meal-1',
-        'name': 'Oatmeal',
-        'mealType': 'breakfast',
-        'timeIso': '2026-11-22T07:30:00.000Z',
-        'kcal': 163.2,
-        'proteinGrams': 5.76,
-        'carbsGrams': 28.8,
-        'fatGrams': 3.36,
-      });
-      expect(recordId, 'hc_nutrition_root-meal-1');
-      expect(hc.writtenNutritionPayloads, hasLength(1));
+        final recordId = await FakeHealthConnectChannel.channel
+            .invokeMethod<String>('writeNutrition', <String, dynamic>{
+              'id': 'root-meal-1',
+              'name': 'Oatmeal',
+              'mealType': 'breakfast',
+              'timeIso': '2026-11-22T07:30:00.000Z',
+              'kcal': 163.2,
+              'proteinGrams': 5.76,
+              'carbsGrams': 28.8,
+              'fatGrams': 3.36,
+            });
+        expect(recordId, 'hc_nutrition_root-meal-1');
+        expect(hc.writtenNutritionPayloads, hasLength(1));
 
-      hc
-        ..mode = FakeHealthConnectMode.unavailable
-        ..install();
-      expect(
-        await FakeHealthConnectChannel.channel
-            .invokeMethod<String>('getSdkStatus'),
-        'unavailable',
-      );
-      await expectLater(
-        FakeHealthConnectChannel.channel.invokeMethod<String>(
-          'writeNutrition',
-          <String, dynamic>{
-            'id': 'root-meal-2',
-            'name': 'Apple',
-            'mealType': 'snack',
-            'timeIso': '2026-11-22T10:00:00.000Z',
-            'kcal': 95.0,
-            'proteinGrams': 0.5,
-            'carbsGrams': 25.0,
-            'fatGrams': 0.3,
-          },
-        ),
-        throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'HC_UNAVAILABLE')),
-      );
-    });
+        hc
+          ..mode = FakeHealthConnectMode.unavailable
+          ..install();
+        expect(
+          await FakeHealthConnectChannel.channel.invokeMethod<String>(
+            'getSdkStatus',
+          ),
+          'unavailable',
+        );
+        await expectLater(
+          FakeHealthConnectChannel.channel
+              .invokeMethod<String>('writeNutrition', <String, dynamic>{
+                'id': 'root-meal-2',
+                'name': 'Apple',
+                'mealType': 'snack',
+                'timeIso': '2026-11-22T10:00:00.000Z',
+                'kcal': 95.0,
+                'proteinGrams': 0.5,
+                'carbsGrams': 25.0,
+                'fatGrams': 0.3,
+              }),
+          throwsA(
+            isA<PlatformException>().having(
+              (e) => e.code,
+              'code',
+              'HC_UNAVAILABLE',
+            ),
+          ),
+        );
+      },
+    );
 
     test(
       'FakeHealthConnectChannel rejects null/int/whitespace args, empty hasPermissions, ungranted write_nutrition, and simulates openSettingsException',
@@ -184,47 +195,57 @@ void main() {
           ..install();
 
         await expectLater(
-          FakeHealthConnectChannel.channel.invokeMethod<String>('writeNutrition'),
+          FakeHealthConnectChannel.channel.invokeMethod<String>(
+            'writeNutrition',
+          ),
           throwsA(
-            isA<PlatformException>().having((e) => e.code, 'code', 'INVALID_ARGS'),
+            isA<PlatformException>().having(
+              (e) => e.code,
+              'code',
+              'INVALID_ARGS',
+            ),
           ),
         );
 
         await expectLater(
-          FakeHealthConnectChannel.channel.invokeMethod<String>(
-            'writeNutrition',
-            <String, dynamic>{
-              'id': 'root-int',
-              'name': 'Apple',
-              'mealType': 'snack',
-              'timeIso': '2026-11-22T10:00:00.000Z',
-              'kcal': 95,
-              'proteinGrams': 0.5,
-              'carbsGrams': 25.0,
-              'fatGrams': 0.3,
-            },
-          ),
+          FakeHealthConnectChannel.channel
+              .invokeMethod<String>('writeNutrition', <String, dynamic>{
+                'id': 'root-int',
+                'name': 'Apple',
+                'mealType': 'snack',
+                'timeIso': '2026-11-22T10:00:00.000Z',
+                'kcal': 95,
+                'proteinGrams': 0.5,
+                'carbsGrams': 25.0,
+                'fatGrams': 0.3,
+              }),
           throwsA(
-            isA<PlatformException>().having((e) => e.code, 'code', 'INVALID_ARGS'),
+            isA<PlatformException>().having(
+              (e) => e.code,
+              'code',
+              'INVALID_ARGS',
+            ),
           ),
         );
 
         await expectLater(
-          FakeHealthConnectChannel.channel.invokeMethod<String>(
-            'writeNutrition',
-            <String, dynamic>{
-              'id': 'root-ws',
-              'name': '   ',
-              'mealType': 'snack',
-              'timeIso': '2026-11-22T10:00:00.000Z',
-              'kcal': 95.0,
-              'proteinGrams': 0.5,
-              'carbsGrams': 25.0,
-              'fatGrams': 0.3,
-            },
-          ),
+          FakeHealthConnectChannel.channel
+              .invokeMethod<String>('writeNutrition', <String, dynamic>{
+                'id': 'root-ws',
+                'name': '   ',
+                'mealType': 'snack',
+                'timeIso': '2026-11-22T10:00:00.000Z',
+                'kcal': 95.0,
+                'proteinGrams': 0.5,
+                'carbsGrams': 25.0,
+                'fatGrams': 0.3,
+              }),
           throwsA(
-            isA<PlatformException>().having((e) => e.code, 'code', 'INVALID_ARGS'),
+            isA<PlatformException>().having(
+              (e) => e.code,
+              'code',
+              'INVALID_ARGS',
+            ),
           ),
         );
 
@@ -247,19 +268,17 @@ void main() {
           isFalse,
         );
         await expectLater(
-          FakeHealthConnectChannel.channel.invokeMethod<String>(
-            'writeNutrition',
-            <String, dynamic>{
-              'id': 'root-ungranted',
-              'name': 'Apple',
-              'mealType': 'snack',
-              'timeIso': '2026-11-22T10:00:00.000Z',
-              'kcal': 95.0,
-              'proteinGrams': 0.5,
-              'carbsGrams': 25.0,
-              'fatGrams': 0.3,
-            },
-          ),
+          FakeHealthConnectChannel.channel
+              .invokeMethod<String>('writeNutrition', <String, dynamic>{
+                'id': 'root-ungranted',
+                'name': 'Apple',
+                'mealType': 'snack',
+                'timeIso': '2026-11-22T10:00:00.000Z',
+                'kcal': 95.0,
+                'proteinGrams': 0.5,
+                'carbsGrams': 25.0,
+                'fatGrams': 0.3,
+              }),
           throwsA(
             isA<PlatformException>().having(
               (e) => e.code,

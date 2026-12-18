@@ -20,7 +20,9 @@ void main() {
       );
       expect(RecipeImportService.isRecipeUrl('2 pakken melk'), isFalse);
       expect(
-        RecipeImportService.isRecipeUrl('this-is-supposed-to-be-not-a-valid-url'),
+        RecipeImportService.isRecipeUrl(
+          'this-is-supposed-to-be-not-a-valid-url',
+        ),
         isFalse,
       );
     });
@@ -87,9 +89,10 @@ void main() {
       expect(recipe.ingredients[0].unit, 'g');
     });
 
-    test('parses @graph JSON-LD Recipe (Jumbo / WordPress Yoast style)',
-        () async {
-      const html = '''
+    test(
+      'parses @graph JSON-LD Recipe (Jumbo / WordPress Yoast style)',
+      () async {
+        const html = '''
       <html>
         <head>
           <script type="application/ld+json">
@@ -114,20 +117,21 @@ void main() {
       </html>
       ''';
 
-      final service = RecipeImportService(
-        client: MockClient((_) async => http.Response(html, 200)),
-      );
+        final service = RecipeImportService(
+          client: MockClient((_) async => http.Response(html, 200)),
+        );
 
-      final recipe = await service.fetchAndParse(
-        'https://www.jumbo.com/recepten/hutspot-met-rookworst-999615',
-      );
+        final recipe = await service.fetchAndParse(
+          'https://www.jumbo.com/recepten/hutspot-met-rookworst-999615',
+        );
 
-      expect(recipe.title, 'Klassieke Appeltaart');
-      expect(recipe.sourceName, 'Jumbo');
-      expect(recipe.servings, 8);
-      expect(recipe.ingredients.length, 2);
-      expect(recipe.ingredients[1].name, 'Roomboter');
-    });
+        expect(recipe.title, 'Klassieke Appeltaart');
+        expect(recipe.sourceName, 'Jumbo');
+        expect(recipe.servings, 8);
+        expect(recipe.ingredients.length, 2);
+        expect(recipe.ingredients[1].name, 'Roomboter');
+      },
+    );
 
     test('falls back to Microdata when JSON-LD is missing', () async {
       const html = '''

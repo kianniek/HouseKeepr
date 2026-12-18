@@ -265,22 +265,25 @@ void main() {
   });
 
   group('ShoppingCubit view preference persistence', () {
-    test('persists aisleModeEnabled and flatViewEnabled across restarts', () async {
-      final cubit = await createCubit(withQueue: false);
-      expect(cubit.state.aisleModeEnabled, isFalse);
-      expect(cubit.state.flatViewEnabled, isFalse);
+    test(
+      'persists aisleModeEnabled and flatViewEnabled across restarts',
+      () async {
+        final cubit = await createCubit(withQueue: false);
+        expect(cubit.state.aisleModeEnabled, isFalse);
+        expect(cubit.state.flatViewEnabled, isFalse);
 
-      cubit.toggleAisleMode();
-      cubit.toggleFlatView();
-      await pumpEventQueue();
+        cubit.toggleAisleMode();
+        cubit.toggleFlatView();
+        await pumpEventQueue();
 
-      expect(cubit.state.aisleModeEnabled, isTrue);
-      expect(cubit.state.flatViewEnabled, isTrue);
+        expect(cubit.state.aisleModeEnabled, isTrue);
+        expect(cubit.state.flatViewEnabled, isTrue);
 
-      final restarted = await createCubit(withQueue: false);
-      expect(restarted.state.aisleModeEnabled, isTrue);
-      expect(restarted.state.flatViewEnabled, isTrue);
-    });
+        final restarted = await createCubit(withQueue: false);
+        expect(restarted.state.aisleModeEnabled, isTrue);
+        expect(restarted.state.flatViewEnabled, isTrue);
+      },
+    );
   });
 
   group('Phase 1 state & quantity fixes', () {
@@ -335,48 +338,50 @@ void main() {
   });
 
   group('Phase 3 item editing, uncheck-all, and parser integration', () {
-    test('updateItemDetails updates name, note, quantity, unit, and category',
-        () async {
-      await repo.saveItems([
-        _item('a').copyWith(
-          name: 'Milk',
-          note: 'Old note',
+    test(
+      'updateItemDetails updates name, note, quantity, unit, and category',
+      () async {
+        await repo.saveItems([
+          _item('a').copyWith(
+            name: 'Milk',
+            note: 'Old note',
+            quantity: 1,
+            unit: 'pak',
+            category: GroceryCategory.dairy,
+          ),
+        ]);
+        final cubit = await createCubit();
+
+        await cubit.updateItemDetails(
+          'a',
+          name: 'oat milk',
+          note: '  Barista  ',
+          quantity: 2.5,
+          unit: 'L',
+          category: GroceryCategory.beverages,
+        );
+
+        final updated = cubit.state.items.single;
+        expect(updated.name, 'Oat Milk');
+        expect(updated.note, 'Barista');
+        expect(updated.quantity, 2.5);
+        expect(updated.unit, 'L');
+        expect(updated.category, GroceryCategory.beverages);
+
+        // Verify clearing note and unit to null works
+        await cubit.updateItemDetails(
+          'a',
+          name: 'Oat Milk',
+          note: '   ',
           quantity: 1,
-          unit: 'pak',
-          category: GroceryCategory.dairy,
-        ),
-      ]);
-      final cubit = await createCubit();
-
-      await cubit.updateItemDetails(
-        'a',
-        name: 'oat milk',
-        note: '  Barista  ',
-        quantity: 2.5,
-        unit: 'L',
-        category: GroceryCategory.beverages,
-      );
-
-      final updated = cubit.state.items.single;
-      expect(updated.name, 'Oat Milk');
-      expect(updated.note, 'Barista');
-      expect(updated.quantity, 2.5);
-      expect(updated.unit, 'L');
-      expect(updated.category, GroceryCategory.beverages);
-
-      // Verify clearing note and unit to null works
-      await cubit.updateItemDetails(
-        'a',
-        name: 'Oat Milk',
-        note: '   ',
-        quantity: 1,
-        unit: null,
-        category: GroceryCategory.beverages,
-      );
-      final cleared = cubit.state.items.single;
-      expect(cleared.note, isNull);
-      expect(cleared.unit, isNull);
-    });
+          unit: null,
+          category: GroceryCategory.beverages,
+        );
+        final cleared = cubit.state.items.single;
+        expect(cleared.note, isNull);
+        expect(cleared.unit, isNull);
+      },
+    );
 
     test('uncheckAllCompleted and recheckItems round-trip', () async {
       await repo.saveItems([
@@ -398,79 +403,90 @@ void main() {
       expect(byId['c']!.checked, isFalse);
     });
 
-    test('GroceryParser.parseLine integrates with ShoppingCubit.addItem',
-        () async {
-      final cubit = await createCubit();
-      final parsed = GroceryParser.parseLine('2 pakken melk');
-      await cubit.addItem(
-        parsed.name,
-        note: parsed.note,
-        quantity: parsed.quantity,
-        unit: parsed.unit,
-        category: parsed.category,
-      );
+    test(
+      'GroceryParser.parseLine integrates with ShoppingCubit.addItem',
+      () async {
+        final cubit = await createCubit();
+        final parsed = GroceryParser.parseLine('2 pakken melk');
+        await cubit.addItem(
+          parsed.name,
+          note: parsed.note,
+          quantity: parsed.quantity,
+          unit: parsed.unit,
+          category: parsed.category,
+        );
 
-      final added = cubit.state.items.single;
-      expect(added.name, 'Melk');
-      expect(added.quantity, 2.0);
-      expect(added.unit, 'pak');
-    });
+        final added = cubit.state.items.single;
+        expect(added.name, 'Melk');
+        expect(added.quantity, 2.0);
+        expect(added.unit, 'pak');
+      },
+    );
   });
 
   group('Learning system integration', () {
-    test('addItem applies learned category, quantity, and unit when omitted',
-        () async {
-      await ShoppingProductsService.instance.learnProductUsage(
-        'Halfvolle Melk',
-        category: GroceryCategory.dairy,
-        quantity: 2.0,
-        unit: 'L',
-      );
-      final cubit = await createCubit();
+    test(
+      'addItem applies learned category, quantity, and unit when omitted',
+      () async {
+        await ShoppingProductsService.instance.learnProductUsage(
+          'Halfvolle Melk',
+          category: GroceryCategory.dairy,
+          quantity: 2.0,
+          unit: 'L',
+        );
+        final cubit = await createCubit();
 
-      await cubit.addItem('halfvolle melk');
-      final item = cubit.state.items.single;
-      expect(item.category, GroceryCategory.dairy);
-      expect(item.quantity, 2.0);
-      expect(item.unit, 'L');
-    });
+        await cubit.addItem('halfvolle melk');
+        final item = cubit.state.items.single;
+        expect(item.category, GroceryCategory.dairy);
+        expect(item.quantity, 2.0);
+        expect(item.unit, 'L');
+      },
+    );
 
-    test('addItem respects explicit quantity/unit over learned defaults',
-        () async {
-      await ShoppingProductsService.instance.learnProductUsage(
-        'Halfvolle Melk',
-        category: GroceryCategory.dairy,
-        quantity: 2.0,
-        unit: 'L',
-      );
-      final cubit = await createCubit();
+    test(
+      'addItem respects explicit quantity/unit over learned defaults',
+      () async {
+        await ShoppingProductsService.instance.learnProductUsage(
+          'Halfvolle Melk',
+          category: GroceryCategory.dairy,
+          quantity: 2.0,
+          unit: 'L',
+        );
+        final cubit = await createCubit();
 
-      await cubit.addItem('halfvolle melk', quantity: 1.0, unit: 'pak');
-      final item = cubit.state.items.single;
-      expect(item.quantity, 1.0);
-      expect(item.unit, 'pak');
-    });
+        await cubit.addItem('halfvolle melk', quantity: 1.0, unit: 'pak');
+        final item = cubit.state.items.single;
+        expect(item.quantity, 1.0);
+        expect(item.unit, 'pak');
+      },
+    );
 
-    test('checking off and editing an item records usage for future adds',
-        () async {
-      final cubit = await createCubit();
-      await cubit.addItem('Koffiebonen', category: GroceryCategory.coffeeAndTea);
-      final id = cubit.state.items.single.id;
+    test(
+      'checking off and editing an item records usage for future adds',
+      () async {
+        final cubit = await createCubit();
+        await cubit.addItem(
+          'Koffiebonen',
+          category: GroceryCategory.coffeeAndTea,
+        );
+        final id = cubit.state.items.single.id;
 
-      await cubit.updateQuantityAndUnit(id, 500, 'g');
-      await cubit.toggleItem(id);
-      await pumpEventQueue();
+        await cubit.updateQuantityAndUnit(id, 500, 'g');
+        await cubit.toggleItem(id);
+        await pumpEventQueue();
 
-      final usual = ShoppingProductsService.instance.getUsualQuantityAndUnit(
-        'koffiebonen',
-      );
-      expect(usual?.quantity, 500.0);
-      expect(usual?.unit, 'g');
-      expect(
-        ShoppingProductsService.instance.getCategoryForProduct('koffiebonen'),
-        GroceryCategory.coffeeAndTea,
-      );
-    });
+        final usual = ShoppingProductsService.instance.getUsualQuantityAndUnit(
+          'koffiebonen',
+        );
+        expect(usual?.quantity, 500.0);
+        expect(usual?.unit, 'g');
+        expect(
+          ShoppingProductsService.instance.getCategoryForProduct('koffiebonen'),
+          GroceryCategory.coffeeAndTea,
+        );
+      },
+    );
   });
 
   group('recipe parent containers', () {
@@ -517,78 +533,83 @@ void main() {
       expect(children.map((c) => c.name), containsAll(['Spaghetti', 'Eieren']));
     });
 
-    test('toggling recipe parent toggles all children and vice versa', () async {
-      final cubit = await createCubit();
-      final recipe = await cubit.addRecipe(
-        title: 'Pannenkoeken',
-        url: 'https://www.jumbo.com/recepten/pannenkoeken',
-        sourceName: 'Jumbo',
-        ingredients: const [
-          ParsedGroceryItem(
-            name: 'Bloem',
-            quantity: 250,
-            unit: 'g',
-            category: GroceryCategory.baking,
-          ),
-          ParsedGroceryItem(
-            name: 'Melk',
-            quantity: 500,
-            unit: 'ml',
-            category: GroceryCategory.dairy,
-          ),
-        ],
-      );
+    test(
+      'toggling recipe parent toggles all children and vice versa',
+      () async {
+        final cubit = await createCubit();
+        final recipe = await cubit.addRecipe(
+          title: 'Pannenkoeken',
+          url: 'https://www.jumbo.com/recepten/pannenkoeken',
+          sourceName: 'Jumbo',
+          ingredients: const [
+            ParsedGroceryItem(
+              name: 'Bloem',
+              quantity: 250,
+              unit: 'g',
+              category: GroceryCategory.baking,
+            ),
+            ParsedGroceryItem(
+              name: 'Melk',
+              quantity: 500,
+              unit: 'ml',
+              category: GroceryCategory.dairy,
+            ),
+          ],
+        );
 
-      // Toggle parent -> checks both children
-      await cubit.toggleItem(recipe.id);
-      var parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
-      var children = cubit.state.items
-          .where((i) => i.parentRecipeId == recipe.id)
-          .toList();
-      expect(parent.checked, isTrue);
-      expect(children.every((c) => c.checked), isTrue);
+        // Toggle parent -> checks both children
+        await cubit.toggleItem(recipe.id);
+        var parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
+        var children = cubit.state.items
+            .where((i) => i.parentRecipeId == recipe.id)
+            .toList();
+        expect(parent.checked, isTrue);
+        expect(children.every((c) => c.checked), isTrue);
 
-      // Uncheck one child -> unchecks parent too
-      await cubit.toggleItem(children.first.id);
-      parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
-      expect(parent.checked, isFalse);
+        // Uncheck one child -> unchecks parent too
+        await cubit.toggleItem(children.first.id);
+        parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
+        expect(parent.checked, isFalse);
 
-      // Re-check that child -> all children checked -> parent becomes checked
-      await cubit.toggleItem(children.first.id);
-      parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
-      expect(parent.checked, isTrue);
-    });
+        // Re-check that child -> all children checked -> parent becomes checked
+        await cubit.toggleItem(children.first.id);
+        parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
+        expect(parent.checked, isTrue);
+      },
+    );
 
-    test('deleteRecipeWithChildren soft-deletes and restoreItems restores group',
-        () async {
-      final cubit = await createCubit();
-      final recipe = await cubit.addRecipe(
-        title: 'Appeltaart',
-        url: 'https://rutgerbakt.nl/appeltaart',
-        sourceName: 'rutgerbakt.nl',
-        ingredients: const [
-          ParsedGroceryItem(
-            name: 'Appels',
-            quantity: 6,
-            category: GroceryCategory.fruit,
-          ),
-          ParsedGroceryItem(
-            name: 'Boter',
-            quantity: 200,
-            unit: 'g',
-            category: GroceryCategory.dairy,
-          ),
-        ],
-      );
+    test(
+      'deleteRecipeWithChildren soft-deletes and restoreItems restores group',
+      () async {
+        final cubit = await createCubit();
+        final recipe = await cubit.addRecipe(
+          title: 'Appeltaart',
+          url: 'https://rutgerbakt.nl/appeltaart',
+          sourceName: 'rutgerbakt.nl',
+          ingredients: const [
+            ParsedGroceryItem(
+              name: 'Appels',
+              quantity: 6,
+              category: GroceryCategory.fruit,
+            ),
+            ParsedGroceryItem(
+              name: 'Boter',
+              quantity: 200,
+              unit: 'g',
+              category: GroceryCategory.dairy,
+            ),
+          ],
+        );
 
-      final deleted = await cubit.deleteRecipeWithChildren(recipe.id);
-      expect(deleted.length, 3);
-      expect(cubit.state.items, isEmpty);
-      expect(cubit.state.recentlyDeleted.length, 3);
+        final deleted = await cubit.deleteRecipeWithChildren(recipe.id);
+        expect(deleted.length, 3);
+        expect(cubit.state.items, isEmpty);
+        expect(cubit.state.recentlyDeleted.length, 3);
 
-      await cubit.restoreItems(deleted.map((i) => i.id).toList());
-      expect(cubit.state.items.length, 3);
-      expect(cubit.state.recentlyDeleted, isEmpty);
-    });
+        await cubit.restoreItems(deleted.map((i) => i.id).toList());
+        expect(cubit.state.items.length, 3);
+        expect(cubit.state.recentlyDeleted, isEmpty);
+      },
+    );
   });
 }

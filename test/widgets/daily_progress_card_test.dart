@@ -72,94 +72,95 @@ void main() {
   });
 
   testWidgets(
-      'Daily Progress counts repeating tasks, shows overdue badge, and navigates to Today',
-      (tester) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final todayStr = now.toUtc().toIso8601String().split('T')[0];
+    'Daily Progress counts repeating tasks, shows overdue badge, and navigates to Today',
+    (tester) async {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final yesterday = today.subtract(const Duration(days: 1));
+      final todayStr = now.toUtc().toIso8601String().split('T')[0];
 
-    final tasks = [
-      Task(
-        id: '1',
-        title: 'Daily counter wipe',
-        room: 'Kitchen',
-        priority: TaskPriority.medium,
-        isRepeating: true,
-        repeatRule: 'every:1:day',
-        deadline: yesterday,
-        completedDates: [todayStr],
-      ),
-      Task(
-        id: '2',
-        title: 'Vacuum living room',
-        room: 'Living Room',
-        priority: TaskPriority.high,
-        deadline: today,
-      ),
-      Task(
-        id: '3',
-        title: 'Old overdue chore',
-        room: 'Bathroom',
-        priority: TaskPriority.low,
-        deadline: yesterday,
-      ),
-    ];
-
-    when(
-      () => mockRepo.loadTasksPage(
-        offset: any(named: 'offset'),
-        limit: any(named: 'limit'),
-      ),
-    ).thenReturn(tasks);
-    when(() => mockRepo.loadTasks()).thenReturn(tasks);
-
-    final cubit = TaskCubit(mockRepo, settings: mockSettings);
-    await cubit.initializationFuture;
-    final shoppingCubit = ShoppingCubit(_FakeGroceryRepository());
-    await shoppingCubit.initializationFuture;
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MultiBlocProvider(
-          providers: [
-            BlocProvider<TaskCubit>.value(value: cubit),
-            BlocProvider<ShoppingCubit>.value(value: shoppingCubit),
-          ],
-          child: DashboardPage(currentUser: mockUser),
+      final tasks = [
+        Task(
+          id: '1',
+          title: 'Daily counter wipe',
+          room: 'Kitchen',
+          priority: TaskPriority.medium,
+          isRepeating: true,
+          repeatRule: 'every:1:day',
+          deadline: yesterday,
+          completedDates: [todayStr],
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 800));
+        Task(
+          id: '2',
+          title: 'Vacuum living room',
+          room: 'Living Room',
+          priority: TaskPriority.high,
+          deadline: today,
+        ),
+        Task(
+          id: '3',
+          title: 'Old overdue chore',
+          room: 'Bathroom',
+          priority: TaskPriority.low,
+          deadline: yesterday,
+        ),
+      ];
 
-    expect(find.text('Daily Progress'), findsOneWidget);
-    expect(find.text('1 overdue'), findsOneWidget);
-    expect(find.text('1 of 2 done · 1 left'), findsOneWidget);
-    expect(find.text('50%'), findsOneWidget);
-    expect(find.text('Next up'), findsOneWidget);
-    expect(find.text('Vacuum living room'), findsOneWidget);
+      when(
+        () => mockRepo.loadTasksPage(
+          offset: any(named: 'offset'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenReturn(tasks);
+      when(() => mockRepo.loadTasks()).thenReturn(tasks);
 
-    // Tapping the Next up task opens the Task Detail bottom sheet
-    await tester.tap(find.text('Vacuum living room'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Edit'), findsOneWidget);
-    expect(find.text('Delete'), findsOneWidget);
+      final cubit = TaskCubit(mockRepo, settings: mockSettings);
+      await cubit.initializationFuture;
+      final shoppingCubit = ShoppingCubit(_FakeGroceryRepository());
+      await shoppingCubit.initializationFuture;
 
-    // Dismiss the bottom sheet
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TaskCubit>.value(value: cubit),
+              BlocProvider<ShoppingCubit>.value(value: shoppingCubit),
+            ],
+            child: DashboardPage(currentUser: mockUser),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
 
-    await tester.tap(find.text('View Today\'s Tasks'));
-    await tester.pumpAndSettle();
+      expect(find.text('Daily Progress'), findsOneWidget);
+      expect(find.text('1 overdue'), findsOneWidget);
+      expect(find.text('1 of 2 done · 1 left'), findsOneWidget);
+      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('Next up'), findsOneWidget);
+      expect(find.text('Vacuum living room'), findsOneWidget);
 
-    expect(find.byType(TasksPage), findsOneWidget);
-    expect(find.text('Due Today'), findsOneWidget);
-    expect(find.text('Overdue'), findsOneWidget);
+      // Tapping the Next up task opens the Task Detail bottom sheet
+      await tester.tap(find.text('Vacuum living room'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
 
-    await cubit.close();
-    await shoppingCubit.close();
-  });
+      // Dismiss the bottom sheet
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('View Today\'s Tasks'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TasksPage), findsOneWidget);
+      expect(find.text('Due Today'), findsOneWidget);
+      expect(find.text('Overdue'), findsOneWidget);
+
+      await cubit.close();
+      await shoppingCubit.close();
+    },
+  );
 }

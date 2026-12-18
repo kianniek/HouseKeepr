@@ -53,103 +53,109 @@ void main() {
     );
   }
 
-  testWidgets('WorkloadCalendarCard toggles Week/Month and filters TasksPage on tap',
-      (tester) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
-    final yesterday = today.subtract(const Duration(days: 1));
+  testWidgets(
+    'WorkloadCalendarCard toggles Week/Month and filters TasksPage on tap',
+    (tester) async {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final tomorrow = today.add(const Duration(days: 1));
+      final yesterday = today.subtract(const Duration(days: 1));
 
-    final tasks = [
-      Task(
-        id: '1',
-        title: 'Today chore',
-        room: 'Kitchen',
-        assignedToId: 'user-1',
-        deadline: today,
-      ),
-      Task(
-        id: '2',
-        title: 'Tomorrow chore',
-        room: 'Bathroom',
-        assignedToId: 'user-1',
-        deadline: tomorrow,
-      ),
-      Task(
-        id: '3',
-        title: 'Overdue chore',
-        room: 'Kitchen',
-        assignedToId: 'user-1',
-        deadline: yesterday,
-      ),
-    ];
+      final tasks = [
+        Task(
+          id: '1',
+          title: 'Today chore',
+          room: 'Kitchen',
+          assignedToId: 'user-1',
+          deadline: today,
+        ),
+        Task(
+          id: '2',
+          title: 'Tomorrow chore',
+          room: 'Bathroom',
+          assignedToId: 'user-1',
+          deadline: tomorrow,
+        ),
+        Task(
+          id: '3',
+          title: 'Overdue chore',
+          room: 'Kitchen',
+          assignedToId: 'user-1',
+          deadline: yesterday,
+        ),
+      ];
 
-    when(
-      () => mockRepo.loadTasksPage(
-        offset: any(named: 'offset'),
-        limit: any(named: 'limit'),
-      ),
-    ).thenReturn(tasks);
-    when(() => mockRepo.loadTasks()).thenReturn(tasks);
+      when(
+        () => mockRepo.loadTasksPage(
+          offset: any(named: 'offset'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenReturn(tasks);
+      when(() => mockRepo.loadTasks()).thenReturn(tasks);
 
-    final cubit = TaskCubit(mockRepo, settings: mockSettings);
-    await cubit.initializationFuture;
+      final cubit = TaskCubit(mockRepo, settings: mockSettings);
+      await cubit.initializationFuture;
 
-    await tester.pumpWidget(buildPage(cubit, user: mockUser));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(buildPage(cubit, user: mockUser));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(WorkloadCalendarCard), findsOneWidget);
-    // Defaults to Week view -> button shows "Month" to expand
-    expect(find.text('Month'), findsOneWidget);
-    // Compact view starts on Today (first day cell is today's day number)
-    expect(find.text('${today.day}'), findsWidgets);
+      expect(find.byType(WorkloadCalendarCard), findsOneWidget);
+      // Defaults to Week view -> button shows "Month" to expand
+      expect(find.text('Month'), findsOneWidget);
+      // Compact view starts on Today (first day cell is today's day number)
+      expect(find.text('${today.day}'), findsWidgets);
 
-    // Toggle to Month view
-    await tester.tap(find.text('Month'));
-    await tester.pumpAndSettle();
-    expect(find.text('Week'), findsOneWidget);
+      // Toggle to Month view
+      await tester.tap(find.text('Month'));
+      await tester.pumpAndSettle();
+      expect(find.text('Week'), findsOneWidget);
 
-    // Toggle back to Week view (resets to Today as first day)
-    await tester.tap(find.text('Week'));
-    await tester.pumpAndSettle();
-    expect(find.text('Month'), findsOneWidget);
+      // Toggle back to Week view (resets to Today as first day)
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(find.text('Month'), findsOneWidget);
 
-    // Tap Tomorrow in the rolling strip -> filters without shifting Today off first column
-    await tester.tap(
-      find.descendant(
-        of: find.byType(WorkloadCalendarCard),
-        matching: find.text('${tomorrow.day}'),
-      ).first,
-    );
-    await tester.pumpAndSettle();
+      // Tap Tomorrow in the rolling strip -> filters without shifting Today off first column
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(WorkloadCalendarCard),
+              matching: find.text('${tomorrow.day}'),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Tomorrow chore'), findsOneWidget);
-    expect(find.text('Today chore'), findsNothing);
-    expect(find.text('${today.day}'), findsWidgets);
+      expect(find.text('Tomorrow chore'), findsOneWidget);
+      expect(find.text('Today chore'), findsNothing);
+      expect(find.text('${today.day}'), findsWidgets);
 
-    // Tap Today in the calendar to filter to Today + Overdue
-    await tester.tap(
-      find.descendant(
-        of: find.byType(WorkloadCalendarCard),
-        matching: find.text('${today.day}'),
-      ).first,
-    );
-    await tester.pumpAndSettle();
+      // Tap Today in the calendar to filter to Today + Overdue
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(WorkloadCalendarCard),
+              matching: find.text('${today.day}'),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Overdue'), findsOneWidget);
-    expect(find.text('Due Today'), findsOneWidget);
-    expect(find.text('Today chore'), findsOneWidget);
-    expect(find.text('Overdue chore'), findsOneWidget);
-    expect(find.text('Tomorrow chore'), findsNothing);
-    expect(find.text('Clear'), findsOneWidget);
+      expect(find.text('Overdue'), findsOneWidget);
+      expect(find.text('Due Today'), findsOneWidget);
+      expect(find.text('Today chore'), findsOneWidget);
+      expect(find.text('Overdue chore'), findsOneWidget);
+      expect(find.text('Tomorrow chore'), findsNothing);
+      expect(find.text('Clear'), findsOneWidget);
 
-    // Tap Clear to return to all tasks
-    await tester.tap(find.text('Clear'));
-    await tester.pumpAndSettle();
+      // Tap Clear to return to all tasks
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Due Soon'), findsOneWidget);
-    expect(find.text('Tomorrow chore'), findsOneWidget);
+      expect(find.text('Due Soon'), findsOneWidget);
+      expect(find.text('Tomorrow chore'), findsOneWidget);
 
-    await cubit.close();
-  });
+      await cubit.close();
+    },
+  );
 }

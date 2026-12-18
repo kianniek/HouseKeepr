@@ -43,10 +43,7 @@ void main() {
         TaskRescheduler.computeFlexibilityWindow(dueToday, now: monday),
         2,
       );
-      expect(
-        TaskRescheduler.computeFlexibilityWindow(overdue, now: monday),
-        2,
-      );
+      expect(TaskRescheduler.computeFlexibilityWindow(overdue, now: monday), 2);
     });
 
     test('scales proportionally with horizon and clamps to 14', () {
@@ -60,10 +57,7 @@ void main() {
       );
       final whenever = makeTask(id: '3', deadline: null);
 
-      expect(
-        TaskRescheduler.computeFlexibilityWindow(in6Days, now: monday),
-        5,
-      );
+      expect(TaskRescheduler.computeFlexibilityWindow(in6Days, now: monday), 5);
       expect(
         TaskRescheduler.computeFlexibilityWindow(in30Days, now: monday),
         14,
@@ -209,52 +203,67 @@ void main() {
   });
 
   group('TaskRescheduler.rebalanceOverduePileup', () {
-    test('keeps up to maxDailyTasks on today (highest priority first) and spreads overflow', () {
-      final yesterday = monday.subtract(const Duration(days: 1));
-      final twoDaysAgo = monday.subtract(const Duration(days: 2));
+    test(
+      'keeps up to maxDailyTasks on today (highest priority first) and spreads overflow',
+      () {
+        final yesterday = monday.subtract(const Duration(days: 1));
+        final twoDaysAgo = monday.subtract(const Duration(days: 2));
 
-      final tasks = [
-        makeTask(id: 'low1', deadline: twoDaysAgo, priority: TaskPriority.low),
-        makeTask(id: 'low2', deadline: yesterday, priority: TaskPriority.low),
-        makeTask(
-          id: 'urgent1',
-          deadline: twoDaysAgo,
-          priority: TaskPriority.urgent,
-        ),
-        makeTask(id: 'high1', deadline: yesterday, priority: TaskPriority.high),
-        makeTask(
-          id: 'med1',
-          deadline: yesterday,
-          priority: TaskPriority.medium,
-        ),
-      ];
+        final tasks = [
+          makeTask(
+            id: 'low1',
+            deadline: twoDaysAgo,
+            priority: TaskPriority.low,
+          ),
+          makeTask(id: 'low2', deadline: yesterday, priority: TaskPriority.low),
+          makeTask(
+            id: 'urgent1',
+            deadline: twoDaysAgo,
+            priority: TaskPriority.urgent,
+          ),
+          makeTask(
+            id: 'high1',
+            deadline: yesterday,
+            priority: TaskPriority.high,
+          ),
+          makeTask(
+            id: 'med1',
+            deadline: yesterday,
+            priority: TaskPriority.medium,
+          ),
+        ];
 
-      final updates = TaskRescheduler.rebalanceOverduePileup(
-        tasks,
-        now: monday,
-        maxDailyTasks: 2,
-      );
+        final updates = TaskRescheduler.rebalanceOverduePileup(
+          tasks,
+          now: monday,
+          maxDailyTasks: 2,
+        );
 
-      expect(updates.length, 5);
-      // Urgent and High stay on today (Monday)
-      expect(updates['urgent1']?.toLocal(), monday);
-      expect(updates['high1']?.toLocal(), monday);
+        expect(updates.length, 5);
+        // Urgent and High stay on today (Monday)
+        expect(updates['urgent1']?.toLocal(), monday);
+        expect(updates['high1']?.toLocal(), monday);
 
-      // Overflow tasks are pushed to Tuesday / Wednesday (not today)
-      final tuesday = monday.add(const Duration(days: 1));
-      final wednesday = monday.add(const Duration(days: 2));
-      expect(updates['med1']?.toLocal(), tuesday);
-      expect(updates['low1']?.toLocal(), wednesday);
-      // low2 should land on Tuesday or Wednesday depending on load, not Monday
-      expect(updates['low2']?.toLocal().isAfter(monday), isTrue);
-    });
+        // Overflow tasks are pushed to Tuesday / Wednesday (not today)
+        final tuesday = monday.add(const Duration(days: 1));
+        final wednesday = monday.add(const Duration(days: 2));
+        expect(updates['med1']?.toLocal(), tuesday);
+        expect(updates['low1']?.toLocal(), wednesday);
+        // low2 should land on Tuesday or Wednesday depending on load, not Monday
+        expect(updates['low2']?.toLocal().isAfter(monday), isTrue);
+      },
+    );
   });
 
   group('TaskRescheduler.previewRebalance', () {
     test('includes today tasks and omits tasks that stay on today', () {
       final yesterday = monday.subtract(const Duration(days: 1));
       final tasks = [
-        makeTask(id: 'over1', deadline: yesterday, priority: TaskPriority.urgent),
+        makeTask(
+          id: 'over1',
+          deadline: yesterday,
+          priority: TaskPriority.urgent,
+        ),
         makeTask(id: 'today1', deadline: monday, priority: TaskPriority.high),
         makeTask(id: 'today2', deadline: monday, priority: TaskPriority.low),
       ];
@@ -274,38 +283,50 @@ void main() {
       expect(preview['today2']?.targetDate.toLocal().isAfter(monday), isTrue);
     });
 
-    test('pushes all eligible tasks to future days when keepTodayCapacity is false', () {
-      final yesterday = monday.subtract(const Duration(days: 1));
-      final tasks = [
-        makeTask(id: 'over1', deadline: yesterday, priority: TaskPriority.urgent),
-        makeTask(id: 'today1', deadline: monday, priority: TaskPriority.high),
-      ];
+    test(
+      'pushes all eligible tasks to future days when keepTodayCapacity is false',
+      () {
+        final yesterday = monday.subtract(const Duration(days: 1));
+        final tasks = [
+          makeTask(
+            id: 'over1',
+            deadline: yesterday,
+            priority: TaskPriority.urgent,
+          ),
+          makeTask(id: 'today1', deadline: monday, priority: TaskPriority.high),
+        ];
 
-      final preview = TaskRescheduler.previewRebalance(
-        tasks,
-        now: monday,
-        includeToday: true,
-        keepTodayCapacity: false,
-      );
+        final preview = TaskRescheduler.previewRebalance(
+          tasks,
+          now: monday,
+          includeToday: true,
+          keepTodayCapacity: false,
+        );
 
-      expect(preview.length, 2);
-      expect(preview['over1']?.targetDate.toLocal().isAfter(monday), isTrue);
-      expect(preview['today1']?.targetDate.toLocal().isAfter(monday), isTrue);
-    });
+        expect(preview.length, 2);
+        expect(preview['over1']?.targetDate.toLocal().isAfter(monday), isTrue);
+        expect(preview['today1']?.targetDate.toLocal().isAfter(monday), isTrue);
+      },
+    );
 
-    test('getEligibleRebalanceTasks returns overdue and due-today unfinished tasks', () {
-      final yesterday = monday.subtract(const Duration(days: 1));
-      final tomorrow = monday.add(const Duration(days: 1));
-      final tasks = [
-        makeTask(id: 'over', deadline: yesterday),
-        makeTask(id: 'today', deadline: monday),
-        makeTask(id: 'tomorrow', deadline: tomorrow),
-        makeTask(id: 'done', deadline: yesterday, completed: true),
-      ];
+    test(
+      'getEligibleRebalanceTasks returns overdue and due-today unfinished tasks',
+      () {
+        final yesterday = monday.subtract(const Duration(days: 1));
+        final tomorrow = monday.add(const Duration(days: 1));
+        final tasks = [
+          makeTask(id: 'over', deadline: yesterday),
+          makeTask(id: 'today', deadline: monday),
+          makeTask(id: 'tomorrow', deadline: tomorrow),
+          makeTask(id: 'done', deadline: yesterday, completed: true),
+        ];
 
-      final eligible = TaskRescheduler.getEligibleRebalanceTasks(tasks, now: monday);
-      expect(eligible.map((t) => t.id), ['over', 'today']);
-    });
+        final eligible = TaskRescheduler.getEligibleRebalanceTasks(
+          tasks,
+          now: monday,
+        );
+        expect(eligible.map((t) => t.id), ['over', 'today']);
+      },
+    );
   });
 }
-

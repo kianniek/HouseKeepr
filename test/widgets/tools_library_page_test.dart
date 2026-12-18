@@ -143,9 +143,7 @@ void main() {
         final listTiles = tester
             .widgetList<ListTile>(find.byType(ListTile))
             .toList();
-        final titles = listTiles
-            .map((t) => (t.title! as Text).data!)
-            .toList();
+        final titles = listTiles.map((t) => (t.title! as Text).data!).toList();
         expect(titles, [
           'Coffee Picker',
           'HealthKeepr',
@@ -212,4 +210,3 @@ void main() {
     );
   });
 }
-

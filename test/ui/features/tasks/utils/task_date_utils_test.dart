@@ -5,8 +5,14 @@ import 'package:housekeepr/ui/features/tasks/utils/task_date_utils.dart';
 void main() {
   test('formatRelativeDueDate uses calendar days cleanly', () {
     final now = DateTime(2026, 3, 29, 9, 0);
-    expect(formatRelativeDueDate(DateTime(2026, 3, 30, 8, 0), now: now), 'Tomorrow');
-    expect(formatRelativeDueDate(DateTime(2026, 3, 28, 23, 0), now: now), '1 day overdue');
+    expect(
+      formatRelativeDueDate(DateTime(2026, 3, 30, 8, 0), now: now),
+      'Tomorrow',
+    );
+    expect(
+      formatRelativeDueDate(DateTime(2026, 3, 28, 23, 0), now: now),
+      '1 day overdue',
+    );
   });
 
   test('effectiveDueDate skips Feb 31 rollover for monthly repeat', () {

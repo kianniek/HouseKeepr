@@ -87,24 +87,22 @@ void main() {
   });
 
   group('RecipeWebViewExtractorPage', () {
-    testWidgets('shows helpful message when URL is empty instead of blank view', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        wrapWithApp(
-          RecipeWebViewExtractorPage(
-            url: '',
-            service: RecipeImportService(),
+    testWidgets(
+      'shows helpful message when URL is empty instead of blank view',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapWithApp(
+            RecipeWebViewExtractorPage(url: '', service: RecipeImportService()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(
-        find.text('Please enter a valid http(s) recipe URL.'),
-        findsOneWidget,
-      );
-      expect(find.text('Extract'), findsNothing);
-    });
+        expect(
+          find.text('Please enter a valid http(s) recipe URL.'),
+          findsOneWidget,
+        );
+        expect(find.text('Extract'), findsNothing);
+      },
+    );
   });
 }

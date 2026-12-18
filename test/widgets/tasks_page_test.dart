@@ -130,55 +130,54 @@ void main() {
     },
   );
 
-  testWidgets('tapping a task card opens Task Detail sheet with Last completed',
-      (tester) async {
-    final tasks = [
-      const Task(
-        id: '1',
-        title: 'Refresh water filter',
-        room: 'Kitchen',
-        description: 'Replace Brita cartridge',
-        isRepeating: true,
-        repeatRule: 'every:1:month',
-        completedDates: ['2026-10-15'],
-      ),
-    ];
+  testWidgets(
+    'tapping a task card opens Task Detail sheet with Last completed',
+    (tester) async {
+      final tasks = [
+        const Task(
+          id: '1',
+          title: 'Refresh water filter',
+          room: 'Kitchen',
+          description: 'Replace Brita cartridge',
+          isRepeating: true,
+          repeatRule: 'every:1:month',
+          completedDates: ['2026-10-15'],
+        ),
+      ];
 
-    when(
-      () => mockRepo.loadTasksPage(
-        offset: any(named: 'offset'),
-        limit: any(named: 'limit'),
-      ),
-    ).thenReturn(tasks);
-    when(() => mockRepo.loadTasks()).thenReturn(tasks);
+      when(
+        () => mockRepo.loadTasksPage(
+          offset: any(named: 'offset'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenReturn(tasks);
+      when(() => mockRepo.loadTasks()).thenReturn(tasks);
 
-    final cubit = TaskCubit(mockRepo, settings: mockSettings);
-    await cubit.initializationFuture;
+      final cubit = TaskCubit(mockRepo, settings: mockSettings);
+      await cubit.initializationFuture;
 
-    await tester.pumpWidget(buildPage(cubit, user: mockUser));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(buildPage(cubit, user: mockUser));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Refresh water filter'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Refresh water filter'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Last completed: 2026-10-15'), findsOneWidget);
-    expect(find.text('Replace Brita cartridge'), findsOneWidget);
-    expect(find.text('Edit'), findsOneWidget);
-    expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Last completed: 2026-10-15'), findsOneWidget);
+      expect(find.text('Replace Brita cartridge'), findsOneWidget);
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
 
-    await cubit.close();
-  });
+      await cubit.close();
+    },
+  );
 
-  testWidgets('AppBar Auto-Balance button opens preview sheet and reschedules',
-      (tester) async {
+  testWidgets('AppBar Auto-Balance button opens preview sheet and reschedules', (
+    tester,
+  ) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final tasks = [
-      Task(
-        id: '1',
-        title: 'Vacuum living room',
-        deadline: today,
-      ),
+      Task(id: '1', title: 'Vacuum living room', deadline: today),
       Task(
         id: '2',
         title: 'Clean sink',
@@ -225,38 +224,39 @@ void main() {
     await cubit.close();
   });
 
-  testWidgets('pending openRebalanceSheetNotifier opens preview sheet on mount',
-      (tester) async {
-    final now = DateTime.now();
-    final yesterday = DateTime(now.year, now.month, now.day)
-        .subtract(const Duration(days: 1));
-    final tasks = [
-      Task(
-        id: '1',
-        title: 'Overdue chore',
-        deadline: yesterday,
-      ),
-    ];
+  testWidgets(
+    'pending openRebalanceSheetNotifier opens preview sheet on mount',
+    (tester) async {
+      final now = DateTime.now();
+      final yesterday = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(const Duration(days: 1));
+      final tasks = [
+        Task(id: '1', title: 'Overdue chore', deadline: yesterday),
+      ];
 
-    when(
-      () => mockRepo.loadTasksPage(
-        offset: any(named: 'offset'),
-        limit: any(named: 'limit'),
-      ),
-    ).thenReturn(tasks);
-    when(() => mockRepo.loadTasks()).thenReturn(tasks);
+      when(
+        () => mockRepo.loadTasksPage(
+          offset: any(named: 'offset'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenReturn(tasks);
+      when(() => mockRepo.loadTasks()).thenReturn(tasks);
 
-    HomeScreen.openRebalanceSheetNotifier.value = true;
-    final cubit = TaskCubit(mockRepo, settings: mockSettings);
-    await cubit.initializationFuture;
+      HomeScreen.openRebalanceSheetNotifier.value = true;
+      final cubit = TaskCubit(mockRepo, settings: mockSettings);
+      await cubit.initializationFuture;
 
-    await tester.pumpWidget(buildPage(cubit, user: mockUser));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(buildPage(cubit, user: mockUser));
+      await tester.pumpAndSettle();
 
-    expect(HomeScreen.openRebalanceSheetNotifier.value, isFalse);
-    expect(find.text('Auto-Balance Tasks'), findsOneWidget);
-    expect(find.text('Overdue chore'), findsWidgets);
+      expect(HomeScreen.openRebalanceSheetNotifier.value, isFalse);
+      expect(find.text('Auto-Balance Tasks'), findsOneWidget);
+      expect(find.text('Overdue chore'), findsWidgets);
 
-    await cubit.close();
-  });
+      await cubit.close();
+    },
+  );
 }

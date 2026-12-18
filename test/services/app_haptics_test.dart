@@ -13,31 +13,34 @@ void main() {
         .setMockMethodCallHandler(AppHaptics.channel, null);
   });
 
-  test('AppHaptics sends semantic perform calls on Android when enabled', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    SharedPreferences.setMockInitialValues({});
-    final calls = <MethodCall>[];
+  test(
+    'AppHaptics sends semantic perform calls on Android when enabled',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      SharedPreferences.setMockInitialValues({});
+      final calls = <MethodCall>[];
 
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(AppHaptics.channel, (call) async {
-          calls.add(call);
-          return true;
-        });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(AppHaptics.channel, (call) async {
+            calls.add(call);
+            return true;
+          });
 
-    await AppHaptics.instance.load();
-    expect(AppHaptics.instance.enabled, isTrue);
+      await AppHaptics.instance.load();
+      expect(AppHaptics.instance.enabled, isTrue);
 
-    AppHaptics.instance.confirm();
-    AppHaptics.instance.gestureStart();
-    AppHaptics.instance.toggleOn();
-    await pumpEventQueue();
+      AppHaptics.instance.confirm();
+      AppHaptics.instance.gestureStart();
+      AppHaptics.instance.toggleOn();
+      await pumpEventQueue();
 
-    expect(calls, hasLength(3));
-    expect(calls[0].method, 'perform');
-    expect(calls[0].arguments, {'type': 'confirm'});
-    expect(calls[1].arguments, {'type': 'gestureStart'});
-    expect(calls[2].arguments, {'type': 'toggleOn'});
-  });
+      expect(calls, hasLength(3));
+      expect(calls[0].method, 'perform');
+      expect(calls[0].arguments, {'type': 'confirm'});
+      expect(calls[1].arguments, {'type': 'gestureStart'});
+      expect(calls[2].arguments, {'type': 'toggleOn'});
+    },
+  );
 
   test('AppHaptics suppresses dispatches when disabled in settings', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

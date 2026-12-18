@@ -4,14 +4,23 @@ import 'package:housekeepr/ui/features/tasks/utils/task_date_utils.dart';
 
 void main() {
   group('sanitizeTaskTitle', () {
-    test('strips single and multiple trailing periods and trims whitespace', () {
-      expect(
-        sanitizeTaskTitle('  Wipe down the walls.  '),
-        'Wipe down the walls',
-      );
-      expect(sanitizeTaskTitle('Dust ceiling corners...'), 'Dust ceiling corners');
-      expect(sanitizeTaskTitle('Refresh water filter'), 'Refresh water filter');
-    });
+    test(
+      'strips single and multiple trailing periods and trims whitespace',
+      () {
+        expect(
+          sanitizeTaskTitle('  Wipe down the walls.  '),
+          'Wipe down the walls',
+        );
+        expect(
+          sanitizeTaskTitle('Dust ceiling corners...'),
+          'Dust ceiling corners',
+        );
+        expect(
+          sanitizeTaskTitle('Refresh water filter'),
+          'Refresh water filter',
+        );
+      },
+    );
   });
 
   group('formatRelativeDueDate & isOverdue', () {
@@ -84,19 +93,34 @@ void main() {
     test('formats daily, weekly, monthly, and multi-unit rules', () {
       expect(
         repeatFrequencyLabel(
-          const Task(id: '1', title: 'A', isRepeating: true, repeatRule: 'every:1:day'),
+          const Task(
+            id: '1',
+            title: 'A',
+            isRepeating: true,
+            repeatRule: 'every:1:day',
+          ),
         ),
         'Daily',
       );
       expect(
         repeatFrequencyLabel(
-          const Task(id: '2', title: 'B', isRepeating: true, repeatRule: 'every:1:week'),
+          const Task(
+            id: '2',
+            title: 'B',
+            isRepeating: true,
+            repeatRule: 'every:1:week',
+          ),
         ),
         'Weekly',
       );
       expect(
         repeatFrequencyLabel(
-          const Task(id: '3', title: 'C', isRepeating: true, repeatRule: 'every:2:month'),
+          const Task(
+            id: '3',
+            title: 'C',
+            isRepeating: true,
+            repeatRule: 'every:2:month',
+          ),
         ),
         'Every 2 months',
       );
@@ -112,8 +136,14 @@ void main() {
         title: 'Take out trash',
         deadline: DateTime(2026, 11, 18, 18, 0),
       );
-      expect(doesTaskOccurOnDate(task, DateTime(2026, 11, 18), now: now), isTrue);
-      expect(doesTaskOccurOnDate(task, DateTime(2026, 11, 19), now: now), isFalse);
+      expect(
+        doesTaskOccurOnDate(task, DateTime(2026, 11, 18), now: now),
+        isTrue,
+      );
+      expect(
+        doesTaskOccurOnDate(task, DateTime(2026, 11, 19), now: now),
+        isFalse,
+      );
     });
 
     test('projects weekly repeating tasks across repeatDays', () {
@@ -125,10 +155,22 @@ void main() {
         repeatRule: 'every:1:week',
         repeatDays: const [DateTime.monday, DateTime.thursday],
       );
-      expect(doesTaskOccurOnDate(task, DateTime(2026, 11, 16), now: now), isTrue);
-      expect(doesTaskOccurOnDate(task, DateTime(2026, 11, 17), now: now), isFalse);
-      expect(doesTaskOccurOnDate(task, DateTime(2026, 11, 19), now: now), isTrue);
-      expect(doesTaskOccurOnDate(task, DateTime(2026, 11, 23), now: now), isTrue);
+      expect(
+        doesTaskOccurOnDate(task, DateTime(2026, 11, 16), now: now),
+        isTrue,
+      );
+      expect(
+        doesTaskOccurOnDate(task, DateTime(2026, 11, 17), now: now),
+        isFalse,
+      );
+      expect(
+        doesTaskOccurOnDate(task, DateTime(2026, 11, 19), now: now),
+        isTrue,
+      );
+      expect(
+        doesTaskOccurOnDate(task, DateTime(2026, 11, 23), now: now),
+        isTrue,
+      );
     });
 
     test('computes light, moderate, and heavy workload dot levels', () {
