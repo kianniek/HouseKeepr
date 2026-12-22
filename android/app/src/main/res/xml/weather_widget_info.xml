@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/weather_widget_description"
+    android:initialLayout="@layout/weather_widget_2_2"
+    android:previewLayout="@layout/weather_widget_2_2"
+    android:minWidth="110dp"
+    android:minHeight="46dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="46dp"
+    android:maxResizeWidth="480dp"
+    android:maxResizeHeight="480dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:configure="com.kianhamidi.housekeepr.MainActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:widgetCategory="home_screen" />

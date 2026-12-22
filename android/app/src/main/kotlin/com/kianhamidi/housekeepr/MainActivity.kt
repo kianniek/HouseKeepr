@@ -505,6 +505,9 @@ class MainActivity : FlutterFragmentActivity() {
             className.endsWith("CoffeeWidget") -> {
                 CoffeeWidget.updateAppWidget(this, manager, appWidgetId)
             }
+            className.endsWith("WeatherWidget") -> {
+                WeatherWidget.updateAppWidget(this, manager, appWidgetId)
+            }
         }
 
         if (sendBroadcast && provider != null) {
@@ -527,6 +530,7 @@ class MainActivity : FlutterFragmentActivity() {
         PillWidget.refresh(this)
         ShoppingListWidget.requestUpdate(this)
         CoffeeWidget.refresh(this)
+        WeatherWidget.refresh(this)
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -590,6 +594,7 @@ class MainActivity : FlutterFragmentActivity() {
                 providerClass.endsWith("PillWidget") -> "pill"
                 providerClass.endsWith("ShoppingListWidget") -> "shopping"
                 providerClass.endsWith("CoffeeWidget") -> "coffee"
+                providerClass.endsWith("WeatherWidget") -> "weather"
                 else -> null
             }
             configuringAppWidgetId = appWidgetId

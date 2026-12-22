@@ -4,6 +4,7 @@ import '../widgets/widget_settings/widget_theme_section.dart';
 import 'coffee_widget_settings_page.dart';
 import 'pill_widget_settings_page.dart';
 import 'shopping_widget_settings_page.dart';
+import 'weather_widget_settings_page.dart';
 
 /// Hub screen listing each home-screen widget and opening its dedicated settings.
 class WidgetSettingsPage extends StatelessWidget {
@@ -60,6 +61,21 @@ class WidgetSettingsPage extends StatelessWidget {
               MaterialPageRoute(
                 builder: (_) =>
                     CoffeeWidgetSettingsPage(appWidgetId: appWidgetId),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.wb_sunny_outlined),
+            title: const Text('Weather Widget'),
+            subtitle: const Text(
+              'City selection & responsive forecast layouts (2×1 to 4×4)',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    WeatherWidgetSettingsPage(appWidgetId: appWidgetId),
               ),
             ),
           ),

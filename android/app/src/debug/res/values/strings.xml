@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_bounds_widget_name">HouseKeepr Debug Bounds</string>
+    <string name="debug_bounds_widget_description">Debug-only widget showing exact dp size, corner radius guides, and safe-area box</string>
+</resources>

@@ -12,6 +12,7 @@ import '../models/medication.dart';
 import '../repositories/local_medication_repository.dart';
 import '../ui/common/app_theme.dart';
 import 'theme_controller.dart';
+import 'weather_service.dart';
 
 /// Service that bridges Flutter's ShoppingCubit state to the Android home-screen
 /// widget via [home_widget].
@@ -36,6 +37,7 @@ class WidgetService {
   static const _androidWidgetName = 'ShoppingListWidget';
   static const _coffeeWidgetName = 'CoffeeWidget';
   static const _pillWidgetName = 'PillWidget';
+  static const _weatherWidgetName = 'WeatherWidget';
 
   /// Key used in SharedPreferences / HomeWidget data store.
   static const _dataKey = 'shopping_list_data';
@@ -43,6 +45,8 @@ class WidgetService {
   static const _coffeeRecipeKey = 'coffee_recipe_data';
   static const _pillDataKey = 'pill_widget_data';
   static const _pillPendingTogglesKey = 'pill_pending_toggles';
+  static const _weatherDataKey = 'weather_widget_data';
+  static const _weatherLocationKey = 'weather_widget_location';
 
   /// Initialize home_widget configuration.
   Future<void> init() async {
@@ -123,6 +127,7 @@ class WidgetService {
         HomeWidget.updateWidget(androidName: _pillWidgetName),
         HomeWidget.updateWidget(androidName: _androidWidgetName),
         HomeWidget.updateWidget(androidName: _coffeeWidgetName),
+        HomeWidget.updateWidget(androidName: _weatherWidgetName),
       ]);
     } catch (e) {
       debugPrint('WidgetService: failed to apply widget settings: $e');
@@ -202,6 +207,7 @@ class WidgetService {
         HomeWidget.updateWidget(androidName: _pillWidgetName),
         HomeWidget.updateWidget(androidName: _androidWidgetName),
         HomeWidget.updateWidget(androidName: _coffeeWidgetName),
+        HomeWidget.updateWidget(androidName: _weatherWidgetName),
       ]);
     } catch (e) {
       debugPrint('WidgetService: failed to sync widget theme: $e');
@@ -392,6 +398,60 @@ class WidgetService {
     } catch (e) {
       debugPrint('WidgetService: failed to process pending toggles: $e');
       return [];
+    }
+  }
+
+  /// Push current weather location and forecast data to the Android WeatherWidget.
+  Future<void> updateWeatherWidget({
+    required WeatherLocation location,
+    WeatherForecast? forecast,
+    bool useFahrenheit = false,
+  }) async {
+    if (!_isAndroid) return;
+    try {
+      final saves = <Future<bool?>>[
+        HomeWidget.saveWidgetData<String>(
+          _weatherLocationKey,
+          jsonEncode(location.toJson()),
+        ),
+      ];
+
+      if (forecast != null) {
+        final now = DateTime.now();
+        final currentHour = DateTime(now.year, now.month, now.day, now.hour);
+        final upcomingHourly = forecast.hourly
+            .where((entry) => !entry.time.isBefore(currentHour))
+            .take(5)
+            .map((entry) => entry.toJson())
+            .toList();
+
+        final payload = {
+          'location': location.toJson(),
+          'currentTemperature': forecast.currentTemperature,
+          'currentWeatherCode': forecast.currentWeatherCode,
+          'apparentTemperature': forecast.apparentTemperature,
+          'relativeHumidity': forecast.relativeHumidity,
+          'windSpeed': forecast.windSpeed,
+          'hourly': upcomingHourly,
+          'daily': forecast.daily
+              .take(5)
+              .map((entry) => entry.toJson())
+              .toList(),
+          'useFahrenheit': useFahrenheit,
+          'updatedAtMs': now.millisecondsSinceEpoch,
+        };
+        saves.add(
+          HomeWidget.saveWidgetData<String>(
+            _weatherDataKey,
+            jsonEncode(payload),
+          ),
+        );
+      }
+
+      await Future.wait(saves);
+      await HomeWidget.updateWidget(androidName: _weatherWidgetName);
+    } catch (e) {
+      debugPrint('WidgetService: failed to update weather widget: $e');
     }
   }
 

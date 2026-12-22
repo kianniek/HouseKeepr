@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../../core/extensions.dart';
 import '../../../../../services/weather_service.dart';
+import '../../../../../services/widget_service.dart';
 import 'stable_loading_card.dart';
 import 'weather/weather_error_content.dart';
 import 'weather/weather_location_picker_sheet.dart';
@@ -211,6 +212,13 @@ class _WeatherCardState extends State<WeatherCard> {
         _forecast = forecast;
         _loading = false;
       });
+      unawaited(
+        WidgetService.instance.updateWeatherWidget(
+          location: _location,
+          forecast: forecast,
+          useFahrenheit: isSystemFahrenheit(context),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() {

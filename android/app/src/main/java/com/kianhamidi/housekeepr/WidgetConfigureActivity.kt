@@ -57,6 +57,9 @@ class WidgetConfigureActivity : Activity() {
             providerClass.endsWith("CoffeeWidget") -> {
                 CoffeeWidget.updateAppWidget(this, appWidgetManager, appWidgetId)
             }
+            providerClass.endsWith("WeatherWidget") -> {
+                WeatherWidget.updateAppWidget(this, appWidgetManager, appWidgetId)
+            }
         }
 
         val resultIntent = Intent().putExtra(
@@ -69,6 +72,7 @@ class WidgetConfigureActivity : Activity() {
             providerClass.endsWith("PillWidget") -> "housekeepr://widget-settings/pill"
             providerClass.endsWith("ShoppingListWidget") -> "housekeepr://widget-settings/shopping"
             providerClass.endsWith("CoffeeWidget") -> "housekeepr://widget-settings/coffee"
+            providerClass.endsWith("WeatherWidget") -> "housekeepr://widget-settings/weather"
             else -> "housekeepr://widget-settings"
         }
         val targetUri = Uri.parse(baseUri).buildUpon()

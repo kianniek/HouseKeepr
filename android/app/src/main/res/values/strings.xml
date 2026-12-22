@@ -64,4 +64,22 @@
     <string name="shortcut_coffee_short">Coffee Picker</string>
     <string name="shortcut_coffee_long">Open Coffee Picker</string>
     <string name="shortcut_next_workout_short">Next Workout</string>
+    <string name="weather_widget_name">HouseKeepr Weather</string>
+    <string name="weather_widget_description">Current weather and forecast synced with HouseKeepr</string>
+    <string name="weather_now">Now</string>
+    <string name="weather_today">Today</string>
+    <string name="weather_feels_short">Feels %1$s</string>
+    <string name="weather_feels_like">Feels like %1$s</string>
+    <string name="weather_updated">Updated %1$s</string>
+    <string name="weather_cond_clear">Clear sky</string>
+    <string name="weather_cond_partly_cloudy">Partly cloudy</string>
+    <string name="weather_cond_overcast">Overcast</string>
+    <string name="weather_cond_fog">Foggy</string>
+    <string name="weather_cond_drizzle">Drizzle</string>
+    <string name="weather_cond_rain">Rain</string>
+    <string name="weather_cond_snow">Snow</string>
+    <string name="weather_cond_rain_showers">Rain showers</string>
+    <string name="weather_cond_snow_showers">Snow showers</string>
+    <string name="weather_cond_thunder">Thunderstorm</string>
+    <string name="weather_cond_unknown">Weather</string>
 </resources>

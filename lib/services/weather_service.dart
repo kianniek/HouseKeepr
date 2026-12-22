@@ -35,6 +35,27 @@ class WeatherLocation {
   };
 }
 
+class DailyForecast {
+  final DateTime date;
+  final double minTemperature;
+  final double maxTemperature;
+  final int weatherCode;
+
+  const DailyForecast({
+    required this.date,
+    required this.minTemperature,
+    required this.maxTemperature,
+    required this.weatherCode,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'date': date.toIso8601String(),
+    'minTemperature': minTemperature,
+    'maxTemperature': maxTemperature,
+    'weatherCode': weatherCode,
+  };
+}
+
 class HourlyForecast {
   final DateTime time;
   final double temperature;
@@ -45,17 +66,31 @@ class HourlyForecast {
     required this.temperature,
     required this.weatherCode,
   });
+
+  Map<String, dynamic> toJson() => {
+    'time': time.toIso8601String(),
+    'temperature': temperature,
+    'weatherCode': weatherCode,
+  };
 }
 
 class WeatherForecast {
   final double currentTemperature;
   final int currentWeatherCode;
+  final double? apparentTemperature;
+  final int? relativeHumidity;
+  final double? windSpeed;
   final List<HourlyForecast> hourly;
+  final List<DailyForecast> daily;
 
   const WeatherForecast({
     required this.currentTemperature,
     required this.currentWeatherCode,
+    this.apparentTemperature,
+    this.relativeHumidity,
+    this.windSpeed,
     required this.hourly,
+    this.daily = const [],
   });
 }
 
@@ -134,8 +169,11 @@ class WeatherService {
       Uri.https('api.open-meteo.com', '/v1/forecast', {
         'latitude': location.latitude.toString(),
         'longitude': location.longitude.toString(),
-        'current': 'temperature_2m,weather_code',
+        'current':
+            'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code',
         'hourly': 'temperature_2m,weather_code',
+        'daily': 'temperature_2m_max,temperature_2m_min,weather_code',
+        'forecast_days': '5',
         'timezone': 'auto',
       }),
     );
@@ -147,9 +185,41 @@ class WeatherService {
     final temperatures = hourly['temperature_2m'] as List<dynamic>;
     final codes = hourly['weather_code'] as List<dynamic>;
 
+    final dailyList = <DailyForecast>[];
+    final dailyJson = json['daily'];
+    if (dailyJson is Map<String, dynamic>) {
+      final dailyTimes = dailyJson['time'] as List<dynamic>? ?? const [];
+      final dailyMax =
+          dailyJson['temperature_2m_max'] as List<dynamic>? ?? const [];
+      final dailyMin =
+          dailyJson['temperature_2m_min'] as List<dynamic>? ?? const [];
+      final dailyCodes =
+          dailyJson['weather_code'] as List<dynamic>? ?? const [];
+      final count = dailyTimes.length;
+      for (var index = 0; index < count; index++) {
+        if (index >= dailyMax.length ||
+            index >= dailyMin.length ||
+            index >= dailyCodes.length) {
+          break;
+        }
+        dailyList.add(
+          DailyForecast(
+            date: DateTime.parse(dailyTimes[index] as String),
+            minTemperature: (dailyMin[index] as num).toDouble(),
+            maxTemperature: (dailyMax[index] as num).toDouble(),
+            weatherCode: (dailyCodes[index] as num).toInt(),
+          ),
+        );
+      }
+    }
+
     return WeatherForecast(
       currentTemperature: (current['temperature_2m'] as num).toDouble(),
       currentWeatherCode: (current['weather_code'] as num).toInt(),
+      apparentTemperature: (current['apparent_temperature'] as num?)
+          ?.toDouble(),
+      relativeHumidity: (current['relative_humidity_2m'] as num?)?.toInt(),
+      windSpeed: (current['wind_speed_10m'] as num?)?.toDouble(),
       hourly: [
         for (var index = 0; index < times.length; index++)
           HourlyForecast(
@@ -158,6 +228,7 @@ class WeatherService {
             weatherCode: (codes[index] as num).toInt(),
           ),
       ],
+      daily: dailyList,
     );
   }
 

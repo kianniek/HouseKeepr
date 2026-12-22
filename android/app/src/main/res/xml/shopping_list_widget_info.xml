@@ -15,5 +15,5 @@
     android:maxResizeHeight="455dp"
     android:updatePeriodMillis="0"
     android:configure="com.kianhamidi.housekeepr.MainActivity"
-    android:widgetFeatures="reconfigurable"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" />

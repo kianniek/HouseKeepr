@@ -25,6 +25,7 @@ object WidgetPreviewHelper {
         updatePillPreview(context)
         updateShoppingListPreview(context)
         updateCoffeePreview(context)
+        updateWeatherPreview(context)
     }
 
     fun updatePillPreview(context: Context) {
@@ -81,6 +82,15 @@ object WidgetPreviewHelper {
             ComponentName(context, CoffeeWidget::class.java),
             AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
             views,
+        )
+    }
+
+    fun updateWeatherPreview(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        AppWidgetManager.getInstance(context).setWidgetPreview(
+            ComponentName(context, WeatherWidget::class.java),
+            AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+            WeatherWidget.buildPreviewViews(context),
         )
     }
 }

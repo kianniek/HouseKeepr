@@ -3,5 +3,20 @@
          the Flutter tool needs it to communicate with the running application
          to allow setting breakpoints, to provide hot reload, etc.
     -->
-    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <receiver
+            android:name=".DebugBoundsWidget"
+            android:exported="false"
+            android:label="@string/debug_bounds_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.kianhamidi.housekeepr.ACTION_DEBUG_BOUNDS_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/debug_bounds_widget_info" />
+        </receiver>
+    </application>
 </manifest>

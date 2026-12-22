@@ -83,6 +83,19 @@
         </receiver>
 
         <receiver
+            android:name=".WeatherWidget"
+            android:exported="false"
+            android:label="@string/weather_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.kianhamidi.housekeepr.ACTION_WEATHER_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".PillWidget"
             android:exported="false"
             android:label="@string/pill_widget_name">

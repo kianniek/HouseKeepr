@@ -21,6 +21,7 @@ import 'package:housekeepr/ui/common/widgets/bulk_import_dialog.dart';
 import 'package:housekeepr/ui/features/profile/pages/coffee_widget_settings_page.dart';
 import 'package:housekeepr/ui/features/profile/pages/pill_widget_settings_page.dart';
 import 'package:housekeepr/ui/features/profile/pages/shopping_widget_settings_page.dart';
+import 'package:housekeepr/ui/features/profile/pages/weather_widget_settings_page.dart';
 import 'package:housekeepr/ui/features/profile/pages/widget_settings_page.dart';
 import 'package:housekeepr/ui/features/shopping/widgets/recipe_import_dialog.dart';
 import 'package:housekeepr/ui/features/tasks/widgets/task_add_dialog.dart';
@@ -402,6 +403,7 @@ class AppActionHandler {
       'pill' => PillWidgetSettingsPage(appWidgetId: appWidgetId),
       'shopping' => ShoppingWidgetSettingsPage(appWidgetId: appWidgetId),
       'coffee' => CoffeeWidgetSettingsPage(appWidgetId: appWidgetId),
+      'weather' => WeatherWidgetSettingsPage(appWidgetId: appWidgetId),
       _ => WidgetSettingsPage(appWidgetId: appWidgetId),
     };
   }
