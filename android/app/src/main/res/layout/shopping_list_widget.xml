@@ -1,49 +1,26 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_container"
+    style="@style/Widget.Android.AppWidget.Container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="8dp"
-    style="@style/Widget.Android.AppWidget.Container"
+    android:foreground="@drawable/shopping_widget_border"
+    android:padding="0dp"
     android:theme="@style/Theme.Android.AppWidgetContainer">
 
-    <!-- Header: clickable to open app -->
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/shopping_list"
-        android:textSize="16sp"
-        android:textStyle="bold"
-        android:textColor="?android:attr/textColorPrimary"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="4dp"
-        android:clickable="true"
-        android:focusable="true" />
-
-    <!-- Empty state text: clickable to open app -->
-    <TextView
-        android:id="@+id/widget_empty_text"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        android:text="@string/empty_widget_text"
-        android:textSize="14sp"
-        android:textColor="?android:attr/textColorSecondary"
-        android:visibility="gone"
-        android:clickable="true"
-        android:focusable="true" />
-
-    <!-- Scrollable list of shopping items -->
+    <!-- All widget elements (header + items / empty state) live inside this scrolling list -->
     <ListView
         android:id="@+id/widget_list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipToPadding="false"
         android:divider="@android:color/transparent"
         android:dividerHeight="0dp"
-        android:scrollbars="vertical"
         android:fadingEdge="vertical"
-        android:fadingEdgeLength="16dp" />
+        android:fadingEdgeLength="12dp"
+        android:footerDividersEnabled="false"
+        android:headerDividersEnabled="false"
+        android:paddingTop="0dp"
+        android:paddingBottom="8dp"
+        android:scrollbars="vertical" />
 
-</LinearLayout>
+</FrameLayout>

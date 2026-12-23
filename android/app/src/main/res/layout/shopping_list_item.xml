@@ -1,74 +1,115 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-  android:id="@+id/item_root"
-  android:layout_width="match_parent"
-  android:layout_height="wrap_content"
-  android:orientation="horizontal"
-  android:gravity="center_vertical"
-  android:paddingStart="0dp"
-  android:paddingEnd="8dp"
-  android:paddingTop="0dp"
-  android:paddingBottom="0dp">
-
-  <!-- Tick / checkbox icon: separate clickable area for toggle only -->
-  <LinearLayout
-    android:id="@+id/item_checkbox_area"
-    android:layout_width="wrap_content"
+    android:id="@+id/item_root"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minWidth="48dp"
-    android:minHeight="48dp"
-    android:gravity="center"
-    android:paddingStart="8dp"
-    android:paddingEnd="8dp"
-    android:clickable="true"
-    android:focusable="true">
+    android:orientation="vertical"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp">
 
+    <!-- Hairline divider above every row except position 0 -->
     <ImageView
-      android:id="@+id/item_tick"
-      android:layout_width="24dp"
-      android:layout_height="24dp"
-      android:src="@drawable/ic_checkbox_unchecked"
-      android:contentDescription="@string/toggle_item" />
+        android:id="@+id/item_top_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:contentDescription="@null"
+        android:src="@drawable/shopping_widget_divider"
+        android:visibility="gone" />
 
-  </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="52dp"
+        android:orientation="horizontal"
+        android:paddingStart="0dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="0dp"
+        android:paddingBottom="4dp">
 
-  <!-- Item name and quantity: clickable to open app -->
-  <LinearLayout
-    android:id="@+id/item_content_area"
-    android:layout_width="0dp"
-    android:layout_height="wrap_content"
-    android:layout_weight="1"
-    android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:clickable="true"
-    android:focusable="true">
+    <!-- Rounded-square checkbox: separate clickable area for toggle only -->
+    <FrameLayout
+        android:id="@+id/item_checkbox_area"
+        android:layout_width="40dp"
+        android:layout_height="44dp"
+        android:clickable="true"
+        android:contentDescription="@string/toggle_item"
+        android:focusable="true">
 
-    <!-- Item name -->
-    <TextView
-      android:id="@+id/item_name"
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:textSize="14sp"
-      android:textColor="?android:attr/textColorPrimary"
-      android:maxLines="1"
-      android:ellipsize="end" />
+        <ImageView
+            android:id="@+id/item_tick_unchecked"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_checkbox_square_unchecked" />
 
-    <!-- Quantity badge (pill background, hidden when qty <= 1 and no unit) -->
-    <TextView
-      android:id="@+id/item_quantity_badge"
-      android:layout_width="wrap_content"
-      android:layout_height="22dp"
-      android:minWidth="22dp"
-      android:paddingStart="6dp"
-      android:paddingEnd="6dp"
-      android:gravity="center"
-      android:maxLines="1"
-      android:textSize="11sp"
-      android:textColor="@android:color/white"
-      android:background="@drawable/quantity_badge_bg"
-      android:visibility="gone"
-      android:layout_marginStart="6dp" />
+        <FrameLayout
+            android:id="@+id/item_tick_checked"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:visibility="gone">
 
-  </LinearLayout>
+            <ImageView
+                android:id="@+id/item_tick_checked_bg"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_checkbox_square_filled_bg" />
+
+            <ImageView
+                android:id="@+id/item_tick_checked_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_checkbox_check_mark" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- Item name and quantity pill: clickable to open app -->
+    <LinearLayout
+        android:id="@+id/item_content_area"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <!-- Item name (adaptive 1-2 line wrapping via WidgetRowTextLayout) -->
+        <TextView
+            android:id="@+id/item_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="14sp" />
+
+        <!-- Muted tonal quantity pill badge -->
+        <TextView
+            android:id="@+id/item_quantity_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/quantity_badge_bg"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minWidth="24dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+    </LinearLayout>
 
 </LinearLayout>

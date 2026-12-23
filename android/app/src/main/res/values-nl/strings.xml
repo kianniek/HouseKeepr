@@ -8,6 +8,7 @@
     <string name="no_items">Geen items</string>
     <string name="empty_widget_text">Helemaal bij! Geen items.</string>
     <string name="shopping_list">Boodschappenlijst</string>
+    <string name="shopping_list_short">Lijst</string>
     <string name="toggle_item">Item afvinken</string>
     <string name="latte">Latte</string>
     <string name="tap_for_recipe">Tik voor het volledige recept</string>
@@ -20,6 +21,11 @@
     <string name="shopping_all_done">Alles afgerond!</string>
     <string name="shopping_one_item_left">Nog 1 item te gaan</string>
     <string name="shopping_items_left">Nog %1$d items te gaan</string>
+    <string name="shopping_count_one">1 item</string>
+    <string name="shopping_count_many">%1$d items</string>
+    <string name="shopping_add_item">Item toevoegen</string>
+    <string name="preview_items_count">4 items</string>
+    <string name="preview_qty_x12">×12</string>
     <string name="coffee_what_to_brew">Wat zetten we?</string>
     <string name="coffee_tap_to_spin">TIK OM TE DRAAIEN</string>
     <string name="coffee_spinning">DRAAIEN…</string>

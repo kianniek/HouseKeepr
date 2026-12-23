@@ -58,13 +58,20 @@ object WidgetPreviewHelper {
             WidgetThemeHelper.applyRoundedBackground(this, R.id.preview_root, palette.surface, palette.surfaceRes)
             WidgetThemeHelper.applyTextColor(this, R.id.preview_title, palette.onSurface, palette.onSurfaceRes)
             setTextViewText(R.id.preview_title, context.getString(R.string.shopping_list))
+            WidgetThemeHelper.applyTextColor(this, R.id.preview_count, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
+            setTextViewText(R.id.preview_count, context.getString(R.string.preview_items_count))
+            WidgetThemeHelper.applyRoundedBackground(this, R.id.preview_add_button, palette.primary, palette.primaryRes)
+            WidgetThemeHelper.applyImageTint(this, R.id.preview_add_icon, palette.onPrimary, palette.onPrimaryRes)
+            WidgetThemeHelper.applyRoundedBackground(this, R.id.preview_qty_1, palette.surfaceContainer)
+            WidgetThemeHelper.applyTextColor(this, R.id.preview_qty_1, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
             for (itemId in previewUncheckedItemIds) {
                 WidgetThemeHelper.applyTextColor(this, itemId, palette.onSurface, palette.onSurfaceRes)
             }
             for (tickId in previewUncheckedTickIds) {
                 WidgetThemeHelper.applyImageTint(this, tickId, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
             }
-            WidgetThemeHelper.applyImageTint(this, R.id.preview_tick_5, palette.primary, palette.primaryRes)
+            WidgetThemeHelper.applyImageTint(this, R.id.preview_tick_5_bg, palette.primary, palette.primaryRes)
+            WidgetThemeHelper.applyImageTint(this, R.id.preview_tick_5, palette.onPrimary, palette.onPrimaryRes)
             setTextColor(R.id.preview_item_5, checkedColor)
         }
         AppWidgetManager.getInstance(context).setWidgetPreview(

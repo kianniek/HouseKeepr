@@ -18,5 +18,24 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/debug_bounds_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".DebugColorWidget"
+            android:exported="false"
+            android:label="@string/debug_color_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.kianhamidi.housekeepr.ACTION_DEBUG_COLOR_REFRESH" />
+                <action android:name="com.kianhamidi.housekeepr.ACTION_DEBUG_COLOR_COPY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/debug_color_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".DebugColorRemoteViewsService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
 </manifest>

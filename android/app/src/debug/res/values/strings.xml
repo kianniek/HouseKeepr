@@ -2,4 +2,7 @@
 <resources>
     <string name="debug_bounds_widget_name">HouseKeepr Debug Bounds</string>
     <string name="debug_bounds_widget_description">Debug-only widget showing exact dp size, corner radius guides, and safe-area box</string>
+    <string name="debug_color_widget_name">HouseKeepr Debug Color</string>
+    <string name="debug_color_widget_description">Debug-only scrolling swatch list of theme palette and Material You colors</string>
+    <string name="debug_color_tap_hint">Tap swatch to copy · Tap header to refresh</string>
 </resources>

@@ -23,6 +23,8 @@ data class WidgetThemePalette(
     val onSurfaceVariantRes: Int = 0,
     val primaryRes: Int = 0,
     val onPrimaryRes: Int = 0,
+    val primaryContainerRes: Int = 0,
+    val onPrimaryContainerRes: Int = 0,
     val switchThumbRes: Int = 0,
     val switchTrackRes: Int = 0,
 )
@@ -207,6 +209,12 @@ object WidgetThemeHelper {
                 val onPrimaryId = if (useDayNightResources) R.color.widget_dynamic_on_primary
                     else if (isDark) android.R.color.system_on_primary_dark
                     else android.R.color.system_on_primary_light
+                val primaryContainerId = if (useDayNightResources) R.color.widget_dynamic_primary_container
+                    else if (isDark) android.R.color.system_primary_container_dark
+                    else android.R.color.system_primary_container_light
+                val onPrimaryContainerId = if (useDayNightResources) R.color.widget_dynamic_on_primary_container
+                    else if (isDark) android.R.color.system_on_primary_container_dark
+                    else android.R.color.system_on_primary_container_light
 
                 WidgetThemePalette(
                     isDark = isDark,
@@ -219,14 +227,8 @@ object WidgetThemeHelper {
                     onSurfaceVariant = context.getColor(onSurfaceVariantId),
                     primary = context.getColor(primaryId),
                     onPrimary = context.getColor(onPrimaryId),
-                    primaryContainer = context.getColor(
-                        if (isDark) android.R.color.system_primary_container_dark
-                        else android.R.color.system_primary_container_light,
-                    ),
-                    onPrimaryContainer = context.getColor(
-                        if (isDark) android.R.color.system_on_primary_container_dark
-                        else android.R.color.system_on_primary_container_light,
-                    ),
+                    primaryContainer = context.getColor(primaryContainerId),
+                    onPrimaryContainer = context.getColor(onPrimaryContainerId),
                     outline = context.getColor(
                         if (isDark) android.R.color.system_outline_dark
                         else android.R.color.system_outline_light,
@@ -236,6 +238,8 @@ object WidgetThemeHelper {
                     onSurfaceVariantRes = onSurfaceVariantId,
                     primaryRes = primaryId,
                     onPrimaryRes = onPrimaryId,
+                    primaryContainerRes = primaryContainerId,
+                    onPrimaryContainerRes = onPrimaryContainerId,
                     switchThumbRes = if (useDayNightResources) R.color.widget_dynamic_switch_thumb else 0,
                     switchTrackRes = if (useDayNightResources) R.color.widget_dynamic_switch_track else 0,
                 )
@@ -255,6 +259,12 @@ object WidgetThemeHelper {
                 val onPrimaryId = if (useDayNightResources) R.color.widget_dynamic_on_primary
                     else if (isDark) android.R.color.system_accent1_900
                     else android.R.color.system_accent1_0
+                val primaryContainerId = if (useDayNightResources) R.color.widget_dynamic_primary_container
+                    else if (isDark) android.R.color.system_accent1_700
+                    else android.R.color.system_accent1_100
+                val onPrimaryContainerId = if (useDayNightResources) R.color.widget_dynamic_on_primary_container
+                    else if (isDark) android.R.color.system_accent1_100
+                    else android.R.color.system_accent1_900
 
                 WidgetThemePalette(
                     isDark = isDark,
@@ -267,14 +277,8 @@ object WidgetThemeHelper {
                     onSurfaceVariant = context.getColor(onSurfaceVariantId),
                     primary = context.getColor(primaryId),
                     onPrimary = context.getColor(onPrimaryId),
-                    primaryContainer = context.getColor(
-                        if (isDark) android.R.color.system_accent1_700
-                        else android.R.color.system_accent1_100,
-                    ),
-                    onPrimaryContainer = context.getColor(
-                        if (isDark) android.R.color.system_accent1_100
-                        else android.R.color.system_accent1_900,
-                    ),
+                    primaryContainer = context.getColor(primaryContainerId),
+                    onPrimaryContainer = context.getColor(onPrimaryContainerId),
                     outline = context.getColor(
                         if (isDark) android.R.color.system_neutral2_500
                         else android.R.color.system_neutral2_400,
@@ -284,6 +288,8 @@ object WidgetThemeHelper {
                     onSurfaceVariantRes = onSurfaceVariantId,
                     primaryRes = primaryId,
                     onPrimaryRes = onPrimaryId,
+                    primaryContainerRes = primaryContainerId,
+                    onPrimaryContainerRes = onPrimaryContainerId,
                     switchThumbRes = if (useDayNightResources) R.color.widget_dynamic_switch_thumb else 0,
                     switchTrackRes = if (useDayNightResources) R.color.widget_dynamic_switch_track else 0,
                 )

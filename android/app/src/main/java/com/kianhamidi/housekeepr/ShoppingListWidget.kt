@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,7 +21,7 @@ import com.google.gson.reflect.TypeToken
  * Supports one-tap toggle on checkbox to check/uncheck items.
  * Clicking empty space, header, or item name opens the shopping list page in the app.
  * Coalesces rapid refresh requests to the latest update.
- * Supports responsive layouts matching 1x1, 1xn, nx1, or full configurations dynamically.
+ * Supports responsive layouts matching 1x1 (including all 1-row-tall widths), 1xn, or full list configurations dynamically.
  */
 open class ShoppingListWidget : AppWidgetProvider() {
 
@@ -30,6 +29,7 @@ open class ShoppingListWidget : AppWidgetProvider() {
         const val ACTION_TOGGLE_ITEM = "com.kianhamidi.housekeepr.ACTION_TOGGLE_ITEM"
         const val EXTRA_ITEM_ID = "extra_item_id"
         const val EXTRA_ITEM_CHECKED = "extra_item_checked"
+        const val EXTRA_QUICK_ADD = "extra_quick_add"
 
         // Coalesce guard: minimum interval between widget updates (ms)
         private const val COALESCE_INTERVAL_MS = 250L
@@ -97,6 +97,7 @@ open class ShoppingListWidget : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         updateAppWidget(context, appWidgetManager, appWidgetId)
+        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_list)
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
     }
 
@@ -105,6 +106,15 @@ open class ShoppingListWidget : AppWidgetProvider() {
 
         when (intent.action) {
             ACTION_TOGGLE_ITEM -> {
+                if (intent.getBooleanExtra(EXTRA_QUICK_ADD, false)) {
+                    val quickAddIntent = Intent(context, MainActivity::class.java).apply {
+                        action = Intent.ACTION_VIEW
+                        data = Uri.parse("housekeepr://shopping/quick-add")
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    }
+                    context.startActivity(quickAddIntent)
+                    return
+                }
                 val itemId = intent.getStringExtra(EXTRA_ITEM_ID)
                 if (itemId != null) {
                     val wasChecked = intent.getBooleanExtra(EXTRA_ITEM_CHECKED, false)
@@ -207,11 +217,6 @@ internal fun updateAppWidget(
 
     var totalItemsCount = 0
     var uncheckedItemsCount = 0
-    val allDoneLabel = context.getString(R.string.shopping_all_done)
-    var nextUncheckedItemId: String? = null
-    var nextUncheckedItemName: String? = null
-    var nextUncheckedItemQuantity = 1.0
-    var nextUncheckedItemUnit: String? = null
 
     try {
         if (json != null) {
@@ -219,14 +224,6 @@ internal fun updateAppWidget(
             val rawList: List<Map<String, Any>>? = Gson().fromJson(json, type)
             totalItemsCount = rawList?.size ?: 0
             uncheckedItemsCount = rawList?.count { (it["checked"] as? Boolean) == false } ?: 0
-
-            val nextUnchecked = rawList?.firstOrNull {
-                (it["checked"] as? Boolean) == false
-            }
-            nextUncheckedItemId = nextUnchecked?.get("id") as? String
-            nextUncheckedItemName = nextUnchecked?.get("name") as? String
-            nextUncheckedItemQuantity = (nextUnchecked?.get("quantity") as? Number)?.toDouble() ?: 1.0
-            nextUncheckedItemUnit = nextUnchecked?.get("unit") as? String
         }
     } catch (e: Exception) {
         // Fallback safely retains defaults
@@ -256,94 +253,13 @@ internal fun updateAppWidget(
         )
     }
 
-    val viewsNx1 = RemoteViews(context.packageName, R.layout.widget_nx1).apply {
-        WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container_1, palette.surface, palette.surfaceRes)
-        setInt(R.id.widget_container_2, "setBackgroundColor", Color.TRANSPARENT)
-        WidgetThemeHelper.applyTextColor(this, R.id.next_item_text, palette.onSurface, palette.onSurfaceRes)
-        WidgetThemeHelper.applyTextColor(this, R.id.amount_items_left, palette.primary, palette.primaryRes)
-        WidgetThemeHelper.applyTextColor(this, R.id.widget_empty_text, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
-        setTextViewText(R.id.widget_empty_text, context.getString(R.string.no_items))
-
-        when {
-            totalItemsCount == 0 -> {
-                setViewVisibility(R.id.amount_items_left, android.view.View.GONE)
-                setViewVisibility(R.id.widget_empty_text, android.view.View.VISIBLE)
-                setViewVisibility(R.id.next_item_text, android.view.View.GONE)
-                setViewVisibility(R.id.item_checkbox_area, android.view.View.GONE)
-                setViewVisibility(R.id.item_quantity_badge, android.view.View.GONE)
-                setOnClickPendingIntent(R.id.item_checkbox_area, null)
-            }
-            nextUncheckedItemId == null -> {
-                setViewVisibility(R.id.amount_items_left, android.view.View.GONE)
-                setViewVisibility(R.id.widget_empty_text, android.view.View.GONE)
-                setTextViewText(R.id.next_item_text, allDoneLabel)
-                setViewVisibility(R.id.next_item_text, android.view.View.VISIBLE)
-                setViewVisibility(R.id.item_checkbox_area, android.view.View.VISIBLE)
-                setImageViewResource(R.id.item_tick, R.drawable.ic_checkbox_checked)
-                WidgetThemeHelper.applyImageTint(this, R.id.item_tick, palette.primary, palette.primaryRes)
-                setViewVisibility(R.id.item_quantity_badge, android.view.View.GONE)
-                setOnClickPendingIntent(R.id.item_checkbox_area, null)
-            }
-            else -> {
-                val itemsLeftText = if (uncheckedItemsCount == 1) {
-                    context.getString(R.string.shopping_one_item_left)
-                } else {
-                    context.getString(R.string.shopping_items_left, uncheckedItemsCount)
-                }
-                setTextViewText(R.id.amount_items_left, itemsLeftText)
-                setViewVisibility(
-                    R.id.amount_items_left,
-                    if (showItemCount) android.view.View.VISIBLE else android.view.View.GONE
-                )
-                setViewVisibility(R.id.widget_empty_text, android.view.View.GONE)
-                setTextViewText(R.id.next_item_text, nextUncheckedItemName ?: allDoneLabel)
-                setViewVisibility(R.id.next_item_text, android.view.View.VISIBLE)
-                setViewVisibility(R.id.item_checkbox_area, android.view.View.VISIBLE)
-                setImageViewResource(R.id.item_tick, R.drawable.ic_checkbox_unchecked)
-                WidgetThemeHelper.applyImageTint(this, R.id.item_tick, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
-
-                val badgeText = formatWidgetQuantity(nextUncheckedItemQuantity, nextUncheckedItemUnit)
-                if (badgeText != null) {
-                    setViewVisibility(R.id.item_quantity_badge, android.view.View.VISIBLE)
-                    setTextViewText(R.id.item_quantity_badge, badgeText)
-                    WidgetThemeHelper.applyTextColor(this, R.id.item_quantity_badge, palette.onPrimary, palette.onPrimaryRes)
-                    WidgetThemeHelper.applyRoundedBackground(this, R.id.item_quantity_badge, palette.primary, palette.primaryRes)
-                } else {
-                    setViewVisibility(R.id.item_quantity_badge, android.view.View.GONE)
-                }
-
-                // Create the toggle intent targeted at the specific item ID
-                val toggleIntent = Intent(context, ShoppingListWidget::class.java).apply {
-                    action = ShoppingListWidget.ACTION_TOGGLE_ITEM
-                    putExtra(ShoppingListWidget.EXTRA_ITEM_ID, nextUncheckedItemId)
-                    putExtra(ShoppingListWidget.EXTRA_ITEM_CHECKED, false)
-                }
-
-                val togglePendingIntent = PendingIntent.getBroadcast(
-                    context,
-                    appWidgetId * 10 + 2,
-                    toggleIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-
-                // Bind the intent specifically to the checkbox hitbox
-                setOnClickPendingIntent(R.id.item_checkbox_area, togglePendingIntent)
-            }
-        }
-    }
-
     val viewsNormal = RemoteViews(context.packageName, R.layout.shopping_list_widget).apply {
         WidgetThemeHelper.applyRoundedBackground(this, R.id.widget_container, palette.surface, palette.surfaceRes)
-        WidgetThemeHelper.applyTextColor(this, R.id.widget_title, palette.onSurface, palette.onSurfaceRes)
-        setTextViewText(R.id.widget_title, context.getString(R.string.shopping_list))
-        WidgetThemeHelper.applyTextColor(this, R.id.widget_empty_text, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
-        setTextViewText(R.id.widget_empty_text, context.getString(R.string.empty_widget_text))
         val serviceIntent = Intent(context, ShoppingListRemoteViewsService::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
         }
         setRemoteAdapter(R.id.widget_list, serviceIntent)
-        setEmptyView(R.id.widget_list, R.id.widget_empty_text)
 
         val templateIntent = Intent(context, ShoppingListWidget::class.java).apply {
             action = ShoppingListWidget.ACTION_TOGGLE_ITEM
@@ -371,24 +287,15 @@ internal fun updateAppWidget(
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-        // 1x1 & 1xN use the container as the main target
+    // 1x1 (including all 1-row-tall widths) & 1xN use the container as the main target
     views1x1.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
     views1xn.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
-
-    // Nx1 has specific containers
-    viewsNx1.setOnClickPendingIntent(R.id.widget_container_1, pendingIntent)
-    viewsNx1.setOnClickPendingIntent(R.id.widget_container_2, pendingIntent)
-
-    // Normal/List view: target the header and empty text only
-    viewsNormal.setOnClickPendingIntent(R.id.widget_title, pendingIntent)
-    viewsNormal.setOnClickPendingIntent(R.id.widget_empty_text, pendingIntent)
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val responsive = RemoteViews(
             mapOf(
                 SizeF(50f, 50f) to views1x1,
                 SizeF(50f, 102f) to views1xn,
-                SizeF(102f, 50f) to viewsNx1,
                 SizeF(102f, 102f) to viewsNormal,
             )
         )
@@ -396,9 +303,8 @@ internal fun updateAppWidget(
     } else {
         // Select target view configuration safely based on calculated grid cells
         val chosenViews = when {
-            isWidth1 && isHeight1 -> views1x1
-            isWidth1 && !isHeight1 -> views1xn
-            !isWidth1 && isHeight1 -> viewsNx1
+            isHeight1 -> views1x1
+            isWidth1 -> views1xn
             else -> viewsNormal
         }
 

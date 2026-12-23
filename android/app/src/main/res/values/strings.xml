@@ -8,6 +8,7 @@
     <string name="no_items">No items</string>
     <string name="empty_widget_text">All caught up! No items.</string>
     <string name="shopping_list">Shopping List</string>
+    <string name="shopping_list_short">List</string>
     <string name="toggle_item">Toggle item</string>
     <string name="latte">Latte</string>
     <string name="tap_for_recipe">Tap for full recipe guide</string>
@@ -32,6 +33,11 @@
     <string name="shopping_all_done">All done!</string>
     <string name="shopping_one_item_left">1 item to go</string>
     <string name="shopping_items_left">%1$d items to go</string>
+    <string name="shopping_count_one">1 item</string>
+    <string name="shopping_count_many">%1$d items</string>
+    <string name="shopping_add_item">Add item</string>
+    <string name="preview_items_count">4 items</string>
+    <string name="preview_qty_x12">×12</string>
     <string name="coffee_what_to_brew">What to brew?</string>
     <string name="coffee_tap_to_spin">TAP TO SPIN</string>
     <string name="coffee_spinning">SPINNING…</string>
