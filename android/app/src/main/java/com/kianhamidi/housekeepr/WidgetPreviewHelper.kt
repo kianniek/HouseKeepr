@@ -19,6 +19,12 @@ object WidgetPreviewHelper {
         R.id.preview_item_3,
         R.id.preview_item_4,
     )
+    private val previewUncheckedTickIds = intArrayOf(
+        R.id.preview_tick_1,
+        R.id.preview_tick_2,
+        R.id.preview_tick_3,
+        R.id.preview_tick_4,
+    )
 
     fun updateAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
@@ -55,6 +61,10 @@ object WidgetPreviewHelper {
             for (itemId in previewUncheckedItemIds) {
                 WidgetThemeHelper.applyTextColor(this, itemId, palette.onSurface, palette.onSurfaceRes)
             }
+            for (tickId in previewUncheckedTickIds) {
+                WidgetThemeHelper.applyImageTint(this, tickId, palette.onSurfaceVariant, palette.onSurfaceVariantRes)
+            }
+            WidgetThemeHelper.applyImageTint(this, R.id.preview_tick_5, palette.primary, palette.primaryRes)
             setTextColor(R.id.preview_item_5, checkedColor)
         }
         AppWidgetManager.getInstance(context).setWidgetPreview(

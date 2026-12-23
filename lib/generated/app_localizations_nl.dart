@@ -782,4 +782,96 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get apply => 'Toepassen';
+
+  @override
+  String refreshFailed(String error) {
+    return 'Vernieuwen mislukt: $error';
+  }
+
+  @override
+  String get couldNotOpenRecipeLink => 'Kon receptlink niet openen.';
+
+  @override
+  String get checkRecipe => 'Recept aanvinken';
+
+  @override
+  String get uncheckRecipe => 'Recept uitvinken';
+
+  @override
+  String get invalidRecipeUrl => 'Voer een geldige http(s) recept-URL in.';
+
+  @override
+  String get noRecipeExtracted =>
+      'Er kon geen recept uit de pagina worden gehaald.';
+
+  @override
+  String get recipeImportGenericError =>
+      'Er is iets misgegaan bij het importeren van dit recept. Probeer het opnieuw of plak de ingrediënten handmatig.';
+
+  @override
+  String get couldNotReadPageContent => 'Kon de pagina-inhoud nog niet lezen.';
+
+  @override
+  String get retry => 'Opnieuw proberen';
+
+  @override
+  String get back => 'Terug';
+
+  @override
+  String get forward => 'Vooruit';
+
+  @override
+  String get reload => 'Herladen';
+
+  @override
+  String checkedOffItem(String name) {
+    return '\"$name\" afgevinkt';
+  }
+
+  @override
+  String checkOffItem(String name) {
+    return 'Vink $name af';
+  }
+
+  @override
+  String get allCaughtUp => 'Alles is bijgewerkt';
+
+  @override
+  String get tapToAddItems => 'Tik om items toe te voegen';
+
+  @override
+  String moreItemsCount(int count) {
+    return '+$count meer';
+  }
+
+  @override
+  String get shoppingListWidgetTitle => 'Boodschappenlijstwidget';
+
+  @override
+  String get hideCheckedItems => 'Aangevinkte items verbergen';
+
+  @override
+  String get hideCheckedItemsSubtitle =>
+      'Toon alleen niet-aangevinkte items op het startscherm';
+
+  @override
+  String get showItemCount => 'Aantal items tonen';
+
+  @override
+  String get showItemCountSubtitle =>
+      'Toon het resterende aantal items op compacte widgets';
+
+  @override
+  String get saveAndReturnHome => 'Opslaan en terug naar start';
+
+  @override
+  String get couldNotLoadWidgetSettings => 'Kon widgetinstellingen niet laden.';
+
+  @override
+  String get couldNotUpdateWidgetSettings =>
+      'Kon widgetinstellingen niet bijwerken. Probeer het opnieuw.';
+
+  @override
+  String get couldNotSaveWidgetSettings =>
+      'Kon widgetinstellingen niet opslaan. Probeer het opnieuw.';
 }

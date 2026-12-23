@@ -140,16 +140,32 @@ exports.onGroceryListUpdate = onDocumentWritten(
   "households/{householdId}/groceries/{groceryId}",
   async (event) =>
   {
-    const { householdId } = event.params;
+    const { householdId, groceryId } = event.params;
+    const beforeExists = Boolean(event.data?.before?.exists);
+    const afterExists = Boolean(event.data?.after?.exists);
+    const operation = !beforeExists && afterExists
+      ? "create"
+      : beforeExists && !afterExists
+        ? "delete"
+        : "update";
+    const updatedAt = String(Date.now());
 
     const payload = {
       data: {
         action: "update_shopping_list",
         type: "shopping_update",
+        householdId: String(householdId),
+        groceryId: String(groceryId),
+        operation,
+        updatedAt,
+      },
+      android: {
+        collapseKey: `shopping_${householdId}`,
       },
       apns: {
         headers: {
           "apns-priority": "5",
+          "apns-collapse-id": `shopping_${householdId}`,
         },
         payload: {
           aps: {
@@ -162,7 +178,9 @@ exports.onGroceryListUpdate = onDocumentWritten(
 
     try {
       await admin.messaging().send(payload);
-      console.log(`Sent silent push to topic: household_${householdId}`);
+      console.log(
+        `Sent silent push to topic: household_${householdId} (groceryId=${groceryId}, op=${operation})`
+      );
     } catch (error) {
       console.error("Failed to send silent push for shopping update: ", error);
     }

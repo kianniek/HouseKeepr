@@ -489,6 +489,16 @@ class MainActivity : FlutterFragmentActivity() {
     ) {
         val manager = AppWidgetManager.getInstance(this)
         val provider = manager.getAppWidgetInfo(appWidgetId)?.provider
+
+        if (sendBroadcast && provider != null) {
+            val updateIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
+                component = provider
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
+            }
+            sendBroadcast(updateIntent)
+            return
+        }
+
         val className = provider?.className ?: ""
 
         when {
@@ -508,14 +518,6 @@ class MainActivity : FlutterFragmentActivity() {
             className.endsWith("WeatherWidget") -> {
                 WeatherWidget.updateAppWidget(this, manager, appWidgetId)
             }
-        }
-
-        if (sendBroadcast && provider != null) {
-            val updateIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
-                component = provider
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
-            }
-            sendBroadcast(updateIntent)
         }
     }
 

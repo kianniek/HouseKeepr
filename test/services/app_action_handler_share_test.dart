@@ -16,6 +16,18 @@ void main() {
           AppActionHandler.extractFirstUrl('Just plain groceries'),
           isNull,
         );
+        expect(
+          AppActionHandler.extractFirstUrl(
+            'https://en.wikipedia.org/wiki/Pasta_(food)',
+          ),
+          'https://en.wikipedia.org/wiki/Pasta_(food)',
+        );
+        expect(
+          AppActionHandler.extractFirstUrl(
+            '(see https://en.wikipedia.org/wiki/Pasta_(food)).',
+          ),
+          'https://en.wikipedia.org/wiki/Pasta_(food)',
+        );
       },
     );
 

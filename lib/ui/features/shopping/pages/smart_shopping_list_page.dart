@@ -56,6 +56,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
   bool _showScrollDownFab = false;
   bool _showScrollUpFab = false;
   bool _canPinShortcuts = false;
+  bool _wakelockEnabled = false;
   static const Duration _fabAnimDur = Duration(milliseconds: 200);
   static const MethodChannel _shortcutsChannel = MethodChannel(
     'housekeepr/shortcuts',
@@ -68,6 +69,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
     _scrollController.addListener(_onScroll);
     HomeScreen.focusShoppingQuickAddNotifier.addListener(_onFocusQuickAdd);
     if (context.read<ShoppingCubit>().state.aisleModeEnabled) {
+      _wakelockEnabled = true;
       WakelockPlus.enable();
     }
     _loadCompletedExpandedPreference();
@@ -131,8 +133,28 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
     } catch (_) {}
   }
 
+  void _syncGhostController(String? suggested) {
+    final currentText = _itemController.text;
+    final currentLower = currentText.toLowerCase();
+    final suggestionLower = suggested?.toLowerCase();
+    if (suggested != null &&
+        currentLower.isNotEmpty &&
+        suggestionLower != null &&
+        suggestionLower.startsWith(currentLower)) {
+      final targetGhost =
+          currentText + suggested.substring(currentLower.length);
+      if (_ghostController.text != targetGhost) {
+        _ghostController.text = targetGhost;
+      }
+    } else if (_ghostController.text.isNotEmpty) {
+      _ghostController.clear();
+    }
+  }
+
   void _onTextChanged() {
-    context.read<ShoppingCubit>().updateDraftText(_itemController.text);
+    final cubit = context.read<ShoppingCubit>();
+    cubit.updateDraftText(_itemController.text);
+    _syncGhostController(cubit.state.suggestedText);
   }
 
   @override
@@ -143,8 +165,10 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
     _ghostController.dispose();
     _itemFocusNode.dispose();
     _scrollController.dispose();
-    // Disable wake lock when leaving the page
-    WakelockPlus.disable();
+    // Disable wake lock when leaving the page if it was enabled
+    if (_wakelockEnabled) {
+      WakelockPlus.disable();
+    }
     super.dispose();
   }
 
@@ -244,8 +268,10 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
           prev.aisleModeEnabled != curr.aisleModeEnabled,
       listener: (context, state) {
         if (state.aisleModeEnabled) {
+          _wakelockEnabled = true;
           WakelockPlus.enable();
-        } else {
+        } else if (_wakelockEnabled) {
+          _wakelockEnabled = false;
           WakelockPlus.disable();
         }
       },
@@ -256,6 +282,7 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
           elevation: 0,
           actions: [
             BlocBuilder<ShoppingCubit, ShoppingState>(
+              buildWhen: (prev, curr) => prev.items != curr.items,
               builder: (context, state) {
                 final checkedCount = state.items.where((i) => i.checked).length;
                 return Padding(
@@ -270,6 +297,11 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
               },
             ),
             BlocBuilder<ShoppingCubit, ShoppingState>(
+              buildWhen: (prev, curr) =>
+                  prev.items != curr.items ||
+                  prev.aisleModeEnabled != curr.aisleModeEnabled ||
+                  prev.flatViewEnabled != curr.flatViewEnabled ||
+                  prev.recentlyDeleted != curr.recentlyDeleted,
               builder: (context, state) {
                 final hasChecked = state.items.any((i) => i.checked);
                 final hasUnchecked = state.items.any((i) => !i.checked);
@@ -442,6 +474,10 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                 // Shopping List
                 Expanded(
                   child: BlocBuilder<ShoppingCubit, ShoppingState>(
+                    buildWhen: (prev, curr) =>
+                        prev.items != curr.items ||
+                        prev.flatViewEnabled != curr.flatViewEnabled ||
+                        prev.aisleModeEnabled != curr.aisleModeEnabled,
                     builder: (context, state) {
                       if (state.items.isEmpty) {
                         return RefreshIndicator(
@@ -457,7 +493,9 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                             } catch (e) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Refresh failed: $e')),
+                                  SnackBar(
+                                    content: Text(l10n.refreshFailed('$e')),
+                                  ),
                                 );
                               }
                             }
@@ -538,7 +576,9 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                           } catch (e) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Refresh failed: $e')),
+                                SnackBar(
+                                  content: Text(l10n.refreshFailed('$e')),
+                                ),
                               );
                             }
                           }
@@ -689,10 +729,18 @@ class _SmartShoppingListPageState extends State<SmartShoppingListPage> {
                                           ),
                                           curve: Curves.easeOut,
                                         );
-                                        if (context.mounted) {
+                                        if (context.mounted &&
+                                            _scrollController.hasClients) {
+                                          final position =
+                                              _scrollController.position;
+                                          final max = position.maxScrollExtent;
+                                          final atBottom =
+                                              max > 0 &&
+                                              position.pixels >= (max - 24.0);
                                           setState(() {
-                                            _showScrollUpFab = true;
-                                            _showScrollDownFab = false;
+                                            _showScrollUpFab = atBottom;
+                                            _showScrollDownFab =
+                                                max > 0 && !atBottom;
                                           });
                                         }
                                       },

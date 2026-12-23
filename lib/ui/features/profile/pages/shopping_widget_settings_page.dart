@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../generated/app_localizations.dart';
 import '../widgets/widget_settings/single_widget_settings_scaffold.dart';
 
 /// Dedicated settings screen for the Shopping List home-screen widget.
@@ -10,22 +11,21 @@ class ShoppingWidgetSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return SingleWidgetSettingsScaffold(
-      title: 'Shopping List Widget',
+      title: l10n.shoppingListWidgetTitle,
       appWidgetId: appWidgetId,
       builder: (context, settings, updateSettings) => [
         SwitchListTile(
-          title: const Text('Hide checked items'),
-          subtitle: const Text('Only show unchecked items on the home screen'),
+          title: Text(l10n.hideCheckedItems),
+          subtitle: Text(l10n.hideCheckedItemsSubtitle),
           value: settings.shoppingHideChecked,
           onChanged: (value) =>
               updateSettings(settings.copyWith(shoppingHideChecked: value)),
         ),
         SwitchListTile(
-          title: const Text('Show item count'),
-          subtitle: const Text(
-            'Display remaining item count on compact widgets',
-          ),
+          title: Text(l10n.showItemCount),
+          subtitle: Text(l10n.showItemCountSubtitle),
           value: settings.shoppingShowItemCount,
           onChanged: (value) =>
               updateSettings(settings.copyWith(shoppingShowItemCount: value)),

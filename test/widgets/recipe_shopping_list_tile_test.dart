@@ -84,10 +84,8 @@ void main() {
       // Collapse by tapping recipe title
       await tester.tap(find.text('Spaghetti Carbonara'));
       await tester.pumpAndSettle();
-      final crossFade = tester.widget<AnimatedCrossFade>(
-        find.byType(AnimatedCrossFade),
-      );
-      expect(crossFade.crossFadeState, CrossFadeState.showSecond);
+      expect(find.text('Spaghetti'), findsNothing);
+      expect(find.text('Eieren'), findsNothing);
     },
   );
 }

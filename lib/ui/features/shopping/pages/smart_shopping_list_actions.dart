@@ -58,7 +58,7 @@ extension _SmartShoppingListActions on _SmartShoppingListPageState {
     final unchecked = state.items.where((i) => !i.checked).toList();
     if (unchecked.isEmpty) return;
 
-    String formatItemLine(GroceryItem item) {
+    String formatItemLine(GroceryItem item, {String indent = ''}) {
       final qtyStr = item.quantity % 1 == 0
           ? item.quantity.toInt().toString()
           : item.quantity.toTrimmedFixed(2);
@@ -66,21 +66,64 @@ extension _SmartShoppingListActions on _SmartShoppingListPageState {
       final qtyPart = unitLabel != null && unitLabel.isNotEmpty
           ? '$qtyStr $unitLabel'
           : (item.quantity == 1.0 ? '' : '${qtyStr}x');
-      final prefix = qtyPart.isNotEmpty ? '- $qtyPart ' : '- ';
+      final prefix = qtyPart.isNotEmpty ? '$indent- $qtyPart ' : '$indent- ';
       final notePart = (item.note != null && item.note!.isNotEmpty)
           ? ' (${item.note})'
           : '';
       return '$prefix${item.name}$notePart';
     }
 
+    final childrenByRecipeId = <String, List<GroceryItem>>{};
+    final topLevel = <GroceryItem>[];
+    for (final item in unchecked) {
+      if (item.parentRecipeId != null) {
+        childrenByRecipeId
+            .putIfAbsent(item.parentRecipeId!, () => [])
+            .add(item);
+      } else {
+        topLevel.add(item);
+      }
+    }
+
+    // Keep orphaned unchecked ingredients whose parent recipe is checked or absent
+    final parentIds = topLevel
+        .where((i) => i.isRecipe)
+        .map((i) => i.id)
+        .toSet();
+    for (final entry in childrenByRecipeId.entries) {
+      if (!parentIds.contains(entry.key)) {
+        topLevel.addAll(entry.value);
+      }
+    }
+
     final buffer = StringBuffer('${l10n.shoppingList}\n');
     if (state.flatViewEnabled) {
-      for (final item in unchecked) {
-        buffer.writeln(formatItemLine(item));
+      for (final item in topLevel) {
+        if (item.isRecipe) {
+          buffer.writeln('🍳 ${item.name}');
+          final children = childrenByRecipeId[item.id] ?? const [];
+          for (final child in children) {
+            buffer.writeln(formatItemLine(child, indent: '  '));
+          }
+        } else {
+          buffer.writeln(formatItemLine(item));
+        }
       }
     } else {
+      final recipes = topLevel.where((i) => i.isRecipe).toList();
+      final standalone = topLevel.where((i) => !i.isRecipe).toList();
+      if (recipes.isNotEmpty) {
+        buffer.writeln('\n🍳 ${l10n.recipesSectionTitle}');
+        for (final recipe in recipes) {
+          buffer.writeln(recipe.name);
+          final children = childrenByRecipeId[recipe.id] ?? const [];
+          for (final child in children) {
+            buffer.writeln(formatItemLine(child, indent: '  '));
+          }
+        }
+      }
       final grouped = <GroceryCategory, List<GroceryItem>>{};
-      for (final item in unchecked) {
+      for (final item in standalone) {
         grouped.putIfAbsent(item.category, () => []).add(item);
       }
       for (final entry in grouped.entries) {

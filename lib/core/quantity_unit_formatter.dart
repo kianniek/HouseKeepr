@@ -9,7 +9,7 @@ String? formatQuantityUnit(String? unit, double quantity) {
     return trimmedUnit;
   }
 
-  if (quantity == 1) {
+  if (quantity > 0 && quantity < 2) {
     return _singularUnits[normalizedUnit] ?? trimmedUnit;
   }
 

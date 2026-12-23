@@ -1507,6 +1507,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apply'**
   String get apply;
+
+  /// Error snackbar when pull-to-refresh fails
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh failed: {error}'**
+  String refreshFailed(String error);
+
+  /// Error snackbar when opening a recipe URL fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open recipe link.'**
+  String get couldNotOpenRecipeLink;
+
+  /// Tooltip to mark all recipe ingredients as checked
+  ///
+  /// In en, this message translates to:
+  /// **'Check recipe'**
+  String get checkRecipe;
+
+  /// Tooltip to uncheck all recipe ingredients
+  ///
+  /// In en, this message translates to:
+  /// **'Uncheck recipe'**
+  String get uncheckRecipe;
+
+  /// Validation error when a recipe URL is missing or invalid
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid http(s) recipe URL.'**
+  String get invalidRecipeUrl;
+
+  /// Error when WebView extractor returns without a recipe
+  ///
+  /// In en, this message translates to:
+  /// **'No recipe could be extracted from the page.'**
+  String get noRecipeExtracted;
+
+  /// Friendly fallback error when recipe import fails unexpectedly
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while importing this recipe. Please try again or paste ingredients manually.'**
+  String get recipeImportGenericError;
+
+  /// Snackbar when WebView cannot read HTML content yet
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read page content yet.'**
+  String get couldNotReadPageContent;
+
+  /// Retry button label
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// Browser back button tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// Browser forward button tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get forward;
+
+  /// Browser reload button tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get reload;
+
+  /// Undo toast when checking off a shopping item from the dashboard widget
+  ///
+  /// In en, this message translates to:
+  /// **'Checked off \"{name}\"'**
+  String checkedOffItem(String name);
+
+  /// Tooltip and semantics label to check off a shopping item
+  ///
+  /// In en, this message translates to:
+  /// **'Check off {name}'**
+  String checkOffItem(String name);
+
+  /// Empty state title on the shopping dashboard widget
+  ///
+  /// In en, this message translates to:
+  /// **'All caught up'**
+  String get allCaughtUp;
+
+  /// Empty state subtitle on the shopping dashboard widget
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to add items'**
+  String get tapToAddItems;
+
+  /// Overflow indicator showing remaining items in a compact widget
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String moreItemsCount(int count);
+
+  /// Title of the shopping list widget settings screen
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping List Widget'**
+  String get shoppingListWidgetTitle;
+
+  /// Setting title to hide checked shopping items on home widget
+  ///
+  /// In en, this message translates to:
+  /// **'Hide checked items'**
+  String get hideCheckedItems;
+
+  /// Setting subtitle for hiding checked shopping items
+  ///
+  /// In en, this message translates to:
+  /// **'Only show unchecked items on the home screen'**
+  String get hideCheckedItemsSubtitle;
+
+  /// Setting title to show remaining item count on compact widgets
+  ///
+  /// In en, this message translates to:
+  /// **'Show item count'**
+  String get showItemCount;
+
+  /// Setting subtitle for showing item count on compact widgets
+  ///
+  /// In en, this message translates to:
+  /// **'Display remaining item count on compact widgets'**
+  String get showItemCountSubtitle;
+
+  /// Primary button to save widget configuration and return home
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Return Home'**
+  String get saveAndReturnHome;
+
+  /// Error snackbar when widget settings fail to load
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load widget settings.'**
+  String get couldNotLoadWidgetSettings;
+
+  /// Error snackbar when updating widget settings fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update widget settings. Please try again.'**
+  String get couldNotUpdateWidgetSettings;
+
+  /// Error snackbar when saving widget settings fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save widget settings. Please try again.'**
+  String get couldNotSaveWidgetSettings;
 }
 
 class _AppLocalizationsDelegate

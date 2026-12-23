@@ -77,7 +77,10 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
 
     if (widget.initialUrl != null &&
         RecipeImportService.isRecipeUrl(widget.initialUrl!)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _fetchRecipe());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _fetchRecipe();
+      });
     }
   }
 
@@ -89,10 +92,21 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
     super.dispose();
   }
 
+  String _friendlyErrorMessage(Object error, AppLocalizations l10n) {
+    if (error is RecipeFetchException) {
+      return error.message;
+    }
+    if (error is RecipeParseException) {
+      return error.message;
+    }
+    return l10n.recipeImportGenericError;
+  }
+
   Future<void> _fetchRecipe() async {
+    final l10n = AppLocalizations.of(context);
     final url = _urlController.text.trim();
     if (!RecipeImportService.isRecipeUrl(url)) {
-      setState(() => _error = 'Please enter a valid http(s) recipe URL.');
+      setState(() => _error = l10n.invalidRecipeUrl);
       return;
     }
 
@@ -113,13 +127,13 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
       }
       setState(() {
         _isLoading = false;
-        _error = e.toString();
+        _error = _friendlyErrorMessage(e, l10n);
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = e.toString();
+        _error = _friendlyErrorMessage(e, l10n);
       });
     }
   }
@@ -140,11 +154,12 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
   }
 
   Future<void> _openWebViewFallback(String url) async {
+    final l10n = AppLocalizations.of(context);
     final trimmed = url.trim();
     if (!RecipeImportService.isRecipeUrl(trimmed)) {
       setState(() {
         _isLoading = false;
-        _error = 'Please enter a valid http(s) recipe URL.';
+        _error = l10n.invalidRecipeUrl;
       });
       return;
     }
@@ -161,7 +176,7 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
     } else {
       setState(() {
         _isLoading = false;
-        _error ??= 'No recipe could be extracted from the page.';
+        _error ??= l10n.noRecipeExtracted;
       });
     }
   }
@@ -196,15 +211,12 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
 
   void _parseManualIngredients() {
     final trimmedUrl = _urlController.text.trim();
-    if (trimmedUrl.isNotEmpty && !RecipeImportService.isRecipeUrl(trimmedUrl)) {
-      setState(() {
-        _error = 'Please enter a valid http:// or https:// recipe URL.';
-      });
-      return;
-    }
+    final safeUrl = RecipeImportService.isRecipeUrl(trimmedUrl)
+        ? trimmedUrl
+        : '';
     try {
       final recipe = _service.fromManualIngredients(
-        url: trimmedUrl,
+        url: safeUrl,
         title: _titleController.text,
         servings: 4,
         rawIngredientsText: _manualIngredientsController.text,
@@ -221,7 +233,8 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
         _selected = List<bool>.filled(recipe.ingredients.length, true);
       });
     } catch (e) {
-      setState(() => _error = e.toString());
+      final l10n = AppLocalizations.of(context);
+      setState(() => _error = _friendlyErrorMessage(e, l10n));
     }
   }
 
@@ -511,18 +524,30 @@ class _RecipeImportDialogState extends State<_RecipeImportDialog> {
                                   ? '$qtyWithUnit • ${item.note}'
                                   : qtyWithUnit,
                             ),
-                            secondary: DropdownButton<GroceryCategory>(
-                              value: item.category,
-                              underline: const SizedBox(),
-                              items: GroceryCategory.values.map((cat) {
-                                return DropdownMenuItem(
-                                  value: cat,
-                                  child: Text(cat.emoji),
-                                );
-                              }).toList(),
-                              onChanged: (cat) {
-                                if (cat != null) _updateCategory(index, cat);
-                              },
+                            secondary: Semantics(
+                              label:
+                                  '${l10n.category}: ${item.category.displayName}',
+                              child: Tooltip(
+                                message: item.category.displayName,
+                                child: DropdownButton<GroceryCategory>(
+                                  value: item.category,
+                                  underline: const SizedBox(),
+                                  items: GroceryCategory.values.map((cat) {
+                                    return DropdownMenuItem(
+                                      value: cat,
+                                      child: Semantics(
+                                        label: cat.displayName,
+                                        child: Text(cat.emoji),
+                                      ),
+                                    );
+                                  }).toList(),
+                                  onChanged: (cat) {
+                                    if (cat != null) {
+                                      _updateCategory(index, cat);
+                                    }
+                                  },
+                                ),
+                              ),
                             ),
                           );
                         },

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../core/extensions.dart';
+import '../../../../../core/quantity_unit_formatter.dart';
 import '../../../../../cubits/shopping_cubit.dart';
+import '../../../../../generated/app_localizations.dart';
 import '../../../../../home_screen.dart';
 import '../../../../../models/grocery_item.dart';
 import '../../../../../services/app_haptics.dart';
@@ -34,9 +37,10 @@ class ShoppingListWidget extends StatelessWidget {
     AppHaptics.instance.confirm();
     await cubit.toggleItem(item.id);
     if (!context.mounted) return;
+    final l10n = AppLocalizations.of(context);
     showUndoToast(
       context,
-      message: 'Checked off "${item.name}"',
+      message: l10n.checkedOffItem(item.name),
       icon: Icons.shopping_cart_outlined,
       onUndo: () => cubit.toggleItem(item.id),
     );
@@ -46,8 +50,8 @@ class ShoppingListWidget extends StatelessWidget {
     final qty = item.quantity;
     final qtyStr = qty == qty.roundToDouble()
         ? qty.toInt().toString()
-        : qty.toString();
-    final unit = item.unit?.trim();
+        : qty.toTrimmedFixed(1);
+    final unit = formatQuantityUnit(item.unit, qty);
     if (unit != null && unit.isNotEmpty) {
       return '$qtyStr $unit';
     }
@@ -59,16 +63,25 @@ class ShoppingListWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     return BlocBuilder<ShoppingCubit, ShoppingState>(
+      buildWhen: (previous, current) => previous.items != current.items,
       builder: (context, state) {
-        final unbought = state.items
-            .where((item) => !item.isDeleted && !item.checked && !item.isRecipe)
+        final activeUnchecked = state.items
+            .where((item) => !item.isDeleted && !item.checked)
             .toList();
-        final previewItems = unbought.take(3).toList();
-        final remainingCount = unbought.length - previewItems.length;
+        final unbought = activeUnchecked
+            .where((item) => !item.isRecipe)
+            .toList();
+        final uncheckedRecipes = activeUnchecked
+            .where((item) => item.isRecipe)
+            .toList();
+        final displayItems = unbought.isNotEmpty ? unbought : uncheckedRecipes;
+        final previewItems = displayItems.take(3).toList();
+        final remainingCount = displayItems.length - previewItems.length;
 
         return Material(
           color: Colors.transparent,
@@ -99,7 +112,7 @@ class ShoppingListWidget extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Shopping',
+                          l10n.shopping,
                           style: textTheme.labelMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
@@ -107,7 +120,7 @@ class ShoppingListWidget extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (unbought.isNotEmpty)
+                      if (displayItems.isNotEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -118,7 +131,7 @@ class ShoppingListWidget extends StatelessWidget {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '${unbought.length}',
+                            '${displayItems.length}',
                             style: textTheme.labelSmall?.copyWith(
                               color: scheme.onPrimaryContainer,
                               fontWeight: FontWeight.w700,
@@ -128,19 +141,19 @@ class ShoppingListWidget extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (unbought.isEmpty)
+                  if (displayItems.isEmpty)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'All caught up',
+                          l10n.allCaughtUp,
                           style: textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Tap to add items',
+                          l10n.tapToAddItems,
                           style: textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -153,22 +166,33 @@ class ShoppingListWidget extends StatelessWidget {
                       children: [
                         for (final item in previewItems)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.only(bottom: 2),
                             child: Row(
                               children: [
-                                InkWell(
-                                  onTap: () => _toggleItem(context, item),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(2),
-                                    child: Icon(
-                                      Icons.radio_button_unchecked,
-                                      size: 18,
-                                      color: scheme.primary,
+                                Semantics(
+                                  button: true,
+                                  label: l10n.checkOffItem(item.name),
+                                  child: Tooltip(
+                                    message: l10n.checkOffItem(item.name),
+                                    child: InkWell(
+                                      onTap: () => _toggleItem(context, item),
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: SizedBox(
+                                        width: 40,
+                                        height: 40,
+                                        child: Center(
+                                          child: Icon(
+                                            item.isRecipe
+                                                ? Icons.restaurant_menu
+                                                : Icons.radio_button_unchecked,
+                                            size: 18,
+                                            color: scheme.primary,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     item.name,
@@ -179,7 +203,8 @@ class ShoppingListWidget extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                if (_formatQuantity(item).isNotEmpty) ...[
+                                if (!item.isRecipe &&
+                                    _formatQuantity(item).isNotEmpty) ...[
                                   const SizedBox(width: 4),
                                   Text(
                                     _formatQuantity(item),
@@ -195,7 +220,7 @@ class ShoppingListWidget extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
-                              '+$remainingCount more',
+                              l10n.moreItemsCount(remainingCount),
                               style: textTheme.labelSmall?.copyWith(
                                 color: scheme.primary,
                                 fontWeight: FontWeight.w600,

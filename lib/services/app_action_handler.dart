@@ -63,7 +63,7 @@ class AppActionHandler {
   );
   static const _shareIntentsChannel = MethodChannel('housekeepr/share_intents');
   static final RegExp _urlRegex = RegExp(
-    r'https?://[^\s<>()]+',
+    r'https?://[^\s<>]+',
     caseSensitive: false,
   );
 
@@ -153,9 +153,36 @@ class AppActionHandler {
     final match = _urlRegex.firstMatch(text);
     if (match == null) return null;
     var candidate = match.group(0)!;
-    while (candidate.isNotEmpty &&
-        RegExp(r'[.,;:!?\)\]]').hasMatch(candidate[candidate.length - 1])) {
-      candidate = candidate.substring(0, candidate.length - 1);
+    while (candidate.isNotEmpty) {
+      final last = candidate[candidate.length - 1];
+      if (last == ')') {
+        final openCount = '('.allMatches(candidate).length;
+        final closeCount = ')'.allMatches(candidate).length;
+        if (closeCount > openCount) {
+          candidate = candidate.substring(0, candidate.length - 1);
+          continue;
+        }
+        break;
+      }
+      if (last == ']') {
+        final openCount = '['.allMatches(candidate).length;
+        final closeCount = ']'.allMatches(candidate).length;
+        if (closeCount > openCount) {
+          candidate = candidate.substring(0, candidate.length - 1);
+          continue;
+        }
+        break;
+      }
+      if (last == '.' ||
+          last == ',' ||
+          last == ';' ||
+          last == ':' ||
+          last == '!' ||
+          last == '?') {
+        candidate = candidate.substring(0, candidate.length - 1);
+        continue;
+      }
+      break;
     }
     return RecipeImportService.isRecipeUrl(candidate) ? candidate : null;
   }
@@ -353,22 +380,30 @@ class AppActionHandler {
         final rawLine = plan.lines.isNotEmpty ? plan.lines.first : trimmed;
         final parsed = GroceryParser.parseLine(rawLine);
         if (parsed.name.isEmpty) return;
-        unawaited(
-          context.read<ShoppingCubit>().addItem(
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await context.read<ShoppingCubit>().addItem(
             parsed.name,
             note: parsed.note,
             quantity: parsed.hasExplicitQuantity ? parsed.quantity : null,
             unit: parsed.hasExplicitQuantity ? parsed.unit : null,
             category: parsed.category,
-          ),
-        );
-        AppHaptics.instance.confirm();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Added "${parsed.name}" to shopping list'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+          );
+          AppHaptics.instance.confirm();
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text('Added "${parsed.name}" to shopping list'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        } catch (e) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text('Failed to add "${parsed.name}": $e'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
       case ShareTargetAction.createTask:
         homeScreenKey.currentState?.selectTab(HomeTab.tasks);
         await showTaskAddEditDialog(
@@ -517,7 +552,7 @@ class AppActionHandler {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    _addShoppingItem(context, itemName);
+    await _addShoppingItem(context, itemName);
   }
 
   Future<void> _confirmAndCreateTask(
@@ -542,28 +577,48 @@ class AppActionHandler {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    _createTask(context, taskTitle);
+    await _createTask(context, taskTitle);
   }
 
-  void _addShoppingItem(BuildContext context, String itemName) {
+  Future<void> _addShoppingItem(BuildContext context, String rawItem) async {
+    final parsed = GroceryParser.parseLine(rawItem);
+    if (parsed.name.isEmpty) return;
     final shoppingCubit = context.read<ShoppingCubit>();
-    shoppingCubit.addItem(itemName);
-    AppHaptics.instance.confirm();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Added "$itemName" to shopping list via Assistant'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await shoppingCubit.addItem(
+        parsed.name,
+        note: parsed.note,
+        quantity: parsed.hasExplicitQuantity ? parsed.quantity : null,
+        unit: parsed.hasExplicitQuantity ? parsed.unit : null,
+        category: parsed.category,
+      );
+      AppHaptics.instance.confirm();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Added "${parsed.name}" to shopping list via Assistant',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Failed to add "${parsed.name}": $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
-  void _createTask(
+  Future<void> _createTask(
     BuildContext context,
     String taskTitle, {
     String? taskDescription,
-  }) {
+  }) async {
     final taskCubit = context.read<TaskCubit>();
+    final messenger = ScaffoldMessenger.of(context);
     final now = DateTime.now();
 
     final newTask = Task(
@@ -574,19 +629,31 @@ class AppActionHandler {
       isHouseholdTask: true,
     );
 
-    taskCubit.addTask(newTask);
-    AppHaptics.instance.confirm();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Created task "$taskTitle" via Assistant'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    try {
+      await taskCubit.addTask(newTask);
+      AppHaptics.instance.confirm();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Created task "$taskTitle" via Assistant'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Failed to create task "$taskTitle": $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   void dispose() {
     _linkSubscription?.cancel();
+    if (_shareHandlerRegistered) {
+      _shareIntentsChannel.setMethodCallHandler(null);
+      _shareHandlerRegistered = false;
+    }
     _hostContext = null;
   }
 }

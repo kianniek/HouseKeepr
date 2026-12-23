@@ -783,5 +783,95 @@
   "@noTargetTimesSelected": { "description": "Empty state text when no weather times are selected" },
 
   "apply": "Apply",
-  "@apply": { "description": "Generic apply button label" }
+  "@apply": { "description": "Generic apply button label" },
+
+  "refreshFailed": "Refresh failed: {error}",
+  "@refreshFailed": {
+    "description": "Error snackbar when pull-to-refresh fails",
+    "placeholders": { "error": { "type": "String" } }
+  },
+
+  "couldNotOpenRecipeLink": "Could not open recipe link.",
+  "@couldNotOpenRecipeLink": { "description": "Error snackbar when opening a recipe URL fails" },
+
+  "checkRecipe": "Check recipe",
+  "@checkRecipe": { "description": "Tooltip to mark all recipe ingredients as checked" },
+
+  "uncheckRecipe": "Uncheck recipe",
+  "@uncheckRecipe": { "description": "Tooltip to uncheck all recipe ingredients" },
+
+  "invalidRecipeUrl": "Please enter a valid http(s) recipe URL.",
+  "@invalidRecipeUrl": { "description": "Validation error when a recipe URL is missing or invalid" },
+
+  "noRecipeExtracted": "No recipe could be extracted from the page.",
+  "@noRecipeExtracted": { "description": "Error when WebView extractor returns without a recipe" },
+
+  "recipeImportGenericError": "Something went wrong while importing this recipe. Please try again or paste ingredients manually.",
+  "@recipeImportGenericError": { "description": "Friendly fallback error when recipe import fails unexpectedly" },
+
+  "couldNotReadPageContent": "Could not read page content yet.",
+  "@couldNotReadPageContent": { "description": "Snackbar when WebView cannot read HTML content yet" },
+
+  "retry": "Retry",
+  "@retry": { "description": "Retry button label" },
+
+  "back": "Back",
+  "@back": { "description": "Browser back button tooltip" },
+
+  "forward": "Forward",
+  "@forward": { "description": "Browser forward button tooltip" },
+
+  "reload": "Reload",
+  "@reload": { "description": "Browser reload button tooltip" },
+
+  "checkedOffItem": "Checked off \"{name}\"",
+  "@checkedOffItem": {
+    "description": "Undo toast when checking off a shopping item from the dashboard widget",
+    "placeholders": { "name": { "type": "String" } }
+  },
+
+  "checkOffItem": "Check off {name}",
+  "@checkOffItem": {
+    "description": "Tooltip and semantics label to check off a shopping item",
+    "placeholders": { "name": { "type": "String" } }
+  },
+
+  "allCaughtUp": "All caught up",
+  "@allCaughtUp": { "description": "Empty state title on the shopping dashboard widget" },
+
+  "tapToAddItems": "Tap to add items",
+  "@tapToAddItems": { "description": "Empty state subtitle on the shopping dashboard widget" },
+
+  "moreItemsCount": "+{count} more",
+  "@moreItemsCount": {
+    "description": "Overflow indicator showing remaining items in a compact widget",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "shoppingListWidgetTitle": "Shopping List Widget",
+  "@shoppingListWidgetTitle": { "description": "Title of the shopping list widget settings screen" },
+
+  "hideCheckedItems": "Hide checked items",
+  "@hideCheckedItems": { "description": "Setting title to hide checked shopping items on home widget" },
+
+  "hideCheckedItemsSubtitle": "Only show unchecked items on the home screen",
+  "@hideCheckedItemsSubtitle": { "description": "Setting subtitle for hiding checked shopping items" },
+
+  "showItemCount": "Show item count",
+  "@showItemCount": { "description": "Setting title to show remaining item count on compact widgets" },
+
+  "showItemCountSubtitle": "Display remaining item count on compact widgets",
+  "@showItemCountSubtitle": { "description": "Setting subtitle for showing item count on compact widgets" },
+
+  "saveAndReturnHome": "Save & Return Home",
+  "@saveAndReturnHome": { "description": "Primary button to save widget configuration and return home" },
+
+  "couldNotLoadWidgetSettings": "Could not load widget settings.",
+  "@couldNotLoadWidgetSettings": { "description": "Error snackbar when widget settings fail to load" },
+
+  "couldNotUpdateWidgetSettings": "Could not update widget settings. Please try again.",
+  "@couldNotUpdateWidgetSettings": { "description": "Error snackbar when updating widget settings fails" },
+
+  "couldNotSaveWidgetSettings": "Could not save widget settings. Please try again.",
+  "@couldNotSaveWidgetSettings": { "description": "Error snackbar when saving widget settings fails" }
 }

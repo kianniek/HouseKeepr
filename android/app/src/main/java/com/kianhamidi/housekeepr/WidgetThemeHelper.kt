@@ -111,9 +111,10 @@ object WidgetThemeHelper {
                     )
                 }
             }
-        } else {
-            views.setInt(viewId, "setBackgroundColor", color)
         }
+        // Pre-API 31: RemoteViews lacks setBackgroundTintList, and setBackgroundColor
+        // replaces rounded XML shape drawables with a flat rectangle. Leaving the
+        // XML drawable untouched preserves rounded corners and pill shapes.
     }
 
     fun applyTextColor(

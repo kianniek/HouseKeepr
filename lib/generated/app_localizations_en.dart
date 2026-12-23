@@ -783,4 +783,95 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get apply => 'Apply';
+
+  @override
+  String refreshFailed(String error) {
+    return 'Refresh failed: $error';
+  }
+
+  @override
+  String get couldNotOpenRecipeLink => 'Could not open recipe link.';
+
+  @override
+  String get checkRecipe => 'Check recipe';
+
+  @override
+  String get uncheckRecipe => 'Uncheck recipe';
+
+  @override
+  String get invalidRecipeUrl => 'Please enter a valid http(s) recipe URL.';
+
+  @override
+  String get noRecipeExtracted => 'No recipe could be extracted from the page.';
+
+  @override
+  String get recipeImportGenericError =>
+      'Something went wrong while importing this recipe. Please try again or paste ingredients manually.';
+
+  @override
+  String get couldNotReadPageContent => 'Could not read page content yet.';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get forward => 'Forward';
+
+  @override
+  String get reload => 'Reload';
+
+  @override
+  String checkedOffItem(String name) {
+    return 'Checked off \"$name\"';
+  }
+
+  @override
+  String checkOffItem(String name) {
+    return 'Check off $name';
+  }
+
+  @override
+  String get allCaughtUp => 'All caught up';
+
+  @override
+  String get tapToAddItems => 'Tap to add items';
+
+  @override
+  String moreItemsCount(int count) {
+    return '+$count more';
+  }
+
+  @override
+  String get shoppingListWidgetTitle => 'Shopping List Widget';
+
+  @override
+  String get hideCheckedItems => 'Hide checked items';
+
+  @override
+  String get hideCheckedItemsSubtitle =>
+      'Only show unchecked items on the home screen';
+
+  @override
+  String get showItemCount => 'Show item count';
+
+  @override
+  String get showItemCountSubtitle =>
+      'Display remaining item count on compact widgets';
+
+  @override
+  String get saveAndReturnHome => 'Save & Return Home';
+
+  @override
+  String get couldNotLoadWidgetSettings => 'Could not load widget settings.';
+
+  @override
+  String get couldNotUpdateWidgetSettings =>
+      'Could not update widget settings. Please try again.';
+
+  @override
+  String get couldNotSaveWidgetSettings =>
+      'Could not save widget settings. Please try again.';
 }

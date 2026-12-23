@@ -14,20 +14,20 @@ Baby,Baby,Luiers,Diapers
 Baby,Baby,Babydoekjes,Baby wipes
 Baby,Baby,Babyvoeding (Potje),Baby food (Jar)
 Baby,Baby,Opvolgmelk,Formula milk
-Bakkerij,Bakkerij,Brood (Bruin),Bread (Brown/Whole wheat)
-Bakkerij,Bakkerij,Brood (Wit),Bread (White)
-Bakkerij,Bakkerij,Volkoren brood,Whole grain bread
-Bakkerij,Bakkerij,Speltbrood,Spelt bread
-Bakkerij,Bakkerij,Roggebrood,Rye bread
-Bakkerij,Bakkerij,Bolletjes,Bread rolls
-Bakkerij,Bakkerij,Pistolet,Hard roll
-Bakkerij,Bakkerij,Croissant,Croissant
-Bakkerij,Bakkerij,Stokbrood,Baguette
-Bakkerij,Bakkerij,Krentenbollen,Currant buns
-Bakkerij,Bakkerij,Eierkoeken,Egg cakes
-Bakkerij,Bakkerij,Beschuit,Rusks
-Bakkerij,Bakkerij,Ontbijtkoek,Gingerbread/Breakfast cake
-Bakkerij,Bakkerij,Worstenbroodje,Sausage roll
+Bakkerij,Bakery,Brood (Bruin),Bread (Brown/Whole wheat)
+Bakkerij,Bakery,Brood (Wit),Bread (White)
+Bakkerij,Bakery,Volkoren brood,Whole grain bread
+Bakkerij,Bakery,Speltbrood,Spelt bread
+Bakkerij,Bakery,Roggebrood,Rye bread
+Bakkerij,Bakery,Bolletjes,Bread rolls
+Bakkerij,Bakery,Pistolet,Hard roll
+Bakkerij,Bakery,Croissant,Croissant
+Bakkerij,Bakery,Stokbrood,Baguette
+Bakkerij,Bakery,Krentenbollen,Currant buns
+Bakkerij,Bakery,Eierkoeken,Egg cakes
+Bakkerij,Bakery,Beschuit,Rusks
+Bakkerij,Bakery,Ontbijtkoek,Gingerbread/Breakfast cake
+Bakkerij,Bakery,Worstenbroodje,Sausage roll
 Bakproducten,Baking,Bloem,Flour
 Bakproducten,Baking,Zelfrijzend bakmeel,Self-raising flour
 Bakproducten,Baking,Suiker,Sugar

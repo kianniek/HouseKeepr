@@ -74,7 +74,7 @@ class GroceryItem extends Equatable {
     Object? checkedAt = _sentinel,
     DateTime? updatedAt,
     bool? isDeleted,
-    int? serverVersion,
+    Object? serverVersion = _sentinel,
     Object? deletedAt = _sentinel,
     bool? isRecipe,
     Object? parentRecipeId = _sentinel,
@@ -96,7 +96,9 @@ class GroceryItem extends Equatable {
         : checkedAt as DateTime?,
     updatedAt: updatedAt ?? this.updatedAt,
     isDeleted: isDeleted ?? this.isDeleted,
-    serverVersion: serverVersion ?? this.serverVersion,
+    serverVersion: identical(serverVersion, _sentinel)
+        ? this.serverVersion
+        : serverVersion as int?,
     deletedAt: identical(deletedAt, _sentinel)
         ? this.deletedAt
         : deletedAt as DateTime?,
@@ -126,12 +128,12 @@ class GroceryItem extends Equatable {
     'unit': unit,
     'category': category.name,
     'checked': checked,
-    'createdAt': createdAt.toIso8601String(),
-    'checkedAt': checkedAt?.toIso8601String(),
-    'updatedAt': updatedAt.toIso8601String(),
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'checkedAt': checkedAt?.toUtc().toIso8601String(),
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
     'isDeleted': isDeleted,
     'serverVersion': serverVersion,
-    'deletedAt': deletedAt?.toIso8601String(),
+    'deletedAt': deletedAt?.toUtc().toIso8601String(),
     if (isRecipe) 'isRecipe': isRecipe,
     if (parentRecipeId != null) 'parentRecipeId': parentRecipeId,
     if (recipeUrl != null) 'recipeUrl': recipeUrl,
@@ -143,8 +145,12 @@ class GroceryItem extends Equatable {
   static DateTime? _parseDate(dynamic raw) {
     if (raw == null) return null;
     if (raw is DateTime) return raw;
-    if (raw is String) return DateTime.tryParse(raw);
+    if (raw is String) return DateTime.tryParse(raw)?.toLocal();
     if (raw is int) return DateTime.fromMillisecondsSinceEpoch(raw);
+    try {
+      final converted = (raw as dynamic).toDate();
+      if (converted is DateTime) return converted;
+    } catch (_) {}
     return null;
   }
 
@@ -161,10 +167,9 @@ class GroceryItem extends Equatable {
     updatedAt:
         _parseDate(map['updatedAt']) ??
         _parseDate(map['createdAt']) ??
-        _parseDate(map['serverVersion']) ??
         DateTime.now(),
     isDeleted: map['isDeleted'] as bool? ?? false,
-    serverVersion: map['serverVersion'] as int?,
+    serverVersion: (map['serverVersion'] as num?)?.toInt(),
     deletedAt: _parseDate(map['deletedAt']),
     isRecipe: map['isRecipe'] as bool? ?? false,
     parentRecipeId: map['parentRecipeId'] as String?,

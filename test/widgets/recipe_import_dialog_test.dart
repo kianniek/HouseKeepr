@@ -13,6 +13,13 @@ class _FailingRecipeImportService extends RecipeImportService {
   }
 }
 
+class _UnexpectedErrorRecipeImportService extends RecipeImportService {
+  @override
+  Future<ImportedRecipe> fetchAndParse(String url) async {
+    throw Exception('SocketException: internal secret path');
+  }
+}
+
 void main() {
   Widget wrapWithApp(Widget child) {
     return MaterialApp(
@@ -84,6 +91,75 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       },
     );
+
+    testWidgets(
+      'manual mode parses ingredients without validating hidden invalid URL',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapWithApp(
+            Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showRecipeImportDialog(context),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField).first, 'not a url');
+        await tester.tap(find.text('Paste ingredients manually'));
+        await tester.pumpAndSettle();
+
+        final textFields = find.byType(TextField);
+        await tester.enterText(textFields.at(0), 'Pasta');
+        await tester.enterText(textFields.at(1), '200 g spaghetti\n2 eggs');
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Spaghetti'), findsOneWidget);
+        expect(find.text('Eggs'), findsOneWidget);
+        expect(find.textContaining('valid http'), findsNothing);
+      },
+    );
+
+    testWidgets('shows friendly error message instead of raw exception text', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithApp(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showRecipeImportDialog(
+                context,
+                service: _UnexpectedErrorRecipeImportService(),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextField).first,
+        'https://example.com/recipe',
+      );
+      await tester.tap(find.text('Fetch Recipe'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(
+          'Something went wrong while importing this recipe.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('SocketException'), findsNothing);
+    });
   });
 
   group('RecipeWebViewExtractorPage', () {

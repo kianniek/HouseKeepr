@@ -126,6 +126,7 @@ class _ShoppingEditItemDialogState extends State<_ShoppingEditItemDialog> {
             TextField(
               controller: _nameController,
               textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
               decoration: InputDecoration(
                 labelText: l10n.itemName,
                 errorText: _showNameError ? l10n.itemNameRequired : null,
@@ -136,6 +137,7 @@ class _ShoppingEditItemDialogState extends State<_ShoppingEditItemDialog> {
                   setState(() => _showNameError = false);
                 }
               },
+              onSubmitted: (_) => _save(),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -149,6 +151,7 @@ class _ShoppingEditItemDialogState extends State<_ShoppingEditItemDialog> {
                 border: const OutlineInputBorder(),
                 suffixIcon: _noteController.text.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear note',
                         icon: const Icon(Icons.clear, size: 18),
                         onPressed: () =>
                             setState(() => _noteController.clear()),
@@ -163,6 +166,7 @@ class _ShoppingEditItemDialogState extends State<_ShoppingEditItemDialog> {
             Row(
               children: [
                 IconButton.filledTonal(
+                  tooltip: 'Decrease quantity',
                   onPressed: _quantity > _minQty ? _decrement : null,
                   icon: const Icon(Icons.remove),
                 ),
@@ -178,6 +182,7 @@ class _ShoppingEditItemDialogState extends State<_ShoppingEditItemDialog> {
                   ),
                 ),
                 IconButton.filledTonal(
+                  tooltip: 'Increase quantity',
                   onPressed: _increment,
                   icon: const Icon(Icons.add),
                 ),

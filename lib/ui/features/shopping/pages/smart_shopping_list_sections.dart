@@ -2,7 +2,11 @@ part of 'smart_shopping_list_page.dart';
 
 extension _SmartShoppingListSections on _SmartShoppingListPageState {
   Widget _buildQuickAddSection(BuildContext context, bool isMobile) {
-    return BlocBuilder<ShoppingCubit, ShoppingState>(
+    return BlocConsumer<ShoppingCubit, ShoppingState>(
+      listenWhen: (prev, curr) => prev.suggestedText != curr.suggestedText,
+      listener: (context, state) {
+        _syncGhostController(state.suggestedText);
+      },
       buildWhen: (prev, curr) =>
           prev.selectedCategory != curr.selectedCategory ||
           prev.suggestedText != curr.suggestedText ||
@@ -14,28 +18,15 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
         final inputTextStyle = Theme.of(context).textTheme.bodyLarge;
 
         final currentText = _itemController.text;
-        var displaySuggestedText = state.suggestedText;
-        final suggestionLower = displaySuggestedText?.toLowerCase();
+        final suggestedText = state.suggestedText;
+        final suggestionLower = suggestedText?.toLowerCase();
         final currentLower = currentText.toLowerCase();
 
         final showGhost =
-            displaySuggestedText != null &&
+            suggestedText != null &&
             currentLower.isNotEmpty &&
             suggestionLower != null &&
             suggestionLower.startsWith(currentLower);
-
-        if (showGhost) {
-          displaySuggestedText =
-              currentText + displaySuggestedText.substring(currentLower.length);
-          if (_ghostController.text != displaySuggestedText) {
-            final targetGhost = displaySuggestedText;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _ghostController.text != targetGhost) {
-                _ghostController.text = targetGhost;
-              }
-            });
-          }
-        }
 
         return Padding(
           padding: const EdgeInsets.all(16),
@@ -45,29 +36,41 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
               Stack(
                 children: [
                   if (showGhost)
-                    IgnorePointer(
-                      child: TextField(
-                        controller: _ghostController,
-                        style: inputTextStyle?.copyWith(
-                          color: Theme.of(
-                            context,
-                          ).hintColor.withValues(alpha: 0.5),
-                        ),
-                        decoration: InputDecoration(
-                          // Match the decoration EXACTLY
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Colors.transparent,
+                    ExcludeFocus(
+                      child: ExcludeSemantics(
+                        child: IgnorePointer(
+                          child: TextField(
+                            controller: _ghostController,
+                            enabled: false,
+                            readOnly: true,
+                            style: inputTextStyle?.copyWith(
+                              color: Theme.of(
+                                context,
+                              ).hintColor.withValues(alpha: 0.5),
+                            ),
+                            decoration: InputDecoration(
+                              // Match the decoration EXACTLY
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Colors.transparent,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Colors.transparent,
+                                ),
+                              ),
+                              disabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Colors.transparent,
+                                ),
+                              ),
+                              contentPadding: inputPadding,
                             ),
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Colors.transparent,
-                            ),
-                          ),
-                          contentPadding: inputPadding,
                         ),
                       ),
                     ),
@@ -86,18 +89,6 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
                             controller: _itemController,
                             focusNode: _itemFocusNode,
                             style: inputTextStyle,
-                            onTap: () {
-                              if (showGhost &&
-                                  currentText != displaySuggestedText) {
-                                _itemController.text = displaySuggestedText!;
-                                _itemController.selection =
-                                    TextSelection.fromPosition(
-                                      TextPosition(
-                                        offset: _itemController.text.length,
-                                      ),
-                                    );
-                              }
-                            },
                             decoration: InputDecoration(
                               hintText: l10n.addItem,
                               suffixText: showGhost
@@ -282,6 +273,7 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
   }) {
     if (item.isRecipe) {
       return RecipeShoppingListTile(
+        key: ValueKey(item.id),
         recipe: item,
         ingredients: childrenByRecipeId[item.id] ?? const [],
         aisleMode: aisleMode,
@@ -339,6 +331,13 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
     );
   }
 
+  double _sectionHeaderHeight(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final titleSize = Theme.of(context).textTheme.titleMedium?.fontSize ?? 16.0;
+    final scaled = scaler.scale(titleSize) * 1.4 + 20.0;
+    return scaled < 48.0 ? 48.0 : scaled;
+  }
+
   Widget _buildRecipesSection(
     BuildContext context,
     List<GroceryItem> recipes,
@@ -346,28 +345,35 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
     bool aisleMode,
   ) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final headerHeight = _sectionHeaderHeight(context);
     return SliverMainAxisGroup(
       slivers: [
         SliverPersistentHeader(
           pinned: true,
           delegate: _SectionHeaderDelegate(
-            height: 48,
+            height: headerHeight,
+            rebuildKey: (
+              'recipes',
+              l10n.recipesSectionTitle,
+              recipes.length,
+              theme.scaffoldBackgroundColor,
+              theme.colorScheme.primary,
+            ),
             child: Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
+              color: theme.scaffoldBackgroundColor,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
                   Text(
                     '🍳',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleLarge?.copyWith(fontSize: 24),
+                    style: theme.textTheme.titleLarge?.copyWith(fontSize: 24),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       l10n.recipesSectionTitle,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -378,14 +384,12 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.2),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       recipes.length.toString(),
-                      style: Theme.of(context).textTheme.labelSmall,
+                      style: theme.textTheme.labelSmall,
                     ),
                   ),
                 ],
@@ -413,29 +417,35 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
     List<GroceryItem> items,
     bool aisleMode,
   ) {
+    final theme = Theme.of(context);
+    final headerHeight = _sectionHeaderHeight(context);
     return SliverMainAxisGroup(
       slivers: [
         // Sticky header
         SliverPersistentHeader(
           pinned: true,
           delegate: _SectionHeaderDelegate(
-            height: 48,
+            height: headerHeight,
+            rebuildKey: (
+              category,
+              items.length,
+              theme.scaffoldBackgroundColor,
+              theme.colorScheme.primary,
+            ),
             child: Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
+              color: theme.scaffoldBackgroundColor,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
                   Text(
                     category.emoji,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleLarge?.copyWith(fontSize: 24),
+                    style: theme.textTheme.titleLarge?.copyWith(fontSize: 24),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       category.displayName,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -446,14 +456,12 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.2),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       items.length.toString(),
-                      style: Theme.of(context).textTheme.labelSmall,
+                      style: theme.textTheme.labelSmall,
                     ),
                   ),
                 ],
@@ -532,9 +540,14 @@ extension _SmartShoppingListSections on _SmartShoppingListPageState {
 
 class _SectionHeaderDelegate extends SliverPersistentHeaderDelegate {
   final double height;
+  final Object rebuildKey;
   final Widget child;
 
-  _SectionHeaderDelegate({required this.height, required this.child});
+  _SectionHeaderDelegate({
+    required this.height,
+    required this.rebuildKey,
+    required this.child,
+  });
 
   @override
   Widget build(
@@ -553,6 +566,6 @@ class _SectionHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _SectionHeaderDelegate oldDelegate) {
-    return oldDelegate.height != height || oldDelegate.child != child;
+    return oldDelegate.height != height || oldDelegate.rebuildKey != rebuildKey;
   }
 }

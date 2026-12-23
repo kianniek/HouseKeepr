@@ -298,9 +298,9 @@ class GroceryParser {
   static final _mixedFiveEighthRegex = RegExp(r'(\d+)\s*⅝');
   static final _mixedSevenEighthRegex = RegExp(r'(\d+)\s*⅞');
   static final _mixedSlashFractionRegex = RegExp(
-    r'^(\d+)\s+(\d+)\s*/\s*(\d+)\b',
+    r'\b(\d+)\s+(\d+)\s*/\s*(\d+)\b',
   );
-  static final _standaloneSlashFractionRegex = RegExp(r'^(\d+)\s*/\s*(\d+)\b');
+  static final _standaloneSlashFractionRegex = RegExp(r'\b(\d+)\s*/\s*(\d+)\b');
   static final _trailingZerosRegex = RegExp(r'\.?0+$');
 
   static final _garlicCompoundRegex = RegExp(
@@ -318,7 +318,7 @@ class GroceryParser {
     caseSensitive: false,
   );
   static final _startQtyOnlyRegex = RegExp(
-    r'^(\d+(?:[\.,]\d+)?)\s*(?:x\s*)?\s*(.*)$',
+    r'^(\d+(?:[\.,]\d+)?)(?:\s*x(?:\s+|$)|\s+)(.*)$',
     caseSensitive: false,
   );
   static final _endWithUnitRegex = RegExp(
@@ -359,20 +359,22 @@ class GroceryParser {
     s = s.replaceAll('⅝', '0.625');
     s = s.replaceAll('⅞', '0.875');
 
-    // Mixed slash fractions at start (e.g. "1 1/2" -> "1.5")
+    // Mixed slash fractions (e.g. "1 1/2" -> "1.5")
     s = s.replaceAllMapped(_mixedSlashFractionRegex, (m) {
       final whole = double.tryParse(m[1]!) ?? 0;
       final num = double.tryParse(m[2]!) ?? 0;
-      final den = double.tryParse(m[3]!) ?? 1;
-      final val = den != 0 ? whole + (num / den) : whole;
+      final den = double.tryParse(m[3]!) ?? 0;
+      if (den == 0) return m[0]!;
+      final val = whole + (num / den);
       return val.toStringAsFixed(2).replaceAll(_trailingZerosRegex, '');
     });
 
-    // Standalone slash fractions at start (e.g. "1/2" -> "0.5")
+    // Standalone slash fractions (e.g. "1/2" -> "0.5")
     s = s.replaceAllMapped(_standaloneSlashFractionRegex, (m) {
       final num = double.tryParse(m[1]!) ?? 0;
-      final den = double.tryParse(m[2]!) ?? 1;
-      final val = den != 0 ? num / den : 0.0;
+      final den = double.tryParse(m[2]!) ?? 0;
+      if (den == 0) return m[0]!;
+      final val = num / den;
       return val.toStringAsFixed(2).replaceAll(_trailingZerosRegex, '');
     });
 
@@ -425,24 +427,24 @@ class GroceryParser {
         unit = _unitMap[u] ?? u;
         rawName = unitMatch.group(3) ?? '';
       } else {
-        final qtyMatch = startQtyOnlyRegex.firstMatch(processed);
-        if (qtyMatch != null && qtyMatch.group(1) != null) {
-          qty = _parseNum(qtyMatch.group(1));
-          unit = null;
-          rawName = qtyMatch.group(2) ?? '';
+        final endUnitMatch = endWithUnitRegex.firstMatch(processed);
+        if (endUnitMatch != null) {
+          rawName = endUnitMatch.group(1) ?? '';
+          qty = _parseNum(endUnitMatch.group(2));
+          final u = endUnitMatch.group(3)!.toLowerCase();
+          unit = _unitMap[u] ?? u;
         } else {
-          final endUnitMatch = endWithUnitRegex.firstMatch(processed);
-          if (endUnitMatch != null) {
-            rawName = endUnitMatch.group(1) ?? '';
-            qty = _parseNum(endUnitMatch.group(2));
-            final u = endUnitMatch.group(3)!.toLowerCase();
-            unit = _unitMap[u] ?? u;
+          final endQtyMatch = endQtyOnlyRegex.firstMatch(processed);
+          if (endQtyMatch != null && endQtyMatch.group(2) != null) {
+            rawName = endQtyMatch.group(1) ?? '';
+            qty = _parseNum(endQtyMatch.group(2));
+            unit = null;
           } else {
-            final endQtyMatch = endQtyOnlyRegex.firstMatch(processed);
-            if (endQtyMatch != null && endQtyMatch.group(2) != null) {
-              rawName = endQtyMatch.group(1) ?? '';
-              qty = _parseNum(endQtyMatch.group(2));
+            final qtyMatch = startQtyOnlyRegex.firstMatch(processed);
+            if (qtyMatch != null && qtyMatch.group(1) != null) {
+              qty = _parseNum(qtyMatch.group(1));
               unit = null;
+              rawName = qtyMatch.group(2) ?? '';
             } else {
               final standaloneMatch = standaloneWordUnitRegex.firstMatch(
                 processed,
@@ -510,6 +512,69 @@ class GroceryParser {
     );
   }
 
+  static final RegExp _dairyRegex = _wordRegex([
+    'melk',
+    'boter',
+    'parmigiano',
+    'kaas',
+    'yoghurt',
+    'slagroom',
+    'zuivel',
+    'kwark',
+    'mozzarella',
+    'cheddar',
+    'feta',
+  ]);
+  static final RegExp _fruitRegex = _wordRegex([
+    'appel',
+    'appels',
+    'appelen',
+    'banaan',
+    'bananen',
+    'peer',
+    'peren',
+    'citroen',
+    'limoen',
+    'sinaasappel',
+    'aardbei',
+    'aardbeien',
+    'druif',
+    'druiven',
+    'mango',
+    'bessen',
+    'kiwi',
+    'ananas',
+  ]);
+  static final RegExp _vegetablesRegex = _wordRegex([
+    'ui',
+    'uien',
+    'knoflook',
+    'winterpeen',
+    'winterpenen',
+    'bleekselderij',
+    'wortel',
+    'wortelen',
+    'sla',
+    'spinazie',
+    'tomaat',
+    'tomaten',
+    'komkommer',
+    'courgette',
+    'paprika',
+    'aubergine',
+    'broccoli',
+    'bloemkool',
+    'prei',
+    'champignon',
+    'champignons',
+    'avocado',
+  ]);
+
+  static RegExp _wordRegex(List<String> words) {
+    final pattern = words.map(RegExp.escape).join('|');
+    return RegExp(r'\b(?:' + pattern + r')\b', caseSensitive: false);
+  }
+
   static GroceryCategory _guessCategory(String name) {
     try {
       final learned = ShoppingProductsService.instance.getCategoryForProduct(
@@ -520,61 +585,15 @@ class GroceryParser {
 
     final lowerName = name.toLowerCase();
 
-    if (lowerName.contains('melk') ||
-        lowerName.contains('boter') ||
-        lowerName.contains('parmigiano') ||
-        lowerName.contains('kaas') ||
-        lowerName.contains('yoghurt') ||
-        lowerName.contains('slagroom') ||
-        lowerName.contains('zuivel') ||
-        lowerName.contains('kwark') ||
-        lowerName.contains('mozzarella') ||
-        lowerName.contains('cheddar') ||
-        lowerName.contains('feta')) {
+    if (_dairyRegex.hasMatch(lowerName)) {
       return GroceryCategory.dairy;
     }
 
-    if (lowerName.contains('appel') ||
-        lowerName.contains('banaan') ||
-        lowerName.contains('bananen') ||
-        lowerName.contains('peer') ||
-        lowerName.contains('peren') ||
-        lowerName.contains('citroen') ||
-        lowerName.contains('limoen') ||
-        lowerName.contains('sinaasappel') ||
-        lowerName.contains('aardbei') ||
-        lowerName.contains('aardbeien') ||
-        lowerName.contains('druif') ||
-        lowerName.contains('druiven') ||
-        lowerName.contains('mango') ||
-        lowerName.contains('bessen') ||
-        lowerName.contains('kiwi') ||
-        lowerName.contains('ananas')) {
+    if (_fruitRegex.hasMatch(lowerName)) {
       return GroceryCategory.fruit;
     }
 
-    if (lowerName.contains('ui') ||
-        lowerName.contains('uien') ||
-        lowerName.contains('knoflook') ||
-        lowerName.contains('winterpeen') ||
-        lowerName.contains('winterpenen') ||
-        lowerName.contains('bleekselderij') ||
-        lowerName.contains('wortel') ||
-        lowerName.contains('wortelen') ||
-        lowerName.contains('sla') ||
-        lowerName.contains('spinazie') ||
-        lowerName.contains('tomaat') ||
-        lowerName.contains('tomaten') ||
-        lowerName.contains('komkommer') ||
-        lowerName.contains('courgette') ||
-        lowerName.contains('paprika') ||
-        lowerName.contains('aubergine') ||
-        lowerName.contains('broccoli') ||
-        lowerName.contains('bloemkool') ||
-        lowerName.contains('prei') ||
-        lowerName.contains('champignon') ||
-        lowerName.contains('champignons') ||
-        lowerName.contains('avocado')) {
+    if (_vegetablesRegex.hasMatch(lowerName)) {
       return GroceryCategory.vegetables;
     }
 

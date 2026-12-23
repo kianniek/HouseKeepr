@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
@@ -64,13 +65,20 @@ class RecipeImportService {
 
   final http.Client _client;
   final bool _ownsClient;
+  final bool _enforceDnsValidation;
+  final Future<void> Function(String host)? _hostValidator;
   final Duration timeout;
 
   RecipeImportService({
     http.Client? client,
     this.timeout = const Duration(seconds: 15),
-  }) : _client = client ?? http.Client(),
-       _ownsClient = client == null;
+    bool? enforceDnsValidation,
+    Future<void> Function(String host)? hostValidator,
+  }) : _client =
+           client ?? host_guard.createGuardedHttpClient(isDisallowedIpBytes),
+       _ownsClient = client == null,
+       _enforceDnsValidation = enforceDnsValidation ?? false,
+       _hostValidator = hostValidator;
 
   void dispose() {
     if (_ownsClient) {
@@ -93,10 +101,14 @@ class RecipeImportService {
     return true;
   }
 
-  @visibleForTesting
   static bool isBlockedHost(String host) {
-    final normalized = host.toLowerCase();
-    if (normalized == 'localhost' ||
+    var normalized = host.trim().toLowerCase();
+    // Strip trailing dots (e.g. "localhost.", "127.0.0.1.")
+    while (normalized.endsWith('.')) {
+      normalized = normalized.substring(0, normalized.length - 1);
+    }
+    if (normalized.isEmpty ||
+        normalized == 'localhost' ||
         normalized.endsWith('.localhost') ||
         normalized.endsWith('.local')) {
       return true;
@@ -108,13 +120,79 @@ class RecipeImportService {
       final ipv4 = Uri.parseIPv4Address(stripped);
       return isDisallowedIpBytes(ipv4);
     } on FormatException {
-      // Not IPv4; try IPv6 below.
+      // Not canonical dotted-quad IPv4; try non-standard IPv4 encodings.
+    }
+    final nonCanonicalIpv4 = _parseNonCanonicalIpv4(stripped);
+    if (nonCanonicalIpv4 != null) {
+      return isDisallowedIpBytes(nonCanonicalIpv4);
     }
     try {
       final ipv6 = Uri.parseIPv6Address(stripped);
       return isDisallowedIpBytes(ipv6);
     } on FormatException {
       return false;
+    }
+  }
+
+  /// Parses decimal, octal, hexadecimal, and shortened (1-3 part) IPv4
+  /// notations (e.g. `2130706433`, `0x7f000001`, `0177.0.0.1`, `127.1`)
+  /// into 4 IPv4 bytes, or returns `null` if [input] is not such an encoding.
+  static List<int>? _parseNonCanonicalIpv4(String input) {
+    if (input.isEmpty) return null;
+    final parts = input.split('.');
+    if (parts.isEmpty || parts.length > 4) return null;
+
+    final values = <int>[];
+    for (final part in parts) {
+      if (part.isEmpty) return null;
+      final int? parsed;
+      if (part.startsWith('0x')) {
+        if (part.length <= 2) return null;
+        final hex = part.substring(2);
+        if (!RegExp(r'^[0-9a-f]+$').hasMatch(hex)) return null;
+        parsed = int.tryParse(hex, radix: 16);
+      } else if (part.length > 1 && part.startsWith('0')) {
+        if (!RegExp(r'^[0-7]+$').hasMatch(part)) return null;
+        parsed = int.tryParse(part, radix: 8);
+      } else {
+        if (!RegExp(r'^[0-9]+$').hasMatch(part)) return null;
+        parsed = int.tryParse(part, radix: 10);
+      }
+      if (parsed == null || parsed < 0) return null;
+      values.add(parsed);
+    }
+
+    // All leading parts must fit in a single byte.
+    for (var i = 0; i < values.length - 1; i++) {
+      if (values[i] > 255) return null;
+    }
+
+    final last = values.last;
+    switch (values.length) {
+      case 1:
+        if (last > 0xFFFFFFFF) return null;
+        return [
+          (last >> 24) & 0xFF,
+          (last >> 16) & 0xFF,
+          (last >> 8) & 0xFF,
+          last & 0xFF,
+        ];
+      case 2:
+        if (last > 0xFFFFFF) return null;
+        return [
+          values[0],
+          (last >> 16) & 0xFF,
+          (last >> 8) & 0xFF,
+          last & 0xFF,
+        ];
+      case 3:
+        if (last > 0xFFFF) return null;
+        return [values[0], values[1], (last >> 8) & 0xFF, last & 0xFF];
+      case 4:
+        if (last > 255) return null;
+        return values;
+      default:
+        return null;
     }
   }
 
@@ -135,18 +213,47 @@ class RecipeImportService {
       if ((b[0] & 0xfe) == 0xfc) return true; // fc00::/7 ULA
       if (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) return true; // fe80::/10
       if (b[0] == 0xff) return true; // ff00::/8 multicast
+      // IPv4-mapped IPv6 (::ffff:0:0/96)
+      final isIpv4Mapped =
+          b.take(10).every((v) => v == 0) && b[10] == 0xff && b[11] == 0xff;
+      if (isIpv4Mapped) return true;
+      // Deprecated IPv4-compatible IPv6 (::/96)
+      if (b.take(12).every((v) => v == 0)) return true;
+      // NAT64 well-known prefix (64:ff9b::/96) & local-use (64:ff9b:1::/48)
+      if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b) {
+        if (b[4] == 0x00 && b[5] == 0x01) return true;
+        if (b.sublist(4, 12).every((v) => v == 0)) return true;
+      }
+      // 6to4 (2002::/16)
+      if (b[0] == 0x20 && b[1] == 0x02) return true;
+      // Teredo (2001::/32)
+      if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && b[3] == 0x00) {
+        return true;
+      }
     }
     return false;
   }
 
-  static Future<void> _validatePublicUri(
-    Uri uri, {
-    required bool performDnsLookup,
-  }) async {
+  Future<void> _validatePublicUri(Uri uri) async {
     if (!isRecipeUrl(uri.toString())) {
       throw const RecipeFetchException('Invalid or disallowed recipe URL.');
     }
-    if (kIsWeb || !performDnsLookup) return;
+    if (kIsWeb) return;
+    if (_hostValidator != null) {
+      try {
+        await _hostValidator(uri.host);
+      } on FormatException catch (e) {
+        throw RecipeFetchException(e.message);
+      } on RecipeFetchException {
+        rethrow;
+      } catch (e) {
+        throw RecipeFetchException('Failed to resolve recipe host: $e');
+      }
+      return;
+    }
+    // When owning the default client, IO connectionFactory resolves DNS once,
+    // validates every IP, and pins the socket directly to that IP (no TOCTOU).
+    if (_ownsClient || !_enforceDnsValidation) return;
     try {
       await host_guard.lookupAndValidateHost(uri.host, isDisallowedIpBytes);
     } on FormatException catch (e) {
@@ -154,6 +261,14 @@ class RecipeImportService {
     } catch (e) {
       throw RecipeFetchException('Failed to resolve recipe host: $e');
     }
+  }
+
+  Duration _remainingTimeout(DateTime deadline) {
+    final remaining = deadline.difference(DateTime.now());
+    if (remaining <= Duration.zero) {
+      throw const RecipeFetchException('Recipe request timed out.');
+    }
+    return remaining;
   }
 
   /// Derives a friendly display name for the recipe's source domain.
@@ -203,14 +318,19 @@ class RecipeImportService {
       'Sec-Fetch-User': '?1',
     };
 
+    final deadline = DateTime.now().add(timeout);
     http.StreamedResponse? streamed;
     for (var hop = 0; hop <= _maxRedirects; hop++) {
-      await _validatePublicUri(currentUri!, performDnsLookup: _ownsClient);
+      await _validatePublicUri(currentUri!);
       final req = http.Request('GET', currentUri)
         ..followRedirects = false
         ..headers.addAll(requestHeaders);
       try {
-        streamed = await _client.send(req).timeout(timeout);
+        streamed = await _client.send(req).timeout(_remainingTimeout(deadline));
+      } on RecipeFetchException {
+        rethrow;
+      } on TimeoutException {
+        throw const RecipeFetchException('Recipe request timed out.');
       } catch (e) {
         throw RecipeFetchException('Failed to fetch recipe page: $e');
       }
@@ -221,7 +341,19 @@ class RecipeImportService {
         if (location == null || location.isEmpty || hop == _maxRedirects) {
           throw const RecipeFetchException('Too many or invalid redirects.');
         }
-        currentUri = currentUri.resolve(location);
+        final Uri nextUri;
+        try {
+          nextUri = currentUri.resolve(location);
+        } on FormatException {
+          throw const RecipeFetchException('Invalid redirect URL.');
+        }
+        if (currentUri.scheme.toLowerCase() == 'https' &&
+            nextUri.scheme.toLowerCase() == 'http') {
+          throw const RecipeFetchException(
+            'Blocked insecure redirect downgrade from HTTPS to HTTP.',
+          );
+        }
+        currentUri = nextUri;
         continue;
       }
       break;
@@ -248,18 +380,38 @@ class RecipeImportService {
       throw const RecipeFetchException('Recipe URL did not return HTML.');
     }
 
+    final contentLength = streamed.contentLength;
+    if (contentLength != null && contentLength > _maxResponseBytes) {
+      await streamed.stream.drain<void>();
+      throw const RecipeFetchException(
+        'Recipe page exceeded maximum allowed size.',
+      );
+    }
+
     final bytes = <int>[];
-    await for (final chunk in streamed.stream.timeout(timeout)) {
-      if (bytes.length + chunk.length > _maxResponseBytes) {
-        throw const RecipeFetchException(
-          'Recipe page exceeded maximum allowed size.',
+    final iterator = StreamIterator<List<int>>(streamed.stream);
+    try {
+      while (true) {
+        final hasNext = await iterator.moveNext().timeout(
+          _remainingTimeout(deadline),
         );
+        if (!hasNext) break;
+        final chunk = iterator.current;
+        if (bytes.length + chunk.length > _maxResponseBytes) {
+          throw const RecipeFetchException(
+            'Recipe page exceeded maximum allowed size.',
+          );
+        }
+        bytes.addAll(chunk);
       }
-      bytes.addAll(chunk);
+    } on TimeoutException {
+      throw const RecipeFetchException('Recipe request timed out.');
+    } finally {
+      await iterator.cancel();
     }
 
     final html = utf8.decode(bytes, allowMalformed: true);
-    return parseHtml(html, url: currentUri.toString());
+    return parseHtml(html, url: currentUri!.toString());
   }
 
   /// Builds an [ImportedRecipe] from manually pasted ingredient lines when

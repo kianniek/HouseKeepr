@@ -1,24 +1,6 @@
 {
   "indexes": [
     {
-      "collectionGroup": "shopping_items",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "householdId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "addedAt",
-          "order": "DESCENDING"
-        },
-        {
-          "fieldPath": "__name__",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "tasks",
       "queryScope": "COLLECTION",
       "fields": [

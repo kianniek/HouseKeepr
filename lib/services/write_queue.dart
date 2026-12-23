@@ -55,6 +55,7 @@ class WriteQueue {
   bool _running = false;
   int _generation = 0;
   String? _userId;
+  String? _householdId;
 
   // optional attached repositories (set when user signs in)
   AsyncOp Function(QueueOp op)? _opBuilder;
@@ -64,6 +65,14 @@ class WriteQueue {
 
   WriteQueue(this.prefs) {
     _loadFromPrefs();
+  }
+
+  String get _storageKey {
+    if (_userId == null) return _kKey;
+    if (_householdId != null && _householdId!.isNotEmpty) {
+      return '${_kKey}_${_userId}_$_householdId';
+    }
+    return '${_kKey}_$_userId';
   }
 
   // Attach a builder that converts QueueOp -> AsyncOp using concrete repos.
@@ -86,32 +95,57 @@ class WriteQueue {
   }
 
   // Set the active user id for queue scoping. When a user signs in, call
-  // setUserId(uid) to load the user's persisted queue. When signing out,
-  // call setUserId(null) to clear the in-memory queue.
-  // This also attempts to migrate any existing global queue (old key)
-  // into the user's queue on first sign-in.
+  // setUserId(uid) or setScope(uid, householdId: hhId) to load the scoped
+  // persisted queue. When signing out, call setUserId(null) to clear the
+  // in-memory queue.
   void setUserId(String? uid) {
-    // if unchanged, do nothing
-    if (_userId == uid) return;
+    setScope(uid, householdId: uid == null ? null : _householdId);
+  }
+
+  /// Set the active household id for queue scoping within the current user.
+  void setHouseholdId(String? householdId) {
+    setScope(_userId, householdId: householdId);
+  }
+
+  /// Scope the queue persistence key by both [uid] and [householdId], with
+  /// safe fallback when either is null.
+  void setScope(String? uid, {String? householdId}) {
+    final normalizedHousehold = (householdId != null && householdId.isNotEmpty)
+        ? householdId
+        : null;
+    if (_userId == uid && _householdId == normalizedHousehold) return;
     _generation++;
     _running = false;
     // If switching to null (sign out), clear in-memory queue and pause
     if (uid == null) {
       _userId = null;
+      _householdId = null;
       _queue.clear();
       return;
     }
 
-    // Switching to a concrete user id. Migrate global queue if present.
-    final perKey = '${_kKey}_$uid';
+    final perUserKey = '${_kKey}_$uid';
+    final scopedKey = normalizedHousehold != null
+        ? '${_kKey}_${uid}_$normalizedHousehold'
+        : perUserKey;
+
+    // Migrate legacy global queue -> target scoped key if present.
     final globalRaw = prefs.getString(_kKey);
-    final perRaw = prefs.getString(perKey);
-    if (globalRaw != null && perRaw == null) {
-      // migrate global -> per-user
-      prefs.setString(perKey, globalRaw);
-      prefs.remove(_kKey);
+    final scopedRaw = prefs.getString(scopedKey);
+    if (globalRaw != null && scopedRaw == null) {
+      unawaited(prefs.setString(scopedKey, globalRaw));
+      unawaited(prefs.remove(_kKey));
+    } else if (normalizedHousehold != null && scopedRaw == null) {
+      // Migrate legacy user-only queue -> household-scoped queue once.
+      final perUserRaw = prefs.getString(perUserKey);
+      if (perUserRaw != null) {
+        unawaited(prefs.setString(scopedKey, perUserRaw));
+        unawaited(prefs.remove(perUserKey));
+      }
     }
+
     _userId = uid;
+    _householdId = normalizedHousehold;
     _queue.clear();
     _loadFromPrefs();
     // try to resume processing with any attached builder
@@ -120,7 +154,7 @@ class WriteQueue {
 
   void enqueueOp(QueueOp op) {
     _queue.add(op);
-    _saveToPrefs();
+    unawaited(_saveToPrefs());
     _run();
   }
 
@@ -214,6 +248,7 @@ class WriteQueue {
             if (gen != _generation) break;
             lastError = e;
             op.attempts++;
+            await _saveToPrefs();
             final delay = Duration(milliseconds: 200 * (1 << op.attempts));
             await Future.delayed(delay);
           }
@@ -227,7 +262,7 @@ class WriteQueue {
         if (_queue.isNotEmpty && identical(_queue.first, op)) {
           _queue.removeAt(0);
         }
-        _saveToPrefs();
+        await _saveToPrefs();
       }
     } finally {
       if (gen == _generation) {
@@ -236,15 +271,13 @@ class WriteQueue {
     }
   }
 
-  void _saveToPrefs() {
+  Future<void> _saveToPrefs() async {
     final list = _queue.map((e) => e.toJson()).toList();
-    final key = _userId == null ? _kKey : '${_kKey}_$_userId';
-    prefs.setString(key, jsonEncode(list));
+    await prefs.setString(_storageKey, jsonEncode(list));
   }
 
   void _loadFromPrefs() {
-    final key = _userId == null ? _kKey : '${_kKey}_$_userId';
-    final raw = prefs.getString(key);
+    final raw = prefs.getString(_storageKey);
     if (raw == null) return;
     try {
       final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();

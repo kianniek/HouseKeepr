@@ -12,6 +12,23 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/households/$(householdId)).data.members;
     }
 
+    function isValidGroceryItem(data) {
+      return (!('name' in data) || (data.name is string && data.name.size() <= 500))
+        && (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 2000))
+        && (!('unit' in data) || data.unit == null || (data.unit is string && data.unit.size() <= 50))
+        && (!('quantity' in data) || (data.quantity is number && data.quantity >= 0 && data.quantity <= 100000))
+        && (!('checked' in data) || data.checked is bool)
+        && (!('isDeleted' in data) || data.isDeleted is bool)
+        && (!('isRecipe' in data) || data.isRecipe is bool)
+        && (!('category' in data) || (data.category is string && data.category.size() <= 64))
+        && (!('parentRecipeId' in data) || data.parentRecipeId == null || (data.parentRecipeId is string && data.parentRecipeId.size() <= 128))
+        && (!('recipeUrl' in data) || data.recipeUrl == null || (data.recipeUrl is string && data.recipeUrl.size() <= 2048))
+        && (!('recipeImageUrl' in data) || data.recipeImageUrl == null || (data.recipeImageUrl is string && data.recipeImageUrl.size() <= 2048))
+        && (!('recipeSource' in data) || data.recipeSource == null || (data.recipeSource is string && data.recipeSource.size() <= 200))
+        && (!('recipeServings' in data) || data.recipeServings == null || (data.recipeServings is number && data.recipeServings >= 0 && data.recipeServings <= 1000))
+        && data.keys().size() <= 30;
+    }
+
     // Allow a user to write their own profile document
     match /users/{userId} {
       allow create, update, get: if isSignedIn() && request.auth.uid == userId;
@@ -42,6 +59,7 @@ service cloud.firestore {
                       request.auth.uid == resource.data.createdBy
                       || (
                         request.resource.data.get('inviteCode', null) == resource.data.get('inviteCode', null)
+                        && request.resource.data.get('inviteCodeExpiresAt', null) == resource.data.get('inviteCodeExpiresAt', null)
                         && request.resource.data.members.hasOnly(resource.data.members)
                         && request.resource.data.members.hasAll(resource.data.members.removeAll([request.auth.uid]))
                       )
@@ -53,29 +71,34 @@ service cloud.firestore {
       // Only creator can delete
       allow delete: if isSignedIn() && request.auth.uid == resource.data.createdBy;
 
-      // Subcollections under a household (e.g. household tasks stored under
+      // Groceries subcollection with basic schema/size validation.
+      match /groceries/{itemId} {
+        allow read, delete: if isSignedIn() && isHouseholdMember(homeId);
+        allow create: if isSignedIn()
+                      && isHouseholdMember(homeId)
+                      && request.resource.data.name is string
+                      && request.resource.data.name.size() > 0
+                      && isValidGroceryItem(request.resource.data);
+        allow update: if isSignedIn()
+                      && isHouseholdMember(homeId)
+                      && isValidGroceryItem(request.resource.data);
+      }
+
+      // Other subcollections under a household (e.g. household tasks stored under
       // /households/{homeId}/tasks) should authorize based on the parent
       // household document's members array. Use `get()` to read the parent
       // household document and verify the caller is a member.
-      match /{subCollection=**} {
-        allow read, write: if isSignedIn() && isHouseholdMember(homeId);
+      match /{subCollection}/{document=**} {
+        allow read, write: if subCollection != 'groceries'
+                           && isSignedIn()
+                           && isHouseholdMember(homeId);
       }
     }
 
     // Top-level collections that reference a household by householdId (the app
-    // queries `tasks`, `shopping_items`, and `activity_logs` as top-level
-    // collections). Authorize access if the calling user is a member of the
-    // referenced household.
+    // queries `tasks` and `activity_logs` as top-level collections). Authorize
+    // access if the calling user is a member of the referenced household.
     match /tasks/{taskId} {
-      allow read: if isSignedIn() && isHouseholdMember(resource.data.householdId);
-      allow create: if isSignedIn() && isHouseholdMember(request.resource.data.householdId);
-      allow update: if isSignedIn()
-        && isHouseholdMember(resource.data.householdId)
-        && request.resource.data.householdId == resource.data.householdId;
-      allow delete: if isSignedIn() && isHouseholdMember(resource.data.householdId);
-    }
-
-    match /shopping_items/{itemId} {
       allow read: if isSignedIn() && isHouseholdMember(resource.data.householdId);
       allow create: if isSignedIn() && isHouseholdMember(request.resource.data.householdId);
       allow update: if isSignedIn()
@@ -89,9 +112,24 @@ service cloud.firestore {
       allow create: if isSignedIn() && isHouseholdMember(request.resource.data.householdId);
     }
 
+    // Personal groceries subcollection with basic schema/size validation.
+    match /users/{userId}/groceries/{itemId} {
+      allow read, delete: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn()
+                    && request.auth.uid == userId
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() > 0
+                    && isValidGroceryItem(request.resource.data);
+      allow update: if isSignedIn()
+                    && request.auth.uid == userId
+                    && isValidGroceryItem(request.resource.data);
+    }
+
     // Allow a user to read/write their own nested documents under /users/{uid}/...
-    match /users/{userId}/{subCollection=**} {
-      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    match /users/{userId}/{subCollection}/{document=**} {
+      allow read, write: if subCollection != 'groceries'
+                         && isSignedIn()
+                         && request.auth.uid == userId;
     }
   }
 }

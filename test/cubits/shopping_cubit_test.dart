@@ -7,6 +7,7 @@ import 'package:housekeepr/cubits/shopping_cubit.dart';
 import 'package:housekeepr/models/grocery_category.dart';
 import 'package:housekeepr/models/grocery_item.dart';
 import 'package:housekeepr/repositories/grocery_repository.dart';
+import 'package:housekeepr/services/shopping_products_default_data.dart';
 import 'package:housekeepr/services/shopping_products_service.dart';
 import 'package:housekeepr/services/write_queue.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -611,5 +612,195 @@ void main() {
         expect(cubit.state.recentlyDeleted, isEmpty);
       },
     );
+  });
+
+  group('Audit fixes', () {
+    test('GroceryItem.toMap serializes DateTime in UTC', () {
+      final local = DateTime(2026, 11, 1, 12, 30);
+      final item = _item('a', isDeleted: true, deletedAt: local);
+      final map = item.toMap();
+      expect((map['createdAt'] as String).endsWith('Z'), isTrue);
+      expect((map['updatedAt'] as String).endsWith('Z'), isTrue);
+      expect((map['deletedAt'] as String).endsWith('Z'), isTrue);
+    });
+
+    test(
+      'GroceryItem.fromMap parses numeric serverVersion safely and never uses it as updatedAt',
+      () {
+        final fromDouble = GroceryItem.fromMap({
+          'id': 'sv1',
+          'name': 'Bread',
+          'serverVersion': 42.0,
+        });
+        expect(fromDouble.serverVersion, 42);
+        // Should NOT be epoch + 42ms (from treating serverVersion as timestamp).
+        expect(fromDouble.updatedAt.year, greaterThan(2020));
+
+        final cleared = fromDouble.copyWith(serverVersion: null);
+        expect(cleared.serverVersion, isNull);
+        expect(fromDouble.copyWith().serverVersion, 42);
+      },
+    );
+
+    test('defaultShoppingProductsCsv uses Bakery in Section_EN', () {
+      expect(
+        defaultShoppingProductsCsv.contains('Bakkerij,Bakkerij,'),
+        isFalse,
+      );
+      final bakeryMatches = RegExp(
+        r'^Bakkerij,Bakery,',
+        multiLine: true,
+      ).allMatches(defaultShoppingProductsCsv);
+      expect(bakeryMatches.length, 14);
+    });
+
+    test(
+      'addItem merges only when units match (case-insensitive trimmed)',
+      () async {
+        final cubit = await createCubit();
+        await cubit.addItem('Flour', quantity: 200, unit: 'g');
+        await cubit.addItem('Flour', quantity: 1, unit: 'kg');
+        await cubit.addItem('Flour', quantity: 300, unit: ' G ');
+
+        expect(cubit.state.items.length, 2);
+        final gItem = cubit.state.items.firstWhere((i) => i.unit == 'g');
+        final kgItem = cubit.state.items.firstWhere((i) => i.unit == 'kg');
+        expect(gItem.quantity, 500);
+        expect(kgItem.quantity, 1);
+      },
+    );
+
+    test('addItems respects unit mismatch and hasExplicitQuantity', () async {
+      await ShoppingProductsService.instance.learnProductUsage(
+        'Melk',
+        category: GroceryCategory.dairy,
+        quantity: 2.0,
+      );
+      final cubit = await createCubit();
+      await cubit.addItems(const [
+        ParsedGroceryItem(
+          name: 'Flour',
+          quantity: 200,
+          unit: 'g',
+          category: GroceryCategory.baking,
+          hasExplicitQuantity: true,
+        ),
+        ParsedGroceryItem(
+          name: 'Flour',
+          quantity: 1,
+          unit: 'kg',
+          category: GroceryCategory.baking,
+          hasExplicitQuantity: true,
+        ),
+        ParsedGroceryItem(
+          name: 'Melk',
+          quantity: 1.0,
+          category: GroceryCategory.dairy,
+          hasExplicitQuantity: true,
+        ),
+      ]);
+
+      final flours = cubit.state.items.where((i) => i.name == 'Flour').toList();
+      expect(flours.length, 2);
+      final milk = cubit.state.items.singleWhere((i) => i.name == 'Melk');
+      expect(milk.quantity, 1.0);
+    });
+
+    test(
+      'toggleItemsBatch propagates recipe parent/child state and learns usage',
+      () async {
+        final cubit = await createCubit();
+        final recipe = await cubit.addRecipe(
+          title: 'Pasta',
+          url: 'https://example.com/pasta',
+          ingredients: const [
+            ParsedGroceryItem(
+              name: 'Penne',
+              quantity: 400,
+              unit: 'g',
+              category: GroceryCategory.international,
+            ),
+            ParsedGroceryItem(
+              name: 'Pesto',
+              quantity: 1,
+              unit: 'pot',
+              category: GroceryCategory.sauces,
+            ),
+          ],
+        );
+
+        // Batch-toggle parent -> checks children and learns their usage.
+        await cubit.toggleItemsBatch([recipe.id]);
+        var parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
+        var children = cubit.state.items
+            .where((i) => i.parentRecipeId == recipe.id)
+            .toList();
+        expect(parent.checked, isTrue);
+        expect(children.every((c) => c.checked), isTrue);
+        expect(
+          ShoppingProductsService.instance
+              .getUsualQuantityAndUnit('penne')
+              ?.quantity,
+          400.0,
+        );
+
+        // Batch-toggle one child -> unchecks parent.
+        await cubit.toggleItemsBatch([children.first.id]);
+        parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
+        expect(parent.checked, isFalse);
+
+        // Batch-toggle that child back -> re-checks parent.
+        await cubit.toggleItemsBatch([children.first.id]);
+        parent = cubit.state.items.firstWhere((i) => i.id == recipe.id);
+        expect(parent.checked, isTrue);
+      },
+    );
+
+    test(
+      'syncRemoteItems prefers serverVersion over skewed local updatedAt',
+      () async {
+        final futureClock = DateTime.now().add(const Duration(hours: 2));
+        final pastClock = DateTime.now().subtract(const Duration(hours: 2));
+        final local = _item(
+          'x',
+          updatedAt: futureClock,
+        ).copyWith(name: 'Local Old', serverVersion: 1);
+        final remote = _item(
+          'x',
+          updatedAt: pastClock,
+        ).copyWith(name: 'Remote New', serverVersion: 2);
+        await repo.saveItems([local]);
+        final cubit = await createCubit();
+
+        await cubit.syncRemoteItems([remote]);
+        expect(cubit.state.items.single.name, 'Remote New');
+        expect(cubit.state.items.single.serverVersion, 2);
+      },
+    );
+
+    test('non-finite quantities sanitize safely to 1.0', () async {
+      await repo.saveItems([_item('a').copyWith(quantity: 3.0)]);
+      final cubit = await createCubit();
+
+      await cubit.updateQuantityAndUnit('a', double.nan, null);
+      expect(cubit.state.items.single.quantity, 1.0);
+
+      await cubit.updateItemDetails(
+        'a',
+        name: 'Item A',
+        quantity: double.infinity,
+        category: GroceryCategory.other,
+      );
+      expect(cubit.state.items.single.quantity, 1.0);
+    });
+
+    test('syncRemoteItems safely returns when cubit is closed', () async {
+      final cubit = await createCubit();
+      await cubit.close();
+      await expectLater(
+        cubit.syncRemoteItems([_item('afterClose')]),
+        completes,
+      );
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:housekeepr/cubits/shopping_cubit.dart';
+import 'package:housekeepr/generated/app_localizations.dart';
 import 'package:housekeepr/models/grocery_item.dart';
 import 'package:housekeepr/models/medication.dart';
 import 'package:housekeepr/repositories/grocery_repository.dart';
@@ -66,6 +67,8 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: BlocProvider(
               create: (_) => ShoppingCubit(_FakeGroceryRepository()),
@@ -93,6 +96,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: BlocProvider(
               create: (_) => ShoppingCubit(repo),

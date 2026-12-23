@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../../core/widget_settings.dart';
+import '../../../../../generated/app_localizations.dart';
 import '../../../../../services/widget_service.dart';
 import 'widget_theme_section.dart';
 
@@ -40,6 +41,7 @@ class _SingleWidgetSettingsScaffoldState
   WidgetSettings _settings = const WidgetSettings();
   bool _loading = true;
   bool _saving = false;
+  int _updateSequence = 0;
 
   @override
   void initState() {
@@ -48,20 +50,49 @@ class _SingleWidgetSettingsScaffoldState
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final repo = WidgetSettingsRepository(prefs);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final repo = WidgetSettingsRepository(prefs);
+      if (!mounted) return;
+      setState(() {
+        _repository = repo;
+        _settings = repo.load();
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showErrorSnackBar(
+        AppLocalizations.of(context).couldNotLoadWidgetSettings,
+      );
+    }
+  }
+
+  void _showErrorSnackBar(String message) {
     if (!mounted) return;
-    setState(() {
-      _repository = repo;
-      _settings = repo.load();
-      _loading = false;
-    });
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _updateSettings(WidgetSettings next) async {
+    if (_saving) return;
+    final previous = _settings;
+    final seq = ++_updateSequence;
     setState(() => _settings = next);
-    await _repository?.save(next);
-    await WidgetService.instance.applyWidgetSettings(next);
+    try {
+      await _repository?.save(next);
+      if (seq != _updateSequence) return;
+      await WidgetService.instance.applyWidgetSettings(next);
+    } catch (_) {
+      if (!mounted) return;
+      if (seq == _updateSequence) {
+        setState(() => _settings = previous);
+      }
+      _showErrorSnackBar(
+        AppLocalizations.of(context).couldNotUpdateWidgetSettings,
+      );
+    }
   }
 
   Future<void> _saveAndFinish() async {
@@ -81,6 +112,12 @@ class _SingleWidgetSettingsScaffoldState
       if (mounted) {
         Navigator.of(context).maybePop();
       }
+    } catch (_) {
+      if (mounted) {
+        _showErrorSnackBar(
+          AppLocalizations.of(context).couldNotSaveWidgetSettings,
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _saving = false);
@@ -90,6 +127,7 @@ class _SingleWidgetSettingsScaffoldState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final isWidgetConfig = widget.appWidgetId != null;
 
     return Scaffold(
@@ -99,7 +137,7 @@ class _SingleWidgetSettingsScaffoldState
           if (isWidgetConfig)
             TextButton(
               onPressed: _loading || _saving ? null : _saveAndFinish,
-              child: const Text('Save'),
+              child: Text(l10n.save),
             ),
         ],
       ),
@@ -122,7 +160,7 @@ class _SingleWidgetSettingsScaffoldState
                 child: FilledButton.icon(
                   onPressed: _saving ? null : _saveAndFinish,
                   icon: const Icon(Icons.check),
-                  label: const Text('Save & Return Home'),
+                  label: Text(l10n.saveAndReturnHome),
                 ),
               ),
             )

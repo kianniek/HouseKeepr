@@ -71,34 +71,42 @@ class ShoppingListItemTile extends StatelessWidget {
             horizontal: aisleMode ? 24 : 16,
             vertical: aisleMode ? 12 : 8,
           ),
-          leading: InkResponse(
-            onTap: () {
-              if (item.checked) {
-                AppHaptics.instance.toggleOff();
-              } else {
-                AppHaptics.instance.toggleOn();
-              }
-              onCheck();
-            },
-            radius: (aisleMode ? 56 : 48) / 2,
-            child: Container(
-              width: aisleMode ? 56 : 48,
-              height: aisleMode ? 56 : 48,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: item.checked ? scheme.primary : scheme.outline,
-                  width: 2,
+          leading: Semantics(
+            button: true,
+            checked: item.checked,
+            label: item.name,
+            child: Tooltip(
+              message: item.checked ? 'Uncheck item' : 'Check item',
+              child: InkResponse(
+                onTap: () {
+                  if (item.checked) {
+                    AppHaptics.instance.toggleOff();
+                  } else {
+                    AppHaptics.instance.toggleOn();
+                  }
+                  onCheck();
+                },
+                radius: (aisleMode ? 56 : 48) / 2,
+                child: Container(
+                  width: aisleMode ? 56 : 48,
+                  height: aisleMode ? 56 : 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: item.checked ? scheme.primary : scheme.outline,
+                      width: 2,
+                    ),
+                    color: item.checked ? scheme.primary : scheme.surface,
+                  ),
+                  child: item.checked
+                      ? Icon(
+                          Icons.check,
+                          color: scheme.onPrimary,
+                          size: aisleMode ? 28 : 24,
+                        )
+                      : null,
                 ),
-                color: item.checked ? scheme.primary : scheme.surface,
               ),
-              child: item.checked
-                  ? Icon(
-                      Icons.check,
-                      color: scheme.onPrimary,
-                      size: aisleMode ? 28 : 24,
-                    )
-                  : null,
             ),
           ),
 
@@ -119,67 +127,70 @@ class ShoppingListItemTile extends StatelessWidget {
                 )
               : null,
 
-          trailing: GestureDetector(
-            onTap: onQuantity,
-            onLongPress: onQuantityLongPress,
-            child: () {
-              final hasUnit = unitLabel != null && unitLabel.isNotEmpty;
-              final double targetSize = aisleMode ? 56 : 48;
+          trailing: () {
+            final hasUnit = unitLabel != null && unitLabel.isNotEmpty;
+            final double targetSize = aisleMode ? 56 : 48;
+            final qtyText = item.quantity % 1 == 0
+                ? item.quantity.toInt().toString()
+                : item.quantity.toTrimmedFixed(2);
+            final semanticsLabel = hasUnit ? '$qtyText $unitLabel' : qtyText;
 
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                // If there's no unit, force it to be a perfect square using fixed width and height
-                width: hasUnit ? null : targetSize,
-                height: targetSize,
-                constraints: hasUnit
-                    ? BoxConstraints(
-                        minHeight: targetSize,
-                        minWidth: targetSize,
-                      )
-                    : null,
-                padding: EdgeInsets.symmetric(
-                  // Remove horizontal padding when it's a square so the text is perfectly centered
-                  horizontal: hasUnit ? (aisleMode ? 16 : 12) : 0,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(targetSize / 2),
-                  color: scheme.primary.withValues(alpha: 0.15),
-                ),
-                child: IntrinsicWidth(
-                  child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          item.quantity % 1 == 0
-                              ? item.quantity.toInt().toString()
-                              : item.quantity.toTrimmedFixed(2),
-                          style:
-                              (aisleMode
-                                      ? theme.textTheme.headlineSmall
-                                      : theme.textTheme.bodyLarge)
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+            return Semantics(
+              button: true,
+              label: semanticsLabel,
+              child: Tooltip(
+                message: 'Quantity',
+                child: GestureDetector(
+                  onTap: onQuantity,
+                  onLongPress: onQuantityLongPress,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    constraints: BoxConstraints(
+                      minHeight: targetSize,
+                      minWidth: targetSize,
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: hasUnit ? (aisleMode ? 16 : 12) : 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(targetSize / 2),
+                      color: scheme.primary.withValues(alpha: 0.15),
+                    ),
+                    child: IntrinsicWidth(
+                      child: Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              qtyText,
+                              style:
+                                  (aisleMode
+                                          ? theme.textTheme.headlineSmall
+                                          : theme.textTheme.bodyLarge)
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            if (hasUnit) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                unitLabel,
+                                style:
+                                    (aisleMode
+                                            ? theme.textTheme.headlineSmall
+                                            : theme.textTheme.bodyLarge)
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ],
                         ),
-                        if (hasUnit) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            unitLabel,
-                            style:
-                                (aisleMode
-                                        ? theme.textTheme.headlineSmall
-                                        : theme.textTheme.bodyLarge)
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              );
-            }(),
-          ),
+              ),
+            );
+          }(),
 
           onTap: onCheck,
           onLongPress: onLongPress,
@@ -225,7 +236,7 @@ class _AutoMarqueeText extends StatelessWidget {
               text: text,
               style: style,
               startAfter: const Duration(seconds: 3),
-              pauseAfterRound: Duration(seconds: text.length),
+              pauseAfterRound: Duration(seconds: text.length.clamp(2, 5)),
               blankSpace: blankSpace ?? parentWidth,
               velocity: 25,
               accelerationCurve: Curves.linear,

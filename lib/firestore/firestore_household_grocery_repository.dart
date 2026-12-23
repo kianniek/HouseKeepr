@@ -23,9 +23,15 @@ class FirestoreHouseholdGroceryRepository {
         'FirestoreHouseholdGroceryRepository.loadItems: households/$householdId/groceries',
       );
       final snap = await _col.get();
-      return snap.docs
-          .map((d) => GroceryItem.fromMap(d.data()..['id'] = d.id))
-          .toList();
+      return snap.docs.map((d) {
+        final m = Map<String, dynamic>.from(d.data());
+        m['id'] = d.id;
+        final ts = d.data()['serverUpdateTimestamp'];
+        if (ts is Timestamp) {
+          m['serverVersion'] = ts.millisecondsSinceEpoch;
+        }
+        return GroceryItem.fromMap(m);
+      }).toList();
     } catch (e) {
       debugPrint('FirestoreHouseholdGroceryRepository.loadItems failed: $e');
       rethrow;

@@ -222,5 +222,170 @@ void main() {
       expect(recipe.title, contains('&#99999999;'));
       expect(recipe.title, contains('&#x110000;'));
     });
+
+    test(
+      'isDisallowedIpBytes blocks IPv4-mapped IPv6, NAT64, 6to4, Teredo',
+      () {
+        // IPv4-mapped IPv6 (::ffff:0:0/96)
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('::ffff:127.0.0.1'),
+          ),
+          isTrue,
+        );
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('::ffff:7f00:1'),
+          ),
+          isTrue,
+        );
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('::ffff:169.254.169.254'),
+          ),
+          isTrue,
+        );
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('::ffff:8.8.8.8'),
+          ),
+          isTrue,
+        );
+
+        // NAT64 (64:ff9b::/96 and 64:ff9b:1::/48)
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('64:ff9b::127.0.0.1'),
+          ),
+          isTrue,
+        );
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('64:ff9b::7f00:1'),
+          ),
+          isTrue,
+        );
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('64:ff9b:1::1'),
+          ),
+          isTrue,
+        );
+
+        // 6to4 (2002::/16)
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('2002:7f00:0001::'),
+          ),
+          isTrue,
+        );
+
+        // Teredo (2001::/32)
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('2001:0000:4136:e378:8000:63bf:3fff:fdd2'),
+          ),
+          isTrue,
+        );
+
+        // Public IPv4 and IPv6 remain allowed
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv4Address('8.8.8.8'),
+          ),
+          isFalse,
+        );
+        expect(
+          RecipeImportService.isDisallowedIpBytes(
+            Uri.parseIPv6Address('2606:2800:220:1:248:1893:25c8:1946'),
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'isBlockedHost blocks 0.0.0.0, mapped IPv6, and non-canonical IPv4',
+      () {
+        expect(RecipeImportService.isBlockedHost('0.0.0.0'), isTrue);
+        expect(RecipeImportService.isBlockedHost('[::1]'), isTrue);
+        expect(RecipeImportService.isBlockedHost('[::ffff:127.0.0.1]'), isTrue);
+        expect(RecipeImportService.isBlockedHost('[64:ff9b::7f00:1]'), isTrue);
+        expect(RecipeImportService.isBlockedHost('[2002:7f00:1::]'), isTrue);
+        expect(RecipeImportService.isBlockedHost('2130706433'), isTrue);
+        expect(RecipeImportService.isBlockedHost('0x7f000001'), isTrue);
+        expect(RecipeImportService.isBlockedHost('0177.0.0.1'), isTrue);
+        expect(RecipeImportService.isBlockedHost('127.1'), isTrue);
+        expect(RecipeImportService.isBlockedHost('localhost.'), isTrue);
+        expect(RecipeImportService.isBlockedHost('www.ah.nl'), isFalse);
+      },
+    );
+
+    test('fetchAndParse blocks HTTPS to HTTP redirect downgrade', () async {
+      final service = RecipeImportService(
+        client: MockClient((req) async {
+          return http.Response(
+            '',
+            302,
+            headers: {'location': 'http://www.ah.nl/recept'},
+          );
+        }),
+      );
+
+      expect(
+        () => service.fetchAndParse('https://www.ah.nl/allerhande/recept/1'),
+        throwsA(
+          isA<RecipeFetchException>().having(
+            (e) => e.message,
+            'message',
+            contains('downgrade'),
+          ),
+        ),
+      );
+    });
+
+    test('fetchAndParse handles invalid redirect location safely', () async {
+      final service = RecipeImportService(
+        client: MockClient((req) async {
+          return http.Response('', 302, headers: {'location': 'http://[::1'});
+        }),
+      );
+
+      expect(
+        () => service.fetchAndParse('https://www.ah.nl/allerhande/recept/1'),
+        throwsA(
+          isA<RecipeFetchException>().having(
+            (e) => e.message,
+            'message',
+            contains('Invalid redirect URL'),
+          ),
+        ),
+      );
+    });
+
+    test(
+      'fetchAndParse invokes custom hostValidator for SSRF checks',
+      () async {
+        final service = RecipeImportService(
+          client: MockClient((_) async => http.Response('<html></html>', 200)),
+          hostValidator: (_) async {
+            throw const FormatException(
+              'Blocked recipe URL resolving to private/local address.',
+            );
+          },
+        );
+
+        expect(
+          () => service.fetchAndParse('https://evil.example/recipe'),
+          throwsA(
+            isA<RecipeFetchException>().having(
+              (e) => e.message,
+              'message',
+              contains('private/local'),
+            ),
+          ),
+        );
+      },
+    );
   });
 }

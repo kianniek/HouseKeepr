@@ -18,6 +18,9 @@ class FirestoreSyncService {
   String? _userId;
   String? _householdId;
   int _startToken = 0;
+  int _shoppingRetryAttempt = 0;
+  Timer? _shoppingRetryTimer;
+  static const int _maxShoppingRetries = 5;
 
   FirestoreSyncService(this.firestore);
 
@@ -33,6 +36,7 @@ class FirestoreSyncService {
     if (token != _startToken) return;
     _userId = userId;
     _householdId = householdId;
+    _shoppingRetryAttempt = 0;
     debugPrint(
       'FirestoreSyncService START: userId=$userId householdId=$householdId',
     );
@@ -68,35 +72,11 @@ class FirestoreSyncService {
     );
 
     // 2. Shopping Listener (use household groceries if available, otherwise user groceries)
-    final isHousehold = householdId != null && householdId.isNotEmpty;
-    final shoppingCol = isHousehold
-        ? firestore
-              .collection('households')
-              .doc(householdId)
-              .collection('groceries')
-        : firestore.collection('users').doc(userId).collection('groceries');
-    final shoppingSource = isHousehold
-        ? 'Household Groceries'
-        : 'User Groceries';
-    _shoppingSub = shoppingCol.snapshots().listen(
-      (snap) {
-        debugPrint(
-          'FirestoreSyncService: $shoppingSource snapshot received. Docs: ${snap.docs.length}',
-        );
-        final items = snap.docs.map((d) {
-          final m = Map<String, dynamic>.from(d.data());
-          m['id'] = d.id;
-          final ts = d.data()['serverUpdateTimestamp'];
-          if (ts is Timestamp) {
-            m['serverVersion'] = ts.millisecondsSinceEpoch;
-          }
-          return GroceryItem.fromMap(m);
-        }).toList();
-        shoppingCubit.syncRemoteItems(items);
-      },
-      onError: (e) {
-        debugPrint('FirestoreSyncService ERROR ($shoppingSource): $e');
-      },
+    _listenToShopping(
+      userId: userId,
+      householdId: householdId,
+      shoppingCubit: shoppingCubit,
+      token: token,
     );
 
     // 3. Household Tasks Listener
@@ -237,8 +217,89 @@ class FirestoreSyncService {
     }
   }
 
+  void _listenToShopping({
+    required String userId,
+    required String? householdId,
+    required ShoppingCubit shoppingCubit,
+    required int token,
+  }) {
+    if (token != _startToken) return;
+    _shoppingRetryTimer?.cancel();
+    _shoppingRetryTimer = null;
+    final oldSub = _shoppingSub;
+    _shoppingSub = null;
+    if (oldSub != null) {
+      unawaited(oldSub.cancel());
+    }
+
+    final isHousehold = householdId != null && householdId.isNotEmpty;
+    final shoppingCol = isHousehold
+        ? firestore
+              .collection('households')
+              .doc(householdId)
+              .collection('groceries')
+        : firestore.collection('users').doc(userId).collection('groceries');
+    final shoppingSource = isHousehold
+        ? 'Household Groceries'
+        : 'User Groceries';
+
+    _shoppingSub = shoppingCol.snapshots().listen(
+      (snap) {
+        _shoppingRetryAttempt = 0;
+        debugPrint(
+          'FirestoreSyncService: $shoppingSource snapshot received. Docs: ${snap.docs.length}',
+        );
+        final items = snap.docs.map((d) {
+          final m = Map<String, dynamic>.from(d.data());
+          m['id'] = d.id;
+          final ts = d.data()['serverUpdateTimestamp'];
+          if (ts is Timestamp) {
+            m['serverVersion'] = ts.millisecondsSinceEpoch;
+          }
+          return GroceryItem.fromMap(m);
+        }).toList();
+        shoppingCubit.syncRemoteItems(items);
+      },
+      onError: (e) {
+        debugPrint('FirestoreSyncService ERROR ($shoppingSource): $e');
+        if (token != _startToken) return;
+        final failedSub = _shoppingSub;
+        _shoppingSub = null;
+        if (failedSub != null) {
+          unawaited(failedSub.cancel());
+        }
+        if (_shoppingRetryAttempt >= _maxShoppingRetries) {
+          debugPrint(
+            'FirestoreSyncService: giving up on $shoppingSource after '
+            '$_maxShoppingRetries retry attempts.',
+          );
+          return;
+        }
+        final delaySeconds = (1 << _shoppingRetryAttempt).clamp(1, 30);
+        _shoppingRetryAttempt++;
+        debugPrint(
+          'FirestoreSyncService: scheduling $shoppingSource resubscribe '
+          'attempt $_shoppingRetryAttempt/$_maxShoppingRetries in ${delaySeconds}s',
+        );
+        _shoppingRetryTimer?.cancel();
+        _shoppingRetryTimer = Timer(Duration(seconds: delaySeconds), () {
+          if (token != _startToken) return;
+          _listenToShopping(
+            userId: userId,
+            householdId: householdId,
+            shoppingCubit: shoppingCubit,
+            token: token,
+          );
+        });
+      },
+    );
+  }
+
   Future<void> stop() async {
     debugPrint('FirestoreSyncService STOP');
+    _shoppingRetryTimer?.cancel();
+    _shoppingRetryTimer = null;
+    _shoppingRetryAttempt = 0;
     await _tasksSub?.cancel();
     _tasksSub = null;
     await _shoppingSub?.cancel();

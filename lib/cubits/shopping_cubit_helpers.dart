@@ -1,15 +1,74 @@
 part of 'shopping_cubit.dart';
 
 extension _ShoppingCubitHelpers on ShoppingCubit {
-  Future<void> _persist(GroceryItem item) async {
-    await _repository.saveItem(item);
-    _writeQueue?.enqueueOp(
-      QueueOp(
-        type: QueueOpType.saveGrocery,
-        id: item.id,
-        payload: item.toMap(),
-      ),
-    );
+  Future<bool> _persist(
+    GroceryItem item, {
+    List<GroceryItem>? rollbackItems,
+  }) async {
+    try {
+      await _repository.saveItem(item);
+      _writeQueue?.enqueueOp(
+        QueueOp(
+          type: QueueOpType.saveGrocery,
+          id: item.id,
+          payload: item.toMap(),
+        ),
+      );
+      return true;
+    } catch (e) {
+      if (!isClosed) {
+        if (rollbackItems != null) {
+          _emitSortedState(rollbackItems, preserveRecentlyDeleted: true);
+        }
+        _emitState(state.copyWith(error: 'Failed to save item: $e'));
+      }
+      return false;
+    }
+  }
+
+  Future<bool> _saveAndEnqueueBatch(
+    List<GroceryItem> allItemsToSave,
+    List<GroceryItem> changedItems, {
+    List<GroceryItem>? rollbackItems,
+  }) async {
+    try {
+      await _repository.saveItems(allItemsToSave);
+      _enqueueSaveBatch(changedItems);
+      return true;
+    } catch (e) {
+      if (!isClosed) {
+        if (rollbackItems != null) {
+          _emitSortedState(rollbackItems);
+        }
+        _emitState(state.copyWith(error: 'Failed to save changes: $e'));
+      }
+      return false;
+    }
+  }
+
+  bool _unitsMatchForMerge(String? a, String? b) {
+    final normA = a?.trim().toLowerCase() ?? '';
+    final normB = b?.trim().toLowerCase() ?? '';
+    return normA == normB;
+  }
+
+  double _sanitizeQuantity(double quantity) {
+    if (!quantity.isFinite) return 1.0;
+    return quantity.clamp(0.1, double.maxFinite).toDouble();
+  }
+
+  /// Returns true if [remote] should overwrite [local].
+  /// Prefers `serverVersion` when both items carry it; otherwise falls back
+  /// to UTC `updatedAt` comparison.
+  bool _isRemoteNewer(GroceryItem remote, GroceryItem local) {
+    final remoteVersion = remote.serverVersion;
+    final localVersion = local.serverVersion;
+    if (remoteVersion != null && localVersion != null) {
+      if (remoteVersion != localVersion) {
+        return remoteVersion > localVersion;
+      }
+    }
+    return remote.updatedAt.toUtc().isAfter(local.updatedAt.toUtc());
   }
 
   void _enqueueSaveBatch(List<GroceryItem> items) {
@@ -99,16 +158,14 @@ extension _ShoppingCubitHelpers on ShoppingCubit {
       return a.createdAt.compareTo(b.createdAt);
     });
 
+    // Capture once so the comparator is stable/transitive.
+    final now = DateTime.now();
+
     // Sort checked by checked time (most recent first)
-    checked.sort(
-      (a, b) => (b.checkedAt ?? DateTime.now()).compareTo(
-        a.checkedAt ?? DateTime.now(),
-      ),
-    );
+    checked.sort((a, b) => (b.checkedAt ?? now).compareTo(a.checkedAt ?? now));
 
     final sorted = [...unchecked, ...checked];
 
-    final now = DateTime.now();
     final recentlyDeleted = preserveRecentlyDeleted
         ? state.recentlyDeleted
         : (items

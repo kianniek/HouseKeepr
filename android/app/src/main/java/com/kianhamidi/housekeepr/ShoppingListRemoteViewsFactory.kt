@@ -2,10 +2,7 @@ package com.kianhamidi.housekeepr
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Paint
-import android.os.Build
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -20,10 +17,26 @@ data class WidgetGroceryItem(
     val id: String,
     val name: String,
     val quantity: Double = 1.0,
+    val unit: String? = null,
     val checked: Boolean = false,
     val createdAt: String? = null,
     val checkedAt: String? = null
 )
+
+/**
+ * Formats quantity + optional unit for compact widget badges.
+ * Returns null when unit is empty and quantity <= 1.
+ */
+internal fun formatWidgetQuantity(quantity: Double, unit: String?): String? {
+    val cleanUnit = unit?.trim().orEmpty()
+    if (cleanUnit.isEmpty() && quantity <= 1.0) return null
+    val qtyText = if (quantity % 1.0 == 0.0) {
+        quantity.toInt().toString()
+    } else {
+        quantity.toBigDecimal().stripTrailingZeros().toPlainString()
+    }
+    return if (cleanUnit.isNotEmpty()) "$qtyText $cleanUnit" else qtyText
+}
 
 /**
  * Factory that provides data for each row in the shopping list widget's ListView.
@@ -48,13 +61,6 @@ class ShoppingListRemoteViewsFactory(
     private val idMap = mutableMapOf<String, Long>()
     private var nextId = 1L
 
-    private val isDarkMode: Boolean
-        get() {
-            val nightModeFlags = context.resources.configuration.uiMode and
-                    Configuration.UI_MODE_NIGHT_MASK
-            return nightModeFlags == Configuration.UI_MODE_NIGHT_YES
-        }
-
     /** Normal text color, theme-aware. */
     private val normalTextColor: Int
         get() = WidgetThemeHelper.resolve(context).onSurface
@@ -72,6 +78,10 @@ class ShoppingListRemoteViewsFactory(
 
     override fun onDataSetChanged() {
         loadData()
+        val activeIds = synchronized(lock) { items.mapTo(mutableSetOf()) { it.id } }
+        synchronized(idMap) {
+            idMap.keys.retainAll(activeIds)
+        }
     }
 
     private fun loadData() {
@@ -159,13 +169,9 @@ class ShoppingListRemoteViewsFactory(
             )
         }
 
-        // Quantity badge: hidden when qty <= 1, shown otherwise
-        if (item.quantity > 1.0) {
-            val qtyText = if (item.quantity % 1.0 == 0.0) {
-                item.quantity.toInt().toString()
-            } else {
-                item.quantity.toString()
-            }
+        // Quantity badge: shown when qty > 1 or unit is present
+        val qtyText = formatWidgetQuantity(item.quantity, item.unit)
+        if (qtyText != null) {
             views.setViewVisibility(R.id.item_quantity_badge, View.VISIBLE)
             views.setTextViewText(R.id.item_quantity_badge, qtyText)
             WidgetThemeHelper.applyTextColor(views, R.id.item_quantity_badge, palette.onPrimary, palette.onPrimaryRes)

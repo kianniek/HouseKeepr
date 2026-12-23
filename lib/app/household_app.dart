@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -84,7 +85,53 @@ class _HouseholdAppState extends State<HouseholdApp> {
     });
   }
 
-  Future<void> _cleanupActiveResources() async {
+  static const String _kFailedGroceryOpsPrefix = 'failed_grocery_ops_v1';
+
+  String get _failedGroceryOpsKey =>
+      '${_kFailedGroceryOpsPrefix}_${widget.user.uid}_${widget.householdId}';
+
+  bool _isGroceryOp(QueueOpType type) =>
+      type == QueueOpType.saveGrocery ||
+      type == QueueOpType.deleteGrocery ||
+      type == QueueOpType.saveGroceryItemsBatch ||
+      type == QueueOpType.deleteGroceryItemsBatch;
+
+  Future<void> _persistFailedGroceryOp(
+    SharedPreferences prefs,
+    QueueOp op,
+  ) async {
+    try {
+      final raw = prefs.getString(_failedGroceryOpsKey);
+      final list = raw != null
+          ? (jsonDecode(raw) as List).cast<Map<String, dynamic>>()
+          : <Map<String, dynamic>>[];
+      list.add(op.toJson());
+      await prefs.setString(_failedGroceryOpsKey, jsonEncode(list));
+    } catch (e) {
+      debugPrint('Failed to persist failed grocery op ${op.id}: $e');
+    }
+  }
+
+  Future<void> _retryFailedGroceryOps(
+    SharedPreferences prefs,
+    WriteQueue writeQueue,
+  ) async {
+    try {
+      final raw = prefs.getString(_failedGroceryOpsKey);
+      if (raw == null || raw.isEmpty) return;
+      final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+      await prefs.remove(_failedGroceryOpsKey);
+      for (final j in list) {
+        final op = QueueOp.fromJson(j);
+        op.attempts = 0;
+        writeQueue.enqueueOp(op);
+      }
+    } catch (e) {
+      debugPrint('Failed to retry persisted grocery ops: $e');
+    }
+  }
+
+  Future<void> _cleanupActiveResources({bool clearGroceryCache = false}) async {
     final syncService = _activeSyncService;
     final writeQueue = _activeWriteQueue;
     final taskCubit = _activeTaskCubit;
@@ -97,7 +144,15 @@ class _HouseholdAppState extends State<HouseholdApp> {
     NotificationService.instance.attachWriteQueue(null);
     writeQueue?.attachOpBuilder(null);
     writeQueue?.setUserId(null);
+    await FirebaseMessagingService.instance.dispose();
     await syncService?.stop();
+    if (clearGroceryCache && shoppingCubit != null) {
+      try {
+        await shoppingCubit.repository.clearAll();
+      } catch (e) {
+        debugPrint('Failed to clear local grocery cache: $e');
+      }
+    }
     await taskCubit?.close();
     await shoppingCubit?.close();
   }
@@ -107,14 +162,20 @@ class _HouseholdAppState extends State<HouseholdApp> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.user.uid != widget.user.uid ||
         oldWidget.householdId != widget.householdId) {
-      unawaited(_cleanupActiveResources());
+      unawaited(_cleanupActiveResources(clearGroceryCache: true));
       setState(_startInitialize);
     }
   }
 
   @override
   void dispose() {
-    unawaited(_cleanupActiveResources());
+    var shouldClearCache = false;
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      shouldClearCache =
+          currentUser == null || currentUser.uid != widget.user.uid;
+    } catch (_) {}
+    unawaited(_cleanupActiveResources(clearGroceryCache: shouldClearCache));
     _stageController.dispose();
     super.dispose();
   }
@@ -212,9 +273,8 @@ class _HouseholdAppState extends State<HouseholdApp> {
     _setInitStageLabel('Initializing home widget...');
     await WidgetService.instance.init();
     await shoppingCubit.initializationFuture;
-    await WidgetService.instance.updateWidgetImmediate(
-      shoppingCubit.state.items,
-    );
+    // Note: do not push shoppingCubit.state.items to the home widget here
+    // before HouseholdAppContent processes pending widget toggles on cold start.
     final medicationRepo = LocalMedicationRepository(prefs: prefs);
     await WidgetService.instance.processPendingPillToggles(medicationRepo);
     final pillSummary = await medicationRepo.getWidgetSummary(DateTime.now());
@@ -248,7 +308,29 @@ class _HouseholdAppState extends State<HouseholdApp> {
       userId: widget.user.uid,
     );
     final writeQueue = WriteQueue(prefs);
-    writeQueue.setUserId(widget.user.uid);
+    writeQueue.setScope(widget.user.uid, householdId: widget.householdId);
+    writeQueue.attachFailureHandler((op, lastError) {
+      debugPrint(
+        'WriteQueue op permanently failed: type=${op.type}, id=${op.id}, '
+        'attempts=${op.attempts}, error=$lastError',
+      );
+      if (_isGroceryOp(op.type)) {
+        unawaited(_persistFailedGroceryOp(prefs, op));
+        scaffoldMessengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Some shopping list changes failed to sync and were saved locally.',
+            ),
+            action: SnackBarAction(
+              label: 'Retry',
+              onPressed: () {
+                unawaited(_retryFailedGroceryOps(prefs, writeQueue));
+              },
+            ),
+          ),
+        );
+      }
+    });
     NotificationService.instance.attachWriteQueue(writeQueue);
 
     writeQueue.attachOpBuilder(

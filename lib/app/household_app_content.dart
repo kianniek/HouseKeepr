@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +10,7 @@ import 'package:housekeepr/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cubits/shopping_cubit.dart';
+import '../models/grocery_item.dart';
 import '../repositories/grocery_repository.dart';
 import '../repositories/local_medication_repository.dart';
 import '../services/app_action_handler.dart';
@@ -41,15 +43,20 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
   late MethodChannel widgetActionChannel;
   Timer? _healthConnectSyncTimer;
   bool _processingPendingToggles = false;
+  List<GroceryItem>? _lastWidgetItems;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    // Listen to ShoppingCubit and push changes to the widget with debounce
+    // Listen to ShoppingCubit and push item changes to the widget with debounce.
+    // Skip emissions where items are unchanged (e.g. Quick Add draftText churn).
     final shoppingCubit = context.read<ShoppingCubit>();
+    _lastWidgetItems = shoppingCubit.state.items;
     shoppingWidgetSub = shoppingCubit.stream.listen((state) {
+      if (listEquals(_lastWidgetItems, state.items)) return;
+      _lastWidgetItems = state.items;
       _shoppingWidgetDebounce?.cancel();
       _shoppingWidgetDebounce = Timer(const Duration(milliseconds: 300), () {
         if (mounted) {
@@ -99,19 +106,25 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      processPendingToggles();
-      _syncPillWidgetOnResume();
-      checkWidgetAction();
-      AppActionHandler().checkWidgetConfigContext(context);
-      unawaited(_syncHealthConnect());
-    }
-
-    if (mounted &&
-        (state == AppLifecycleState.resumed ||
-            state == AppLifecycleState.paused)) {
+      unawaited(_handleResume());
+    } else if (state == AppLifecycleState.paused && mounted) {
       final items = context.read<ShoppingCubit>().state.items;
       WidgetService.instance.updateWidgetImmediate(items);
     }
+  }
+
+  Future<void> _handleResume() async {
+    await processPendingToggles();
+    if (mounted) {
+      final items = context.read<ShoppingCubit>().state.items;
+      await WidgetService.instance.updateWidgetImmediate(items);
+    }
+    unawaited(_syncPillWidgetOnResume());
+    unawaited(checkWidgetAction());
+    if (mounted) {
+      unawaited(AppActionHandler().checkWidgetConfigContext(context));
+    }
+    unawaited(_syncHealthConnect());
   }
 
   Future<void> _syncPillWidgetOnResume() async {
@@ -146,7 +159,6 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
     _healthConnectSyncTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     shoppingWidgetSub?.cancel();
-    WidgetService.instance.dispose();
     widget.syncService.stop();
     super.dispose();
   }

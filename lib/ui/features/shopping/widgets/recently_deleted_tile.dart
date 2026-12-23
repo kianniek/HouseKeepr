@@ -104,7 +104,7 @@ class RecentlyDeletedTile extends StatelessWidget {
         ),
         subtitle: Text(
           '$qtyLabel · ${l10n.deletedTimeAgo(_formatAgo(l10n, ago))} · ${_formatLeft(l10n, left)}',
-          maxLines: 1,
+          maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
         trailing: IconButton(

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import '../models/grocery_item.dart';
 
@@ -14,7 +15,11 @@ class GroceryRepository {
       if (item is Map) {
         try {
           items.add(GroceryItem.fromMap(Map<String, dynamic>.from(item)));
-        } catch (_) {}
+        } catch (e, st) {
+          debugPrint(
+            'GroceryRepository.loadItems: failed to deserialize item: $e\n$st',
+          );
+        }
       }
     }
 

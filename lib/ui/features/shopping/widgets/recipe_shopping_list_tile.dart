@@ -63,7 +63,9 @@ class _RecipeShoppingListTileState extends State<RecipeShoppingListTile> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Could not open recipe link.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).couldNotOpenRecipeLink),
+        ),
       );
     }
   }
@@ -140,145 +142,162 @@ class _RecipeShoppingListTileState extends State<RecipeShoppingListTile> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Recipe Parent Header
-            InkWell(
-              onTap: () => setState(() => _expanded = !_expanded),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: widget.aisleMode ? 18 : 14,
-                  vertical: widget.aisleMode ? 14 : 10,
-                ),
-                child: Row(
-                  children: [
-                    InkResponse(
-                      key: ValueKey('recipe_toggle_${widget.recipe.id}'),
-                      onTap: () {
-                        if (allChecked) {
-                          AppHaptics.instance.toggleOff();
-                        } else {
-                          AppHaptics.instance.toggleOn();
-                        }
-                        widget.onToggleRecipe();
-                      },
-                      radius: circleSize / 2,
-                      child: Container(
-                        width: circleSize,
-                        height: circleSize,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: (allChecked || someChecked)
-                                ? scheme.primary
-                                : scheme.outline,
-                            width: 2,
-                          ),
-                          color: allChecked ? scheme.primary : scheme.surface,
-                        ),
-                        child: allChecked
-                            ? Icon(
-                                Icons.check,
-                                color: scheme.onPrimary,
-                                size: widget.aisleMode ? 26 : 22,
-                              )
-                            : someChecked
-                            ? Center(
-                                child: Container(
-                                  width: circleSize * 0.38,
-                                  height: circleSize * 0.38,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: scheme.primary,
-                                  ),
+            Semantics(
+              expanded: _expanded,
+              child: InkWell(
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: widget.aisleMode ? 18 : 14,
+                    vertical: widget.aisleMode ? 14 : 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Semantics(
+                        button: true,
+                        checked: allChecked,
+                        label: widget.recipe.name,
+                        child: Tooltip(
+                          message: allChecked
+                              ? l10n.uncheckRecipe
+                              : l10n.checkRecipe,
+                          child: InkResponse(
+                            key: ValueKey('recipe_toggle_${widget.recipe.id}'),
+                            onTap: () {
+                              if (allChecked) {
+                                AppHaptics.instance.toggleOff();
+                              } else {
+                                AppHaptics.instance.toggleOn();
+                              }
+                              widget.onToggleRecipe();
+                            },
+                            radius: circleSize / 2,
+                            child: Container(
+                              width: circleSize,
+                              height: circleSize,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: (allChecked || someChecked)
+                                      ? scheme.primary
+                                      : scheme.outline,
+                                  width: 2,
                                 ),
-                              )
-                            : Icon(
-                                Icons.restaurant_menu,
-                                size: widget.aisleMode ? 22 : 18,
-                                color: scheme.primary,
+                                color: allChecked
+                                    ? scheme.primary
+                                    : scheme.surface,
                               ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.recipe.name,
-                            style: titleStyle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (metaParts.isNotEmpty)
-                                Text(
-                                  metaParts.join(' • '),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              if (totalCount > 0)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: allChecked
-                                        ? scheme.primary.withValues(alpha: 0.18)
-                                        : scheme.primaryContainer,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    l10n.recipeIngredientsProgress(
-                                      checkedCount,
-                                      totalCount,
+                              child: allChecked
+                                  ? Icon(
+                                      Icons.check,
+                                      color: scheme.onPrimary,
+                                      size: widget.aisleMode ? 26 : 22,
+                                    )
+                                  : someChecked
+                                  ? Center(
+                                      child: Container(
+                                        width: circleSize * 0.38,
+                                        height: circleSize * 0.38,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: scheme.primary,
+                                        ),
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.restaurant_menu,
+                                      size: widget.aisleMode ? 22 : 18,
+                                      color: scheme.primary,
                                     ),
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.recipe.name,
+                              style: titleStyle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (metaParts.isNotEmpty)
+                                  Text(
+                                    metaParts.join(' • '),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                if (totalCount > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
                                       color: allChecked
-                                          ? scheme.primary
-                                          : scheme.onPrimaryContainer,
+                                          ? scheme.primary.withValues(
+                                              alpha: 0.18,
+                                            )
+                                          : scheme.primaryContainer,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      l10n.recipeIngredientsProgress(
+                                        checkedCount,
+                                        totalCount,
+                                      ),
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: allChecked
+                                                ? scheme.primary
+                                                : scheme.onPrimaryContainer,
+                                          ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (widget.recipe.recipeUrl != null &&
-                        widget.recipe.recipeUrl!.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.open_in_new, size: 20),
-                        tooltip: l10n.openRecipeLink,
-                        onPressed: _openRecipeUrl,
-                        visualDensity: VisualDensity.compact,
+                      if (widget.recipe.recipeUrl != null &&
+                          widget.recipe.recipeUrl!.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(Icons.open_in_new, size: 20),
+                          tooltip: l10n.openRecipeLink,
+                          onPressed: _openRecipeUrl,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      AnimatedRotation(
+                        turns: _expanded ? 0.5 : 0.0,
+                        duration: const Duration(milliseconds: 200),
+                        child: Icon(
+                          Icons.expand_more,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    AnimatedRotation(
-                      turns: _expanded ? 0.5 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        Icons.expand_more,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
 
             // Nested Ingredients Container
-            AnimatedCrossFade(
+            AnimatedSize(
               duration: const Duration(milliseconds: 200),
-              crossFadeState: _expanded
-                  ? CrossFadeState.showFirst
-                  : CrossFadeState.showSecond,
-              firstChild: widget.ingredients.isEmpty
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: (!_expanded || widget.ingredients.isEmpty)
                   ? const SizedBox.shrink()
                   : Container(
                       decoration: BoxDecoration(
@@ -325,7 +344,6 @@ class _RecipeShoppingListTileState extends State<RecipeShoppingListTile> {
                         ),
                       ),
                     ),
-              secondChild: const SizedBox.shrink(),
             ),
           ],
         ),

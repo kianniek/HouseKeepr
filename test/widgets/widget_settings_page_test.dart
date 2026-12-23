@@ -119,7 +119,11 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        const MaterialApp(home: ShoppingWidgetSettingsPage()),
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ShoppingWidgetSettingsPage(),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -140,7 +144,11 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        const MaterialApp(home: CoffeeWidgetSettingsPage()),
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CoffeeWidgetSettingsPage(),
+        ),
       );
       await tester.pumpAndSettle();
 

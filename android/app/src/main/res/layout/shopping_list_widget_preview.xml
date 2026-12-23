@@ -32,6 +32,7 @@
         android:paddingBottom="6dp">
 
         <ImageView
+            android:id="@+id/preview_tick_1"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_marginEnd="8dp"
@@ -62,6 +63,7 @@
         android:paddingBottom="6dp">
 
         <ImageView
+            android:id="@+id/preview_tick_2"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_marginEnd="8dp"
@@ -92,6 +94,7 @@
         android:paddingBottom="6dp">
 
         <ImageView
+            android:id="@+id/preview_tick_3"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_marginEnd="8dp"
@@ -122,6 +125,7 @@
         android:paddingBottom="6dp">
 
         <ImageView
+            android:id="@+id/preview_tick_4"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_marginEnd="8dp"
@@ -152,6 +156,7 @@
         android:paddingBottom="6dp">
 
         <ImageView
+            android:id="@+id/preview_tick_5"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_marginEnd="8dp"

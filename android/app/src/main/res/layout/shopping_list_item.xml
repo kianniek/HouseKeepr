@@ -4,17 +4,20 @@
   android:layout_height="wrap_content"
   android:orientation="horizontal"
   android:gravity="center_vertical"
-  android:paddingStart="8dp"
+  android:paddingStart="0dp"
   android:paddingEnd="8dp"
-  android:paddingTop="6dp"
-  android:paddingBottom="6dp">
+  android:paddingTop="0dp"
+  android:paddingBottom="0dp">
 
   <!-- Tick / checkbox icon: separate clickable area for toggle only -->
   <LinearLayout
     android:id="@+id/item_checkbox_area"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:minWidth="48dp"
+    android:minHeight="48dp"
     android:gravity="center"
+    android:paddingStart="8dp"
     android:paddingEnd="8dp"
     android:clickable="true"
     android:focusable="true">
@@ -24,7 +27,7 @@
       android:layout_width="24dp"
       android:layout_height="24dp"
       android:src="@drawable/ic_checkbox_unchecked"
-      android:contentDescription="Toggle item" />
+      android:contentDescription="@string/toggle_item" />
 
   </LinearLayout>
 
@@ -50,12 +53,16 @@
       android:maxLines="1"
       android:ellipsize="end" />
 
-    <!-- Quantity badge (circular background, hidden when qty == 1) -->
+    <!-- Quantity badge (pill background, hidden when qty <= 1 and no unit) -->
     <TextView
       android:id="@+id/item_quantity_badge"
-      android:layout_width="22dp"
+      android:layout_width="wrap_content"
       android:layout_height="22dp"
+      android:minWidth="22dp"
+      android:paddingStart="6dp"
+      android:paddingEnd="6dp"
       android:gravity="center"
+      android:maxLines="1"
       android:textSize="11sp"
       android:textColor="@android:color/white"
       android:background="@drawable/quantity_badge_bg"

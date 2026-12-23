@@ -295,6 +295,8 @@ class WidgetService {
   ) async {
     if (!_isAndroid) return;
     try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
       final data = await HomeWidget.getWidgetData<String>(
         _pillPendingTogglesKey,
       );
@@ -354,20 +356,43 @@ class WidgetService {
   Future<void> _writeAndRefresh(List<GroceryItem> items) async {
     if (!_isAndroid) return;
     try {
+      // Preserve any widget toggles that Flutter has not yet reconciled so
+      // writing shopping_list_data never overwrites a pending tap.
+      final pendingRaw = await HomeWidget.getWidgetData<String>(
+        _pendingTogglesKey,
+      );
+      final pendingToggleCounts = <String, int>{};
+      if (pendingRaw != null && pendingRaw.isNotEmpty) {
+        for (final id in pendingRaw.split(',')) {
+          if (id.isNotEmpty) {
+            pendingToggleCounts[id] = (pendingToggleCounts[id] ?? 0) + 1;
+          }
+        }
+      }
+
       // Serialize the items to a JSON array of lightweight maps.
       // Soft-deleted items (tombstones kept for "Recently Deleted") are hidden.
       final widgetData = items
           .where((item) => !item.isDeleted && !item.isRecipe)
-          .map(
-            (item) => {
+          .map((item) {
+            final shouldFlip = (pendingToggleCounts[item.id] ?? 0).isOdd;
+            final isChecked = shouldFlip ? !item.checked : item.checked;
+            final checkedAt = isChecked
+                ? (item.checkedAt?.toIso8601String() ??
+                      DateTime.now().toIso8601String())
+                : null;
+            final trimmedUnit = item.unit?.trim();
+            return {
               'id': item.id,
               'name': item.name,
               'quantity': item.quantity,
-              'checked': item.checked,
+              if (trimmedUnit != null && trimmedUnit.isNotEmpty)
+                'unit': trimmedUnit,
+              'checked': isChecked,
               'createdAt': item.createdAt.toIso8601String(),
-              'checkedAt': item.checkedAt?.toIso8601String(),
-            },
-          )
+              'checkedAt': checkedAt,
+            };
+          })
           .toList();
 
       final jsonString = json.encode(widgetData);
@@ -387,6 +412,8 @@ class WidgetService {
   Future<List<String>> processPendingToggles() async {
     if (!_isAndroid) return [];
     try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
       final data = await HomeWidget.getWidgetData<String>(_pendingTogglesKey);
       if (data == null || data.isEmpty) return [];
 
