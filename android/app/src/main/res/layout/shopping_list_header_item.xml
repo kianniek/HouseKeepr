@@ -61,8 +61,8 @@
 
             <ImageView
                 android:id="@+id/header_add_icon_circle"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_add_plus" />
@@ -81,8 +81,8 @@
 
             <ImageView
                 android:id="@+id/header_add_icon_pill"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_add_plus" />
