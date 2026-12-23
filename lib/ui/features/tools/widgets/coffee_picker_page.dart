@@ -38,6 +38,7 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
   Timer? _timer;
   int? _activeStep;
   int _remaining = 0;
+  final Set<int> _completedSteps = {};
 
   @override
   void initState() {
@@ -133,6 +134,7 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
         _yield = _recipe.defaultYieldMl;
         _activeStep = null;
         _remaining = 0;
+        _completedSteps.clear();
       });
       WidgetService.instance.updateCoffeeWidget(
         _recipe,
@@ -178,6 +180,7 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
       _yield = selected.defaultYieldMl;
       _activeStep = null;
       _remaining = 0;
+      _completedSteps.clear();
     });
     await WidgetService.instance.updateCoffeeWidget(
       selected,
@@ -304,24 +307,41 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final stepCount = _recipe.brewSteps.length;
+
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Coffee picker'),
-        backgroundColor: Colors.transparent,
+        title: const Text('Coffee Picker'),
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: scheme.outlineVariant),
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Spin again',
-            onPressed: _spin,
-            icon: const Icon(Icons.refresh),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: ActionChip(
+              avatar: Icon(Icons.refresh, size: 16, color: scheme.onSurface),
+              label: const Text('Pick another'),
+              backgroundColor: scheme.surfaceContainerHigh,
+              side: BorderSide(color: scheme.outlineVariant),
+              shape: const StadiumBorder(),
+              labelStyle: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+              onPressed: _spin,
+            ),
           ),
         ],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
-          20,
-          8,
-          20,
+          16,
+          16,
+          16,
           32 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
@@ -331,70 +351,103 @@ class _CoffeePickerPageState extends State<CoffeePickerPage> {
             spinning: _spinning,
             spinDuration: _spinDuration,
             onSpin: _spin,
+            onEdit: _editRecipe,
             showResult: widget.recipeId != null,
           ),
+          const SizedBox(height: 14),
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton.icon(
-                onPressed: _chooseRecipe,
-                icon: const Icon(Icons.menu_book_outlined),
-                label: const Text('All recipes'),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _chooseRecipe,
+                  icon: const Icon(Icons.menu_book_outlined, size: 18),
+                  label: const Text('All recipes'),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerLow,
+                    foregroundColor: scheme.onSurface,
+                    side: BorderSide(color: scheme.outlineVariant),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
               ),
-              TextButton.icon(
-                onPressed: _createRecipe,
-                icon: const Icon(Icons.add),
-                label: const Text('Create recipe'),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _createRecipe,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Create recipe'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _editRecipe,
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Edit recipe'),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            _recipe.displayName,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _recipe.description,
-            style: TextStyle(color: scheme.onSurfaceVariant, height: 1.4),
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           CoffeeYieldControl(
             value: _yield,
             onChanged: (value) =>
                 setState(() => _yield = value.clamp(120, 480)),
           ),
-          const SizedBox(height: 24),
-          Text(
-            'Brew guide',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                Text(
+                  'Brew guide',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$stepCount ${stepCount == 1 ? 'step' : 'steps'}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSecondaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           if (_recipe.brewSteps.isEmpty)
-            const Text(
+            Text(
               'A quick pour-and-serve recipe. Adjust the yield above as needed.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
             )
           else
             ..._recipe.brewSteps.map(
               (step) => CoffeeStepTile(
                 step: step,
                 active: _activeStep == step.index,
+                completed: _completedSteps.contains(step.index),
                 remaining: _remaining,
                 onStart: step.durationSeconds == null
                     ? null
                     : () => _startTimer(step),
+                onToggleComplete: () {
+                  setState(() {
+                    if (!_completedSteps.add(step.index)) {
+                      _completedSteps.remove(step.index);
+                    }
+                  });
+                },
               ),
             ),
         ],

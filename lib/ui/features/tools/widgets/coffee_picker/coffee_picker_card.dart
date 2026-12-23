@@ -12,6 +12,7 @@ class CoffeePickerCard extends StatefulWidget {
   final bool spinning;
   final Duration spinDuration;
   final VoidCallback onSpin;
+  final VoidCallback? onEdit;
   final bool showResult;
 
   const CoffeePickerCard({
@@ -21,6 +22,7 @@ class CoffeePickerCard extends StatefulWidget {
     required this.spinning,
     required this.spinDuration,
     required this.onSpin,
+    this.onEdit,
     required this.showResult,
   });
 
@@ -66,67 +68,134 @@ class _CoffeePickerCardState extends State<CoffeePickerCard>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Container(
-      height: 250,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(24),
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 280),
         transitionBuilder: (child, animation) =>
             FadeTransition(opacity: animation, child: child),
         child: widget.spinning
-            ? Center(
+            ? SizedBox(
                 key: const ValueKey('spinning'),
-                child: AnimatedBuilder(
-                  animation: _rotationController,
-                  builder: (context, child) => Transform.rotate(
-                    angle: _rotationController.value * 2 * pi,
-                    child: child,
-                  ),
-                  child: CustomPaint(
-                    size: const Size.square(96),
-                    painter: _WheelPainter(scheme),
+                height: 196,
+                child: Center(
+                  child: AnimatedBuilder(
+                    animation: _rotationController,
+                    builder: (context, child) => Transform.rotate(
+                      angle: _rotationController.value * 2 * pi,
+                      child: child,
+                    ),
+                    child: CustomPaint(
+                      size: const Size.square(104),
+                      painter: _WheelPainter(scheme),
+                    ),
                   ),
                 ),
               )
             : _showResult
-            ? Center(
+            ? Column(
                 key: ValueKey('result-${widget.recipe.id}'),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      widget.recipe.displayName,
-                      style: TextStyle(
-                        color: scheme.onSurface,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.recipe.displayName,
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              widget.recipe.description,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      height: 92,
-                      width: 110,
-                      child: CoffeeCupWidget(
-                        recipe: widget.recipe,
-                        yieldMl: widget.yieldMl,
+                      if (widget.onEdit != null) ...[
+                        const SizedBox(width: 10),
+                        Material(
+                          color: scheme.surfaceContainerHigh,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            onTap: widget.onEdit,
+                            customBorder: const CircleBorder(),
+                            child: Tooltip(
+                              message: 'Edit recipe',
+                              child: SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: Icon(
+                                  Icons.edit_outlined,
+                                  size: 18,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Container(
+                          height: 128,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: SizedBox(
+                            width: 96,
+                            height: 96,
+                            child: CoffeeCupWidget(
+                              recipe: widget.recipe,
+                              yieldMl: widget.yieldMl,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    CoffeeLegend(
-                      recipe: widget.recipe,
-                      yieldMl: widget.yieldMl,
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        flex: 7,
+                        child: CoffeeLegend(
+                          recipe: widget.recipe,
+                          yieldMl: widget.yieldMl,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               )
-            : Center(
+            : SizedBox(
                 key: const ValueKey('wheel'),
-                child: CoffeeWheel(onSpin: widget.onSpin),
+                height: 204,
+                child: Center(child: CoffeeWheel(onSpin: widget.onSpin)),
               ),
       ),
     );
@@ -148,7 +217,7 @@ class CoffeeWheel extends StatelessWidget {
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
         ),
         Text('▼', style: TextStyle(color: scheme.onSurface, fontSize: 12)),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
         GestureDetector(
           onTap: onSpin,
           child: SizedBox(
@@ -157,16 +226,17 @@ class CoffeeWheel extends StatelessWidget {
             child: CustomPaint(painter: _WheelPainter(scheme)),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         FilledButton(
           onPressed: onSpin,
           style: FilledButton.styleFrom(
             backgroundColor: scheme.primary,
             foregroundColor: scheme.onPrimary,
+            shape: const StadiumBorder(),
           ),
           child: const Text(
             'TAP TO SPIN',
-            style: TextStyle(fontWeight: FontWeight.w800),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ],
@@ -193,8 +263,8 @@ class _WheelPainter extends CustomPainter {
     for (var index = 0; index < colors.length; index++) {
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
-        -pi / 2 + index * pi / 3,
-        pi / 3,
+        -1.5707963267948966 + index * 1.0471975511965976,
+        1.0471975511965976,
         true,
         Paint()..color = colors[index],
       );
@@ -202,7 +272,7 @@ class _WheelPainter extends CustomPainter {
     canvas.drawCircle(
       center,
       radius * .35,
-      Paint()..color = scheme.surfaceContainerHighest,
+      Paint()..color = scheme.surfaceContainer,
     );
     canvas.drawCircle(center, radius * .12, Paint()..color = scheme.onSurface);
   }

@@ -252,6 +252,23 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
     _leftover = discretionaryIncome - _contribution;
   }
 
+  void _resetAllToDefaults() {
+    for (final key in const [
+      'salary',
+      'fixedCosts',
+      'rent',
+      'services',
+      'insurance',
+      'internet',
+      'electricity',
+      'water',
+      'householdMembers',
+      'formula',
+    ]) {
+      _resetFieldToDefault(key);
+    }
+  }
+
   void _copyToClipboard(String value) {
     Clipboard.setData(ClipboardData(text: value));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -265,9 +282,39 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Personal Budget Contribution')),
+      appBar: AppBar(
+        title: const Text('Personal Budget'),
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: scheme.outlineVariant),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: ActionChip(
+              avatar: Icon(
+                Icons.restart_alt,
+                size: 16,
+                color: scheme.onSecondaryContainer,
+              ),
+              label: const Text('Reset'),
+              backgroundColor: scheme.secondaryContainer,
+              side: BorderSide.none,
+              shape: const StadiumBorder(),
+              labelStyle: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSecondaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+              onPressed: _resetAllToDefaults,
+            ),
+          ),
+        ],
+      ),
       backgroundColor: theme.scaffoldBackgroundColor,
       body: BlocConsumer<PersonalBudgetCubit, PersonalBudgetState>(
         listener: (context, state) {
@@ -277,9 +324,11 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
           _calculate(state);
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 24.0,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              32 + MediaQuery.paddingOf(context).bottom,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -287,6 +336,12 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    PersonalBudgetResultsCard(
+                      contribution: _contribution,
+                      leftover: _leftover,
+                      onCopy: _copyToClipboard,
+                    ),
+                    const SizedBox(height: 14),
                     PersonalBudgetInputCard(
                       salaryController: _salaryController,
                       fixedCostsController: _fixedCostsController,
@@ -299,17 +354,11 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
                       householdMembersController: _householdMembersController,
                       onResetField: _resetFieldToDefault,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 14),
                     PersonalBudgetFormulaCard(
                       formulaController: _formulaController,
                       formulaError: _formulaError,
                       onResetFormula: () => _resetFieldToDefault('formula'),
-                    ),
-                    const SizedBox(height: 24),
-                    PersonalBudgetResultsCard(
-                      contribution: _contribution,
-                      leftover: _leftover,
-                      onCopy: _copyToClipboard,
                     ),
                   ],
                 ),
