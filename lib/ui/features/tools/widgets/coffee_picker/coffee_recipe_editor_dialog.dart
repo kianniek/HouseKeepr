@@ -210,7 +210,11 @@ class _CoffeeRecipeEditorDialogState extends State<CoffeeRecipeEditorDialog> {
                             decoration: BoxDecoration(
                               color: color,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.grey.shade400),
+                              border: Border.all(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.outlineVariant,
+                              ),
                             ),
                           ),
                         ),

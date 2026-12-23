@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:housekeepr/ui/common/design_tokens.dart';
 
 import '../../../../../cubits/shopping_cubit.dart';
 import '../models/dashboard_layout_store.dart';
@@ -63,23 +64,32 @@ class EditableBentoTile extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           tileContent,
-          Positioned(
-            top: -8,
-            right: -8,
-            child: Material(
-              color: scheme.errorContainer,
-              shape: const CircleBorder(),
-              elevation: 2,
+          PositionedDirectional(
+            top: -19,
+            end: -19,
+            child: Semantics(
+              button: true,
+              label: 'Remove ${id.name} widget',
               child: InkWell(
                 onTap: onRemove,
                 customBorder: const CircleBorder(),
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: Icon(
-                    Icons.close,
-                    size: 16,
-                    color: scheme.onErrorContainer,
-                    semanticLabel: 'Remove ${id.name} widget',
+                child: SizedBox(
+                  width: AppSizing.minTapTarget,
+                  height: AppSizing.minTapTarget,
+                  child: Center(
+                    child: Material(
+                      color: scheme.errorContainer,
+                      shape: const CircleBorder(),
+                      elevation: AppElevation.raised,
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: Icon(
+                          Icons.close,
+                          size: AppSizing.iconXs,
+                          color: scheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -98,8 +108,11 @@ class EditableBentoTile extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           decoration: isHoverTarget
               ? BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: scheme.primary, width: 2),
+                  borderRadius: AppRadii.cardBorderRadius,
+                  border: Border.all(
+                    color: scheme.primary,
+                    width: AppElevation.focusRingWidth,
+                  ),
                 )
               : null,
           child: tileContent,

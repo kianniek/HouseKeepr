@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:marquee/marquee.dart';
 
+import '../../../common/design_tokens.dart';
 import '../pages/tools_library_page.dart' show ToolItem;
 
 class ToolLibraryCard extends StatelessWidget {
@@ -34,11 +35,11 @@ class ToolLibraryCard extends StatelessWidget {
       return ListTile(
         contentPadding: EdgeInsets.zero,
         leading: Container(
-          width: 50,
-          height: 50,
+          width: AppSizing.controlMd,
+          height: AppSizing.controlMd,
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadii.controlBorderRadius,
           ),
           child: Icon(
             tool.icon,
@@ -65,7 +66,7 @@ class ToolLibraryCard extends StatelessWidget {
     return InkWell(
       onTap: () => _handleTap(context),
       onLongPress: onPinShortcut,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppRadii.cardBorderRadius,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -75,7 +76,7 @@ class ToolLibraryCard extends StatelessWidget {
               width: double.infinity,
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadii.cardBorderRadius,
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -86,14 +87,13 @@ class ToolLibraryCard extends StatelessWidget {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   if (onPinShortcut != null)
-                    Positioned(
-                      top: 4,
-                      right: 4,
+                    PositionedDirectional(
+                      top: AppSpacing.micro,
+                      end: AppSpacing.micro,
                       child: IconButton(
-                        visualDensity: VisualDensity.compact,
                         icon: const Icon(
                           Icons.add_to_home_screen_outlined,
-                          size: 18,
+                          size: AppSizing.iconSm,
                         ),
                         tooltip: 'Pin to home screen',
                         onPressed: onPinShortcut,

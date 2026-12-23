@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:housekeepr/models/medication.dart';
 import 'package:housekeepr/repositories/local_medication_repository.dart';
 import 'package:housekeepr/ui/common/app_theme.dart';
+import 'package:housekeepr/ui/common/design_tokens.dart';
 import 'package:housekeepr/ui/common/widgets/empty_state.dart';
 
 class MedicationScheduleTab extends StatelessWidget {
@@ -103,11 +104,13 @@ class MedicationSlotCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (doses.isEmpty) {
       return Card(
-        elevation: 0,
+        elevation: AppElevation.flat,
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.cardBorderRadius,
+        ),
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(AppSpacing.card),
           child: Row(
             children: [
               Icon(icon, color: iconColor.withValues(alpha: 0.4), size: 28),
@@ -125,9 +128,9 @@ class MedicationSlotCard extends StatelessWidget {
     }
 
     return Card(
-      elevation: 1,
+      elevation: AppElevation.flat,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.cardBorderRadius,
         side: BorderSide(
           color: isTaken
               ? colorScheme.primary.withValues(alpha: 0.4)
@@ -135,7 +138,7 @@ class MedicationSlotCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(AppSpacing.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

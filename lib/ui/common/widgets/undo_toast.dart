@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:housekeepr/ui/common/design_tokens.dart';
 
 /// Default time the undo toast stays visible.
 const Duration kUndoToastDuration = Duration(seconds: 6);
@@ -138,12 +139,17 @@ class _UndoToastContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 4, 10),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.card,
+                AppSpacing.compact,
+                AppSpacing.micro,
+                AppSpacing.compact,
+              ),
               child: Row(
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 20, color: fg),
-                    const SizedBox(width: 12),
+                    Icon(icon, size: AppSizing.iconSm, color: fg),
+                    const SizedBox(width: AppSpacing.compact),
                   ],
                   Expanded(
                     child: Text(
@@ -152,7 +158,7 @@ class _UndoToastContent extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.inline),
                   // SizedBox(
                   //   width: 24,
                   //   height: 24,

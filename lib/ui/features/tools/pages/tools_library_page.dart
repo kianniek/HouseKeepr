@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:health_keepr/health_keepr.dart';
+import 'package:housekeepr/ui/common/design_tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/coffee_picker_page.dart';
@@ -423,7 +424,9 @@ class _ToolsLibraryPageState extends State<ToolsLibraryPage> {
                 const SizedBox(width: 8),
                 ..._categories.map((category) {
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpacing.inline,
+                    ),
                     child: FilterChip(
                       label: Text(category.displayName),
                       selected: _selectedCategory == category,

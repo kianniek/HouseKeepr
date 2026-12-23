@@ -308,10 +308,10 @@ class _RecipeShoppingListTileState extends State<RecipeShoppingListTile> {
                         ),
                       ),
                       child: Container(
-                        margin: const EdgeInsets.only(left: 14),
+                        margin: const EdgeInsetsDirectional.only(start: 16),
                         decoration: BoxDecoration(
-                          border: Border(
-                            left: BorderSide(
+                          border: BorderDirectional(
+                            start: BorderSide(
                               color: scheme.primary.withValues(alpha: 0.3),
                               width: 2.5,
                             ),

@@ -228,7 +228,6 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                         onPressed: _openEvent,
                         icon: const Icon(Icons.open_in_new),
                         color: scheme.primary,
-                        visualDensity: VisualDensity.compact,
                       ),
                   ],
                 ),

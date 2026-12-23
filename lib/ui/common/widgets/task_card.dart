@@ -4,6 +4,7 @@ import '../../../models/task.dart';
 import '../../../services/app_haptics.dart';
 import '../../features/tasks/utils/task_date_utils.dart';
 import '../app_theme.dart';
+import '../design_tokens.dart';
 import 'assignee_avatar.dart';
 
 class TaskCard extends StatelessWidget {
@@ -49,12 +50,12 @@ class TaskCard extends StatelessWidget {
     final card = Card(
       margin: margin,
       color: color ?? scheme.surfaceContainerLow,
-      elevation: elevation ?? 0,
+      elevation: elevation ?? AppElevation.flat,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.cardBorderRadius,
         side: BorderSide(
           color: scheme.outlineVariant.withValues(alpha: 0.5),
-          width: 1,
+          width: AppElevation.hairlineBorder,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -111,7 +112,7 @@ class TaskCard extends StatelessWidget {
                 height: 34,
                 decoration: BoxDecoration(
                   color: scheme.secondaryContainer.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: AppRadii.controlBorderRadius,
                 ),
                 child: Icon(icon, size: 18, color: scheme.onSecondaryContainer),
               ),
@@ -175,10 +176,10 @@ class TaskCard extends StatelessWidget {
         margin: margin,
         decoration: BoxDecoration(
           color: snoozeBg,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadii.cardBorderRadius,
         ),
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.section),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

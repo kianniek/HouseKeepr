@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:housekeepr/ui/common/design_tokens.dart';
 
 class TaskRoomFilters extends StatelessWidget {
   final List<String> rooms;
@@ -22,17 +23,17 @@ class TaskRoomFilters extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     return SizedBox(
-      height: 48,
+      height: AppSizing.minTapTarget,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.card),
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsetsDirectional.only(end: AppSpacing.inline),
             child: FilterChip(
               avatar: Icon(
                 Icons.person_outline,
-                size: 16,
+                size: AppSizing.iconXs,
                 color: myTasksOnly
                     ? scheme.onSecondaryContainer
                     : scheme.onSurfaceVariant,
@@ -50,15 +51,15 @@ class TaskRoomFilters extends StatelessWidget {
                 fontWeight: myTasksOnly ? FontWeight.w600 : FontWeight.normal,
               ),
               side: BorderSide.none,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillBorderRadius,
               ),
             ),
           ),
           ...rooms.map((room) {
             final isSelected = room == selectedRoom;
             return Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.inline),
               child: FilterChip(
                 label: Text(room),
                 selected: isSelected,
@@ -73,8 +74,8 @@ class TaskRoomFilters extends StatelessWidget {
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                 ),
                 side: BorderSide.none,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadii.pillBorderRadius,
                 ),
               ),
             );

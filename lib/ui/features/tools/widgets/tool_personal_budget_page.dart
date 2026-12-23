@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:housekeepr/core/extensions.dart';
+import 'package:housekeepr/ui/common/design_tokens.dart';
 import 'package:math_expressions/math_expressions.dart';
 
 import '../../../../cubits/personal_budget_cubit.dart';
@@ -324,15 +325,17 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
           _calculate(state);
 
           return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              32 + MediaQuery.paddingOf(context).bottom,
+            padding: EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.card,
+              AppSpacing.card,
+              AppSpacing.card,
+              AppSpacing.stackLg + MediaQuery.paddingOf(context).bottom,
             ),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
+                constraints: const BoxConstraints(
+                  maxWidth: AppSizing.maxContentForm,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -341,7 +344,7 @@ class _PersonalBudgetViewState extends State<_PersonalBudgetView> {
                       leftover: _leftover,
                       onCopy: _copyToClipboard,
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpacing.card),
                     PersonalBudgetInputCard(
                       salaryController: _salaryController,
                       fixedCostsController: _fixedCostsController,

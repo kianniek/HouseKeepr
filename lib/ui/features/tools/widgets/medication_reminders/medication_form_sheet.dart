@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:housekeepr/generated/app_localizations.dart';
 import 'package:housekeepr/models/medication.dart';
 import 'package:housekeepr/services/notification_service.dart';
+import 'package:housekeepr/ui/common/app_theme.dart';
+import 'package:housekeepr/ui/common/design_tokens.dart';
 import 'package:housekeepr/ui/common/widgets/keyboard_inset_padding.dart';
 
 class MedicationFormSheet extends StatefulWidget {
@@ -249,15 +251,16 @@ class _MedicationFormSheetState extends State<MedicationFormSheet> {
                 children: [
                   ..._notificationTimes.map((time) {
                     final isMorning = time.slot == TimeOfDaySlot.morning;
+                    final semantic = AppSemanticColors.of(context);
                     return Chip(
                       avatar: Icon(
                         isMorning
                             ? Icons.wb_sunny_rounded
                             : Icons.nightlight_round,
-                        size: 16,
+                        size: AppSizing.iconXs,
                         color: isMorning
-                            ? Colors.amber.shade700
-                            : Colors.indigo.shade400,
+                            ? semantic.daytimeAccent
+                            : semantic.eveningAccent,
                       ),
                       label: Text(time.format24h()),
                       onDeleted: _notificationTimes.length > 1

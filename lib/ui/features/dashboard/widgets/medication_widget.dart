@@ -5,6 +5,7 @@ import '../../../../../repositories/local_medication_repository.dart';
 import '../../../../../services/app_haptics.dart';
 import '../../../../../services/notification_service.dart';
 import '../../../../../services/widget_service.dart';
+import '../../../common/design_tokens.dart';
 import '../../tools/pages/medication_reminders_page.dart';
 import 'stable_loading_card.dart';
 
@@ -225,11 +226,11 @@ class _MedicationWidgetState extends State<MedicationWidget>
                         onPressed: () => _markTaken(nextDose),
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+                            horizontal: AppSpacing.compact,
+                            vertical: AppSpacing.inline,
                           ),
-                          minimumSize: const Size(0, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(0, AppSizing.controlSm),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         icon: const Icon(Icons.check, size: 16),
                         label: const Text('Mark Taken'),

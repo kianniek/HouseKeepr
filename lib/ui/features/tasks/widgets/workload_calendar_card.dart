@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../models/task.dart';
+import '../../../common/design_tokens.dart';
 import '../utils/task_date_utils.dart';
 
 /// Interactive workload calendar card defaulting to a compact 1-week strip
@@ -136,11 +137,16 @@ class WorkloadCalendarCard extends StatelessWidget {
     );
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.card,
+        AppSpacing.micro,
+        AppSpacing.card,
+        AppSpacing.inline,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.compact),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.cardBorderRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -149,29 +155,35 @@ class WorkloadCalendarCard extends StatelessWidget {
           // Calendar Header
           Row(
             children: [
-              Text(
-                monthLabel,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
+              Flexible(
+                child: Text(
+                  monthLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.micro),
               IconButton(
-                icon: const Icon(Icons.chevron_left, size: 20),
+                icon: const Icon(Icons.chevron_left, size: AppSizing.iconSm),
                 tooltip: isMonthView ? 'Previous month' : 'Previous week',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                constraints: const BoxConstraints(
+                  minWidth: AppSizing.minTapTarget,
+                  minHeight: AppSizing.minTapTarget,
+                ),
                 color: scheme.onSurfaceVariant,
                 onPressed: () => _stepPeriod(-1),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_right, size: 20),
+                icon: const Icon(Icons.chevron_right, size: AppSizing.iconSm),
                 tooltip: isMonthView ? 'Next month' : 'Next week',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                constraints: const BoxConstraints(
+                  minWidth: AppSizing.minTapTarget,
+                  minHeight: AppSizing.minTapTarget,
+                ),
                 color: scheme.onSurfaceVariant,
                 onPressed: () => _stepPeriod(1),
               ),

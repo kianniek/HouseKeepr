@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:housekeepr/models/medication.dart';
+import 'package:housekeepr/ui/common/design_tokens.dart';
 import 'package:housekeepr/ui/common/widgets/empty_state.dart';
 
 class MedicationListTab extends StatelessWidget {
@@ -126,12 +127,14 @@ class MedicationCard extends StatelessWidget {
     }
 
     return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      elevation: AppElevation.flat,
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.micro),
       color: medication.isActive
           ? colorScheme.surfaceContainerLow
           : colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.cardBorderRadius,
+      ),
       child: ListTile(
         onTap: onTap,
         leading: CircleAvatar(
