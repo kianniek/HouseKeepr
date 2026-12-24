@@ -1,14 +1,25 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/exercise_catalog.dart';
+import '../../models/exercise.dart';
 import '../../models/exercise_set.dart';
+import '../../models/server_connection.dart';
 import '../../models/workout_template.dart';
 import '../../state/open_gym_controller.dart';
 import '../../state/progression_service.dart';
+import '../exercise_library_screen.dart';
 import '../programmes_screen.dart';
+import 'exercise_media_view.dart';
 import 'routine_glyph_icon.dart';
 import 'undo_toast.dart';
 
@@ -100,19 +111,31 @@ Future<void> showPlanOptionsSheet(
                   'A small file a friend can import into their own openGym. Routines only, none of your workouts or weigh-ins.',
               enabled: hasRoutines,
               onTap: () async {
-                final payload = jsonEncode(<String, dynamic>{
-                  'format': 'opengym_plan_v1',
-                  'routines': controller.templates
-                      .map((t) => t.toJson())
-                      .toList(),
-                });
-                await Clipboard.setData(ClipboardData(text: payload));
-                if (sheetCtx.mounted) {
-                  Navigator.of(sheetCtx).pop();
-                  showOpenGymUndoToast(
-                    context,
-                    message: 'Plan JSON copied to clipboard.',
+                final payload = await controller.exportPlanJson();
+                if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                try {
+                  final bytes = Uint8List.fromList(utf8.encode(payload));
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      files: <XFile>[
+                        XFile.fromData(
+                          bytes,
+                          mimeType: 'application/json',
+                          name: 'opengym-plan.json',
+                        ),
+                      ],
+                      subject: 'OpenGym Training Plan',
+                      text: 'OpenGym training plan export',
+                    ),
                   );
+                } catch (_) {
+                  await Clipboard.setData(ClipboardData(text: payload));
+                  if (context.mounted) {
+                    showOpenGymUndoToast(
+                      context,
+                      message: 'Plan JSON copied to clipboard.',
+                    );
+                  }
                 }
               },
             ),
@@ -122,7 +145,7 @@ Future<void> showPlanOptionsSheet(
               enabled: hasRoutines,
               onTap: () {
                 Navigator.of(sheetCtx).pop();
-                _showPrintablePlanDialog(context, controller);
+                _printOrSavePlanPdf(context, controller);
               },
             ),
             optionCard(
@@ -130,7 +153,7 @@ Future<void> showPlanOptionsSheet(
               title: 'Import a plan file',
               onTap: () {
                 Navigator.of(sheetCtx).pop();
-                _showImportPlanDialog(context, controller);
+                _importPlanFileOrPaste(context, controller);
               },
             ),
             optionCard(
@@ -140,11 +163,7 @@ Future<void> showPlanOptionsSheet(
                   'A routine from a friend’s phone, the website or the poster by the squat rack.',
               onTap: () {
                 Navigator.of(sheetCtx).pop();
-                _showImportPlanDialog(
-                  context,
-                  controller,
-                  title: 'Paste Routine QR Payload',
-                );
+                _scanQrOrPastePlan(context, controller);
               },
             ),
             optionCard(
@@ -182,6 +201,15 @@ Future<void> showPlanOptionsSheet(
                 );
               },
             ),
+            optionCard(
+              icon: Icons.tune_rounded,
+              title: 'Weekly sets per muscle',
+              subtitle: 'Customize MEV–MRV target ranges for 13 muscles.',
+              onTap: () {
+                Navigator.of(sheetCtx).pop();
+                showWeeklyMuscleRangesSheet(context, controller: controller);
+              },
+            ),
           ],
         ),
       );
@@ -189,42 +217,152 @@ Future<void> showPlanOptionsSheet(
   );
 }
 
-Future<void> _showPrintablePlanDialog(
+Future<void> _printOrSavePlanPdf(
   BuildContext context,
   OpenGymController controller,
-) {
-  final buffer = StringBuffer();
-  for (final t in controller.templates) {
-    buffer.writeln('${t.name} (${t.entries.length} exercises)');
-    for (final e in t.entries) {
-      buffer.writeln(
-        '  • ${e.exerciseName}: ${e.prescriptionSummary(controller.preferences.weightUnit)}',
-      );
-    }
-    buffer.writeln();
-  }
-  return showDialog<void>(
-    context: context,
-    builder: (dialogCtx) => AlertDialog(
-      title: const Text('Training Plan Summary'),
-      content: SingleChildScrollView(
-        child: SelectableText(buffer.toString().trim()),
+) async {
+  final unit = controller.preferences.weightUnit;
+  final routines = controller.templates
+      .where((t) => t.entries.isNotEmpty)
+      .toList();
+  try {
+    final doc = pw.Document();
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        build: (pwCtx) => <pw.Widget>[
+          pw.Header(
+            level: 0,
+            child: pw.Text(
+              'OpenGym Training Plan',
+              style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+            ),
+          ),
+          pw.SizedBox(height: 8),
+          ...routines.expand(
+            (t) => <pw.Widget>[
+              pw.Container(
+                margin: const pw.EdgeInsets.only(top: 10, bottom: 4),
+                child: pw.Text(
+                  '${t.name} (${t.entries.length} exercises)',
+                  style: pw.TextStyle(
+                    fontSize: 15,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (t.description.trim().isNotEmpty)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 4),
+                  child: pw.Text(
+                    t.description.trim(),
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
+                ),
+              ...t.entries.map(
+                (e) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(left: 10, bottom: 2),
+                  child: pw.Text(
+                    '• ${e.exerciseName}: ${e.prescriptionSummary(unit)}',
+                    style: const pw.TextStyle(fontSize: 11),
+                  ),
+                ),
+              ),
+              pw.Divider(),
+            ],
+          ),
+        ],
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: buffer.toString()));
-            if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-          },
-          child: const Text('Copy text'),
+    );
+    await Printing.layoutPdf(
+      onLayout: (_) async => doc.save(),
+      name: 'opengym-plan.pdf',
+    );
+  } catch (e) {
+    if (context.mounted) {
+      showOpenGymUndoToast(context, message: 'PDF export failed: $e');
+    }
+  }
+}
+
+Future<void> _importPlanFileOrPaste(
+  BuildContext context,
+  OpenGymController controller,
+) async {
+  try {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: <String>['json'],
+    );
+    if (files.isNotEmpty) {
+      final path = files.first.path;
+      if (path != null && path.isNotEmpty) {
+        final raw = await File(path).readAsString();
+        if (!context.mounted) return;
+        await _importPlanFromRaw(context, controller, raw);
+        return;
+      }
+    }
+  } catch (_) {
+    // Fall back to paste dialog below.
+  }
+  if (!context.mounted) return;
+  await _showImportPlanDialog(context, controller);
+}
+
+Future<void> _scanQrOrPastePlan(
+  BuildContext context,
+  OpenGymController controller,
+) async {
+  final scanned = await showDialog<String>(
+    context: context,
+    builder: (dialogCtx) {
+      bool handled = false;
+      return AlertDialog(
+        title: const Text('Scan Routine QR Code'),
+        content: SizedBox(
+          width: 300,
+          height: 300,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: MobileScanner(
+              onDetect: (capture) {
+                if (handled) return;
+                for (final barcode in capture.barcodes) {
+                  final raw = barcode.rawValue;
+                  if (raw != null && raw.trim().isNotEmpty) {
+                    handled = true;
+                    Navigator.of(dialogCtx).pop(raw);
+                    break;
+                  }
+                }
+              },
+            ),
+          ),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(dialogCtx).pop(),
-          child: const Text('Close'),
-        ),
-      ],
-    ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.of(dialogCtx).pop('__paste__'),
+            child: const Text('Paste instead'),
+          ),
+        ],
+      );
+    },
   );
+  if (!context.mounted || scanned == null) return;
+  if (scanned == '__paste__') {
+    await _showImportPlanDialog(
+      context,
+      controller,
+      title: 'Paste Routine QR Payload',
+    );
+  } else {
+    await _importPlanFromRaw(context, controller, scanned);
+  }
 }
 
 Future<void> _showImportPlanDialog(
@@ -257,45 +395,85 @@ Future<void> _showImportPlanDialog(
       ],
     ),
   );
-  if (raw == null || raw.trim().isEmpty) return;
+  if (raw == null || raw.trim().isEmpty || !context.mounted) return;
+  await _importPlanFromRaw(context, controller, raw);
+}
 
+Future<void> _importPlanFromRaw(
+  BuildContext context,
+  OpenGymController controller,
+  String raw,
+) async {
   try {
-    final decoded = jsonDecode(raw.trim());
-    final rawList = decoded is Map && decoded['routines'] is List
-        ? decoded['routines'] as List<dynamic>
-        : (decoded is List ? decoded : <dynamic>[decoded]);
-    int imported = 0;
-    for (final item in rawList) {
-      if (item is Map) {
-        final parsed = WorkoutTemplate.fromJson(
-          Map<String, dynamic>.from(item),
-        );
-        final fresh = WorkoutTemplate.create(
-          name: parsed.name,
-          goal: parsed.goal,
-          split: parsed.split,
-          description: parsed.description,
-          iconKey: parsed.iconKey,
-          progressionPolicy: parsed.progressionPolicy,
-          routineType: parsed.routineType,
-          isDeload: parsed.isDeload,
-          entries: parsed.entries,
-        );
-        await controller.saveTemplate(fresh);
-        imported++;
-      }
-    }
+    final imported = await controller.importPlanJson(raw.trim());
     if (context.mounted) {
       showOpenGymUndoToast(
         context,
         message: 'Imported $imported routine${imported == 1 ? '' : 's'}.',
       );
     }
-  } catch (e) {
-    if (context.mounted) {
-      showOpenGymUndoToast(context, message: 'Import failed: $e');
+  } catch (_) {
+    try {
+      final decoded = jsonDecode(raw.trim());
+      final rawList = decoded is Map && decoded['routines'] is List
+          ? decoded['routines'] as List<dynamic>
+          : (decoded is List ? decoded : <dynamic>[decoded]);
+      int imported = 0;
+      for (final item in rawList) {
+        if (item is Map) {
+          final parsed = WorkoutTemplate.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+          final fresh = WorkoutTemplate.create(
+            name: parsed.name,
+            goal: parsed.goal,
+            split: parsed.split,
+            description: parsed.description,
+            iconKey: parsed.iconKey,
+            progressionPolicy: parsed.progressionPolicy,
+            routineType: parsed.routineType,
+            isDeload: parsed.isDeload,
+            entries: parsed.entries,
+          );
+          await controller.saveTemplate(fresh);
+          imported++;
+        }
+      }
+      if (context.mounted) {
+        showOpenGymUndoToast(
+          context,
+          message: 'Imported $imported routine${imported == 1 ? '' : 's'}.',
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        showOpenGymUndoToast(context, message: 'Import failed: $e');
+      }
     }
   }
+}
+
+String _formatWorkoutDate(String iso) {
+  final dt = DateTime.tryParse(iso)?.toLocal();
+  if (dt == null) return iso;
+  const months = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final month = months[(dt.month - 1).clamp(0, 11)];
+  final hh = dt.hour.toString().padLeft(2, '0');
+  final mm = dt.minute.toString().padLeft(2, '0');
+  return '$month ${dt.day}, ${dt.year} · $hh:$mm';
 }
 
 Future<void> _showRoutineFromPastWorkoutSheet(
@@ -325,7 +503,9 @@ Future<void> _showRoutineFromPastWorkoutSheet(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 title: Text(log.title),
-                subtitle: Text('${log.entries.length} exercises'),
+                subtitle: Text(
+                  '${_formatWorkoutDate(log.startedAt)} · ${log.entries.length} exercises',
+                ),
                 trailing: const Icon(Icons.add),
                 onTap: () async {
                   Navigator.of(sheetCtx).pop();
@@ -349,57 +529,249 @@ Future<void> showStarterPlanSheet(
   required OpenGymController controller,
 }) {
   final plans = ExerciseCatalog.starterPlans();
+  final gymPlans = plans.where((p) => !p.id.startsWith('away_')).toList();
+  final awayPlans = plans.where((p) => p.id.startsWith('away_')).toList();
+
+  Widget buildPlanTile(
+    BuildContext sheetCtx,
+    ({
+      String id,
+      String title,
+      String subtitle,
+      List<WorkoutTemplate> templates,
+      Map<int, List<String>> weeklySchedule,
+    })
+    plan,
+  ) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: RoutineGlyphBadge(
+          iconKey: plan.templates.firstOrNull?.iconKey ?? 'barbell',
+        ),
+        title: Text(plan.title),
+        subtitle: Text(plan.subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          Navigator.of(sheetCtx).pop();
+          await controller.loadStarterPlan(
+            plan.templates,
+            weekdayMap: plan.weeklySchedule,
+          );
+          if (context.mounted) {
+            showOpenGymUndoToast(context, message: 'Loaded "${plan.title}".');
+          }
+        },
+      ),
+    );
+  }
+
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (sheetCtx) {
       final theme = Theme.of(sheetCtx);
-      return ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        children: <Widget>[
-          Text(
-            'Load starter plan',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Adds balanced starter routines and schedules them for you.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...plans.map((plan) {
-            return Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const RoutineGlyphBadge(iconKey: 'barbell'),
-                title: Text(plan.title),
-                subtitle: Text(plan.subtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  Navigator.of(sheetCtx).pop();
-                  await controller.loadStarterPlan(
-                    plan.templates,
-                    weekdayMap: plan.weeklySchedule,
-                  );
-                  if (context.mounted) {
-                    showOpenGymUndoToast(
-                      context,
-                      message: 'Loaded "${plan.title}".',
-                    );
-                  }
-                },
+      return DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.78,
+        maxChildSize: 0.94,
+        builder: (_, scrollCtrl) => ListView(
+          controller: scrollCtrl,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: <Widget>[
+            Text(
+              'Load starter plan',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-            );
-          }),
-        ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Adds balanced starter routines and schedules them for you.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Gym & Home',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...gymPlans.map((p) => buildPlanTile(sheetCtx, p)),
+            const SizedBox(height: 12),
+            Text(
+              'Away from the gym',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...awayPlans.map((p) => buildPlanTile(sheetCtx, p)),
+          ],
+        ),
       );
     },
+  );
+}
+
+/// Opens the 13-muscle MEV–MRV weekly target range editor.
+Future<void> showWeeklyMuscleRangesSheet(
+  BuildContext context, {
+  required OpenGymController controller,
+}) {
+  final ranges = <String, List<int>>{
+    for (final entry in OpenGymPreferences.defaultWeeklyMuscleRanges.entries)
+      entry.key: List<int>.from(
+        controller.preferences.weeklyMuscleRanges[entry.key] ?? entry.value,
+      ),
+  };
+
+  String labelFor(String key) {
+    return key
+        .split('_')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheetCtx) => StatefulBuilder(
+      builder: (context, setSheetState) {
+        final theme = Theme.of(context);
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.85,
+          maxChildSize: 0.95,
+          builder: (_, scrollCtrl) => Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Weekly sets per muscle',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Minimum effective (MEV) to maximum recoverable (MRV) volume.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        setSheetState(() {
+                          for (final e
+                              in OpenGymPreferences
+                                  .defaultWeeklyMuscleRanges
+                                  .entries) {
+                            ranges[e.key] = List<int>.from(e.value);
+                          }
+                        });
+                      },
+                      child: const Text('Reset'),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  controller: scrollCtrl,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  children: ranges.entries.map((entry) {
+                    final mev = entry.value[0].clamp(0, 35);
+                    final mrv = entry.value[1].clamp(mev, 35);
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(
+                                  labelFor(entry.key),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  '$mev–$mrv sets',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            RangeSlider(
+                              min: 0,
+                              max: 35,
+                              divisions: 35,
+                              values: RangeValues(
+                                mev.toDouble(),
+                                mrv.toDouble(),
+                              ),
+                              labels: RangeLabels('$mev', '$mrv'),
+                              onChanged: (v) {
+                                setSheetState(() {
+                                  ranges[entry.key] = <int>[
+                                    v.start.round(),
+                                    v.end.round(),
+                                  ];
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () async {
+                      await controller.savePreferences(
+                        controller.preferences.copyWith(
+                          weeklyMuscleRanges: ranges,
+                        ),
+                      );
+                      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                    },
+                    child: const Text('Save ranges'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 
@@ -879,7 +1251,63 @@ Future<void> showExerciseConfigSheet(
     text: entry.defaultWeight > 0 ? entry.defaultWeight.toString() : '',
   );
   final noteCtrl = TextEditingController(text: entry.note ?? '');
-  final unit = controller.preferences.weightUnit;
+  final allExConfigs = Map<String, dynamic>.from(
+    (controller.preferences.liveWidgetConfig['exerciseConfigs'] as Map?) ??
+        const <String, dynamic>{},
+  );
+  final savedCfg = Map<String, dynamic>.from(
+    (allExConfigs[entry.exerciseId] as Map?) ?? const <String, dynamic>{},
+  );
+
+  bool isPlaying = true;
+  bool bodyweight = (savedCfg['bodyweight'] as bool?) ?? false;
+  bool perSide = (savedCfg['perSide'] as bool?) ?? false;
+  bool logWithBands = (savedCfg['logWithBands'] as bool?) ?? false;
+  bool pyramidSets = (savedCfg['pyramidSets'] as bool?) ?? false;
+  int setsToFailure = (savedCfg['setsToFailure'] as num?)?.toInt() ?? 0;
+  final tempoCtrl = TextEditingController(
+    text: (savedCfg['tempo'] as String?) ?? '',
+  );
+  int holdSeconds = (savedCfg['holdSeconds'] as num?)?.toInt() ?? 0;
+  String unit =
+      (savedCfg['weightUnit'] as String?) ?? controller.preferences.weightUnit;
+  bool plateLoading = (savedCfg['plateLoading'] as bool?) ?? true;
+  double stepKg =
+      current.autoProgressionKg ??
+      (savedCfg['stepKg'] as num?)?.toDouble() ??
+      2.5;
+  int restBeforeNext =
+      (savedCfg['restBeforeNext'] as num?)?.toInt() ??
+      controller.preferences.restBeforeNextExercise;
+  int restBetweenWarmups =
+      (savedCfg['restBetweenWarmups'] as num?)?.toInt() ??
+      controller.preferences.restBetweenWarmups;
+  int backoffSets = (savedCfg['backoffSets'] as num?)?.toInt() ?? 0;
+  final backups = List<String>.from(
+    (savedCfg['backups'] as List<dynamic>?)?.map((e) => e.toString()) ??
+        const <String>[],
+  );
+
+  String metricLabel(ExerciseMode m) => switch (m) {
+    ExerciseMode.time => 'Sec',
+    ExerciseMode.distance => 'Dist (m)',
+    ExerciseMode.cardio => 'Cardio (min)',
+    ExerciseMode.reps => 'Reps',
+  };
+
+  int metricValue(WorkoutTemplateEntry e) => switch (e.mode) {
+    ExerciseMode.time => e.targetDurationSeconds ?? 30,
+    ExerciseMode.distance => (e.targetDistanceMeters ?? 100).round(),
+    ExerciseMode.cardio => ((e.targetDurationSeconds ?? 1200) / 60).round(),
+    ExerciseMode.reps => e.targetReps,
+  };
+
+  int metricStep(ExerciseMode m) => switch (m) {
+    ExerciseMode.time => 5,
+    ExerciseMode.distance => 10,
+    ExerciseMode.cardio => 5,
+    ExerciseMode.reps => 1,
+  };
 
   return showModalBottomSheet<void>(
     context: context,
@@ -889,10 +1317,18 @@ Future<void> showExerciseConfigSheet(
     builder: (sheetCtx) => StatefulBuilder(
       builder: (context, setSheetState) {
         final theme = Theme.of(context);
+        final colorScheme = theme.colorScheme;
+        final ex = controller.exercises
+            .where((e) => e.id == current.exerciseId)
+            .firstOrNull;
+        final isFav = controller.preferences.favoriteExerciseIds.contains(
+          current.exerciseId,
+        );
+
         return DraggableScrollableSheet(
           expand: false,
-          initialChildSize: 0.8,
-          maxChildSize: 0.94,
+          initialChildSize: 0.88,
+          maxChildSize: 0.96,
           builder: (_, scrollCtrl) => ListView(
             controller: scrollCtrl,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -907,26 +1343,120 @@ Future<void> showExerciseConfigSheet(
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: isFav
+                        ? 'Remove from favourites'
+                        : 'Add to favourites',
+                    icon: Icon(
+                      isFav ? Icons.favorite : Icons.favorite_border,
+                      color: isFav ? colorScheme.error : null,
+                    ),
+                    onPressed: () async {
+                      await controller.toggleExerciseFavorite(
+                        current.exerciseId,
+                      );
+                      setSheetState(() {});
+                    },
+                  ),
                   FilledButton(
-                    onPressed: () {
+                    onPressed: () async {
                       final w =
                           double.tryParse(
                             weightCtrl.text.replaceAll(',', '.'),
                           ) ??
                           0;
+                      allExConfigs[current.exerciseId] = <String, dynamic>{
+                        'bodyweight': bodyweight,
+                        'perSide': perSide,
+                        'logWithBands': logWithBands,
+                        'pyramidSets': pyramidSets,
+                        'setsToFailure': setsToFailure,
+                        'tempo': tempoCtrl.text.trim(),
+                        'holdSeconds': holdSeconds,
+                        'weightUnit': unit,
+                        'plateLoading': plateLoading,
+                        'stepKg': stepKg,
+                        'restBeforeNext': restBeforeNext,
+                        'restBetweenWarmups': restBetweenWarmups,
+                        'backoffSets': backoffSets,
+                        'backups': backups,
+                      };
+                      final nextLive = Map<String, dynamic>.from(
+                        controller.preferences.liveWidgetConfig,
+                      )..['exerciseConfigs'] = allExConfigs;
+                      await controller.savePreferences(
+                        controller.preferences.copyWith(
+                          liveWidgetConfig: nextLive,
+                        ),
+                      );
                       onSave(
                         current.copyWith(
                           defaultWeight: w,
+                          autoProgressionKg: stepKg,
                           note: noteCtrl.text.trim(),
                           clearNote: noteCtrl.text.trim().isEmpty,
                         ),
                       );
-                      Navigator.of(sheetCtx).pop();
+                      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
                     },
                     child: const Text('Save'),
                   ),
                 ],
               ),
+              if (ex != null && !ex.isCustom) ...<Widget>[
+                const SizedBox(height: 8),
+                ExerciseAnimationView(
+                  exerciseId: ex.id,
+                  controller: controller,
+                  height: 160,
+                  isPlaying: isPlaying,
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () =>
+                        setSheetState(() => isPlaying = !isPlaying),
+                    icon: Icon(
+                      isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      isPlaying ? 'Pause animation' : 'Play animation',
+                    ),
+                  ),
+                ),
+              ],
+              if (ex != null && ex.muscleWeights.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: ex.muscleWeights.entries
+                      .where((m) => m.value > 0)
+                      .map(
+                        (m) => Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(
+                            '${m.key} ${(m.value * 100).round()}%',
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              if (ex != null && ex.description.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  ex.description,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Text('Logging mode', style: theme.textTheme.labelLarge),
               const SizedBox(height: 6),
@@ -1019,16 +1549,25 @@ Future<void> showExerciseConfigSheet(
                   const SizedBox(width: 8),
                   Expanded(
                     child: _ConfigCounter(
-                      label: current.mode == ExerciseMode.time ? 'Sec' : 'Reps',
-                      value: current.mode == ExerciseMode.time
-                          ? (current.targetDurationSeconds ?? 30)
-                          : current.targetReps,
-                      step: current.mode == ExerciseMode.time ? 5 : 1,
+                      label: metricLabel(current.mode),
+                      value: metricValue(current),
+                      step: metricStep(current.mode),
                       onChanged: (v) => setSheetState(() {
-                        if (current.mode == ExerciseMode.time) {
-                          current = current.copyWith(targetDurationSeconds: v);
-                        } else {
-                          current = current.copyWith(targetReps: v);
+                        switch (current.mode) {
+                          case ExerciseMode.time:
+                            current = current.copyWith(
+                              targetDurationSeconds: v,
+                            );
+                          case ExerciseMode.distance:
+                            current = current.copyWith(
+                              targetDistanceMeters: v.toDouble(),
+                            );
+                          case ExerciseMode.cardio:
+                            current = current.copyWith(
+                              targetDurationSeconds: v * 60,
+                            );
+                          case ExerciseMode.reps:
+                            current = current.copyWith(targetReps: v);
                         }
                       }),
                     ),
@@ -1048,6 +1587,288 @@ Future<void> showExerciseConfigSheet(
                 ],
               ),
               const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: current.warmupMode,
+                      decoration: const InputDecoration(
+                        labelText: 'Warm-ups',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem<String>(
+                          value: 'auto',
+                          child: Text('Auto ramp'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'none',
+                          child: Text('None'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'custom',
+                          child: Text('Custom'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          setSheetState(
+                            () => current = current.copyWith(warmupMode: v),
+                          );
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<SetType>(
+                      initialValue: current.intensifierType,
+                      decoration: const InputDecoration(
+                        labelText: 'Set type',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: const <DropdownMenuItem<SetType>>[
+                        DropdownMenuItem<SetType>(
+                          value: SetType.straight,
+                          child: Text('Straight'),
+                        ),
+                        DropdownMenuItem<SetType>(
+                          value: SetType.dropset,
+                          child: Text('Drop set'),
+                        ),
+                        DropdownMenuItem<SetType>(
+                          value: SetType.restpause,
+                          child: Text('Rest-pause'),
+                        ),
+                        DropdownMenuItem<SetType>(
+                          value: SetType.cluster,
+                          child: Text('Cluster'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          setSheetState(
+                            () =>
+                                current = current.copyWith(intensifierType: v),
+                          );
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _ConfigCounter(
+                      label: 'Rest before next (s)',
+                      value: restBeforeNext,
+                      min: 0,
+                      step: 15,
+                      onChanged: (v) => setSheetState(() => restBeforeNext = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ConfigCounter(
+                      label: 'Rest warm-ups (s)',
+                      value: restBetweenWarmups,
+                      min: 0,
+                      step: 15,
+                      onChanged: (v) =>
+                          setSheetState(() => restBetweenWarmups = v),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _ConfigCounter(
+                      label: 'Sets to failure',
+                      value: setsToFailure,
+                      min: 0,
+                      onChanged: (v) => setSheetState(() => setsToFailure = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ConfigCounter(
+                      label: 'Hold each rep (s)',
+                      value: holdSeconds,
+                      min: 0,
+                      onChanged: (v) => setSheetState(() => holdSeconds = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ConfigCounter(
+                      label: 'Back-off sets',
+                      value: backoffSets,
+                      min: 0,
+                      onChanged: (v) => setSheetState(() => backoffSets = v),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: tempoCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Tempo',
+                        hintText: 'e.g. 3-1-1-0',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<double>(
+                      initialValue:
+                          const <double>[1.25, 2.5, 5.0, 10.0].contains(stepKg)
+                          ? stepKg
+                          : 2.5,
+                      decoration: const InputDecoration(
+                        labelText: 'Step (kg)',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: const <double>[1.25, 2.5, 5.0, 10.0]
+                          .map(
+                            (v) => DropdownMenuItem<double>(
+                              value: v,
+                              child: Text('$v kg'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setSheetState(() => stepKg = v);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'Weight unit',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const <ButtonSegment<String>>[
+                      ButtonSegment<String>(value: 'kg', label: Text('kg')),
+                      ButtonSegment<String>(value: 'lb', label: Text('lb')),
+                    ],
+                    selected: <String>{unit},
+                    onSelectionChanged: (s) =>
+                        setSheetState(() => unit = s.first),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Text('Deload 1RM (%)', style: theme.textTheme.bodyMedium),
+                  Text(
+                    '${(current.deloadFactor * 100).round()}%',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              Slider(
+                min: 50,
+                max: 100,
+                divisions: 10,
+                value: (current.deloadFactor * 100).clamp(50, 100),
+                label: '${(current.deloadFactor * 100).round()}%',
+                onChanged: (v) => setSheetState(
+                  () => current = current.copyWith(deloadFactor: v / 100.0),
+                ),
+              ),
+              Card(
+                child: Column(
+                  children: <Widget>[
+                    SwitchListTile(
+                      dense: true,
+                      title: const Text('Bodyweight'),
+                      value: bodyweight,
+                      onChanged: (v) => setSheetState(() => bodyweight = v),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      dense: true,
+                      title: const Text('Per side'),
+                      value: perSide,
+                      onChanged: (v) => setSheetState(() => perSide = v),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      dense: true,
+                      title: const Text('Log with bands'),
+                      value: logWithBands,
+                      onChanged: (v) => setSheetState(() => logWithBands = v),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      dense: true,
+                      title: const Text('Pyramid sets'),
+                      value: pyramidSets,
+                      onChanged: (v) => setSheetState(() => pyramidSets = v),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      dense: true,
+                      title: const Text('Plate loading'),
+                      value: plateLoading,
+                      onChanged: (v) => setSheetState(() => plateLoading = v),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: colorScheme.outlineVariant),
+                ),
+                title: const Text('Backups'),
+                subtitle: Text(
+                  backups.isEmpty
+                      ? 'None — tap to add substitute exercises'
+                      : backups.join(', '),
+                ),
+                trailing: const Icon(Icons.add),
+                onTap: () async {
+                  final picked = await Navigator.of(context).push<Exercise>(
+                    MaterialPageRoute<Exercise>(
+                      builder: (_) => ExerciseLibraryScreen(
+                        controller: controller,
+                        isPicker: true,
+                      ),
+                    ),
+                  );
+                  if (picked != null && !backups.contains(picked.name)) {
+                    setSheetState(() => backups.add(picked.name));
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: noteCtrl,
                 decoration: const InputDecoration(
@@ -1056,11 +1877,36 @@ Future<void> showExerciseConfigSheet(
                 ),
                 maxLines: 2,
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final picked = await Navigator.of(context).push<Exercise>(
+                    MaterialPageRoute<Exercise>(
+                      builder: (_) => ExerciseLibraryScreen(
+                        controller: controller,
+                        isPicker: true,
+                      ),
+                    ),
+                  );
+                  if (picked != null) {
+                    setSheetState(() {
+                      current = current.copyWith(
+                        exerciseId: picked.id,
+                        exerciseName: picked.name,
+                        bodyPart: picked.bodyPart,
+                        equipment: picked.equipment,
+                      );
+                    });
+                  }
+                },
+                icon: const Icon(Icons.swap_horiz_rounded),
+                label: const Text('Replace exercise'),
+              ),
               if (onRemove != null) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
+                    foregroundColor: colorScheme.error,
                   ),
                   onPressed: () {
                     Navigator.of(sheetCtx).pop();

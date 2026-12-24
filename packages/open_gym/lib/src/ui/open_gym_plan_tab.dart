@@ -709,28 +709,117 @@ class _PlanTabState extends State<_PlanTab> {
                 ),
               ),
             ],
+            const SizedBox(height: 16),
+            Text('Also on fixed days', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Pin a routine to a specific weekday alongside your rotation.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: List<Widget>.generate(7, (i) {
+                  final weekday = i + 1;
+                  final dayRoutines = widget.controller.routinesForWeekday(
+                    weekday,
+                  );
+                  final isRest = dayRoutines.isEmpty;
+                  return Column(
+                    children: <Widget>[
+                      if (i > 0) const Divider(height: 1),
+                      ListTile(
+                        dense: true,
+                        leading: SizedBox(
+                          width: 30,
+                          child: Text(
+                            _weekdayShort[i],
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: weekday == DateTime.now().weekday
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          isRest
+                              ? 'Flexible (from loop)'
+                              : dayRoutines.map((r) => r.name).join(' + '),
+                          style: isRest
+                              ? theme.textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                )
+                              : null,
+                        ),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        onTap: () => showDayAssignSheet(
+                          context,
+                          controller: widget.controller,
+                          weekday: weekday,
+                          weekdayName: _weekdayNames[i],
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+              ),
+            ),
           ],
           if (templates.isNotEmpty) ...<Widget>[
             const SizedBox(height: 12),
             Card(
-              child: ListTile(
-                leading: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(8),
+              child: Column(
+                children: <Widget>[
+                  ListTile(
+                    leading: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        Icons.bar_chart_rounded,
+                        color: colorScheme.onSecondaryContainer,
+                        size: 20,
+                      ),
+                    ),
+                    title: const Text('Weekly muscle volume'),
+                    subtitle: const Text(
+                      'See planned vs. completed sets in Stats',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: widget.onOpenMuscleVolume,
                   ),
-                  child: Icon(
-                    Icons.bar_chart_rounded,
-                    color: colorScheme.onSecondaryContainer,
-                    size: 20,
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        Icons.tune_rounded,
+                        color: colorScheme.onPrimaryContainer,
+                        size: 20,
+                      ),
+                    ),
+                    title: const Text('Weekly sets per muscle'),
+                    subtitle: const Text(
+                      'Customize MEV–MRV target ranges for 13 muscles',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => showWeeklyMuscleRangesSheet(
+                      context,
+                      controller: widget.controller,
+                    ),
                   ),
-                ),
-                title: const Text('Weekly muscle volume'),
-                subtitle: const Text('See planned vs. completed sets in Stats'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: widget.onOpenMuscleVolume,
+                ],
               ),
             ),
           ],

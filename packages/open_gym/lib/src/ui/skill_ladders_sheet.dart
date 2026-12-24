@@ -10,7 +10,20 @@ Future<void> showSkillLaddersSheet(
   BuildContext context,
   OpenGymController controller,
 ) {
-  final customLadders = <_SkillLadder>[];
+  final customLadders = controller.preferences.customSkillLadders
+      .map(
+        (m) => _SkillLadder(
+          title: (m['title'] as String?) ?? 'Custom ladder',
+          bodyPart: (m['bodyPart'] as String?) ?? 'full body',
+          rungs:
+              (m['rungs'] as List<dynamic>?)
+                  ?.map((r) => r.toString())
+                  .toList() ??
+              const <String>[],
+        ),
+      )
+      .where((l) => l.rungs.isNotEmpty)
+      .toList();
 
   return showModalBottomSheet<void>(
     context: context,
@@ -245,6 +258,20 @@ Future<void> showSkillLaddersSheet(
                     );
                     if (created != null) {
                       setSheetState(() => customLadders.add(created));
+                      final serialized = customLadders
+                          .map(
+                            (l) => <String, dynamic>{
+                              'title': l.title,
+                              'bodyPart': l.bodyPart,
+                              'rungs': l.rungs,
+                            },
+                          )
+                          .toList();
+                      await controller.savePreferences(
+                        controller.preferences.copyWith(
+                          customSkillLadders: serialized,
+                        ),
+                      );
                     }
                   },
                   icon: const Icon(Icons.add),
@@ -309,7 +336,7 @@ const List<_SkillLadder> _ladders = <_SkillLadder>[
     ],
   ),
   _SkillLadder(
-    title: 'Squat ladder',
+    title: 'Single-leg squat ladder',
     bodyPart: 'upper legs',
     rungs: <String>[
       'Bodyweight Box Squat',
