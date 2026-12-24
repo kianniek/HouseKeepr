@@ -84,6 +84,38 @@ class ServerConnectionConfig with HealthRecordMetadata {
 
 /// Local user preferences for OpenGym.
 class OpenGymPreferences with HealthRecordMetadata {
+  static const Map<String, List<int>> defaultWeeklyMuscleRanges =
+      <String, List<int>>{
+        'chest': <int>[10, 20],
+        'back': <int>[10, 20],
+        'shoulders': <int>[8, 18],
+        'biceps': <int>[6, 14],
+        'triceps': <int>[6, 14],
+        'forearms': <int>[4, 10],
+        'quads': <int>[10, 20],
+        'hamstrings': <int>[8, 16],
+        'glutes': <int>[8, 16],
+        'calves': <int>[6, 14],
+        'abs': <int>[6, 16],
+        'traps': <int>[4, 12],
+        'lower_back': <int>[4, 10],
+      };
+
+  static const Map<String, bool> defaultModules = <String, bool>{
+    'warmup_sets': true,
+    'rest_timer': true,
+    'progression': true,
+    'personal_records': true,
+    'body_tracking': true,
+    'measurements': true,
+    'progress_photos': true,
+    'skill_ladders': true,
+    'plate_calculator': true,
+    'structural_balance': true,
+    'fatigue_recovery': true,
+    'health_connect': true,
+  };
+
   const OpenGymPreferences({
     this.id = 'default_preferences',
     this.usePounds = false,
@@ -91,7 +123,7 @@ class OpenGymPreferences with HealthRecordMetadata {
     this.defaultRestSeconds = 90,
     this.barWeightKg = 20.0,
     this.goalWeightKg,
-    this.trainingMode = 'rotation',
+    this.trainingMode = 'fixed_week',
     this.rotationIndex = 0,
     this.soundEnabled = true,
     this.hapticsEnabled = true,
@@ -100,9 +132,9 @@ class OpenGymPreferences with HealthRecordMetadata {
     this.flashScreen = false,
     this.keepScreenAwake = true,
     this.workoutLayout = 'cards',
-    this.effortMode = 'off',
+    this.effortMode = 'rir',
     this.swipeActionsEnabled = true,
-    this.exerciseAnimationSize = 'small',
+    this.exerciseAnimationSize = 'full',
     this.rotationSequence = const <String>[],
     this.rotationCompletedIndices = const <int>[],
     this.weeklySchedule = const <int, List<String>>{},
@@ -110,6 +142,42 @@ class OpenGymPreferences with HealthRecordMetadata {
     this.dayOverrides = const <String, String>{},
     this.folderOpenState = const <String, bool>{},
     this.favoriteExerciseIds = const <String>[],
+    this.weekStartsOn = 1,
+    this.countWarmupsInVolume = false,
+    this.countBodyweightInLifts = false,
+    this.restBetweenWarmups = 45,
+    this.restBeforeNextExercise = 90,
+    this.restPauseSeconds = 15,
+    this.rateWarmupsToo = false,
+    this.compareSetsWithLastTime = true,
+    this.recordTrophies = true,
+    this.cheerOnRecord = true,
+    this.howCloseToRecord = true,
+    this.collapseCompleted = false,
+    this.skipCompleted = false,
+    this.nextExerciseWhenRestEnds = false,
+    this.deloadWeeks = 6,
+    this.suggestDeload = true,
+    this.keepTimingAfterTarget = true,
+    this.timedHoldsAutoStart = false,
+    this.weightDecimals = 1,
+    this.speedUnit = 'km/h',
+    this.dailyWeighInValue,
+    this.aboutYouSex,
+    this.aboutYouBirthYear,
+    this.weeklyMuscleRanges = defaultWeeklyMuscleRanges,
+    this.equipmentProfiles = const <Map<String, dynamic>>[],
+    this.ownedPlates = const <double>[25, 20, 15, 10, 5, 2.5, 1.25],
+    this.ownedDumbbells = const <double>[],
+    this.barWeights = const <double>[20.0, 15.0, 10.0],
+    this.resistanceBands = const <String>[],
+    this.benchType = 'adjustable',
+    this.modules = defaultModules,
+    this.customSkillLadders = const <Map<String, dynamic>>[],
+    this.skillLadderRungs = const <String, int>{},
+    this.streakFreezes = const <String>[],
+    this.sickTravelWeeks = const <String>[],
+    this.liveWidgetConfig = const <String, dynamic>{},
     required this.updatedAt,
     this.isSynced = false,
   });
@@ -154,6 +222,43 @@ class OpenGymPreferences with HealthRecordMetadata {
     final rawFavEx =
         json['favoriteExerciseIds'] as List<dynamic>? ?? const <dynamic>[];
 
+    final rawMuscleRanges = json['weeklyMuscleRanges'] as Map?;
+    final parsedMuscleRanges = Map<String, List<int>>.from(
+      defaultWeeklyMuscleRanges.map(
+        (k, v) => MapEntry<String, List<int>>(k, List<int>.from(v)),
+      ),
+    );
+    if (rawMuscleRanges != null) {
+      for (final entry in rawMuscleRanges.entries) {
+        if (entry.value is List) {
+          final nums = (entry.value as List<dynamic>)
+              .whereType<num>()
+              .map((n) => n.toInt())
+              .toList();
+          if (nums.length >= 2) {
+            parsedMuscleRanges[entry.key.toString()] = <int>[nums[0], nums[1]];
+          }
+        }
+      }
+    }
+
+    final rawModules = json['modules'] as Map?;
+    final parsedModules = Map<String, bool>.from(defaultModules);
+    if (rawModules != null) {
+      for (final entry in rawModules.entries) {
+        if (entry.value is bool) {
+          parsedModules[entry.key.toString()] = entry.value as bool;
+        }
+      }
+    }
+
+    final rawRungs = json['skillLadderRungs'] as Map?;
+    final parsedRungs = <String, int>{
+      if (rawRungs != null)
+        for (final e in rawRungs.entries)
+          if (e.value is num) e.key.toString(): (e.value as num).toInt(),
+    };
+
     return OpenGymPreferences(
       id: (json['id'] as String?) ?? 'default_preferences',
       usePounds: (json['usePounds'] as bool?) ?? false,
@@ -161,7 +266,7 @@ class OpenGymPreferences with HealthRecordMetadata {
       defaultRestSeconds: (json['defaultRestSeconds'] as num?)?.toInt() ?? 90,
       barWeightKg: (json['barWeightKg'] as num?)?.toDouble() ?? 20.0,
       goalWeightKg: (json['goalWeightKg'] as num?)?.toDouble(),
-      trainingMode: (json['trainingMode'] as String?) ?? 'rotation',
+      trainingMode: (json['trainingMode'] as String?) ?? 'fixed_week',
       rotationIndex: (json['rotationIndex'] as num?)?.toInt() ?? 0,
       soundEnabled: (json['soundEnabled'] as bool?) ?? true,
       hapticsEnabled: (json['hapticsEnabled'] as bool?) ?? true,
@@ -170,10 +275,10 @@ class OpenGymPreferences with HealthRecordMetadata {
       flashScreen: (json['flashScreen'] as bool?) ?? false,
       keepScreenAwake: (json['keepScreenAwake'] as bool?) ?? true,
       workoutLayout: (json['workoutLayout'] as String?) ?? 'cards',
-      effortMode: (json['effortMode'] as String?) ?? 'off',
+      effortMode: (json['effortMode'] as String?) ?? 'rir',
       swipeActionsEnabled: (json['swipeActionsEnabled'] as bool?) ?? true,
       exerciseAnimationSize:
-          (json['exerciseAnimationSize'] as String?) ?? 'small',
+          (json['exerciseAnimationSize'] as String?) ?? 'full',
       rotationSequence: rawSeq.whereType<String>().toList(),
       rotationCompletedIndices: rawCompleted
           .whereType<num>()
@@ -184,6 +289,85 @@ class OpenGymPreferences with HealthRecordMetadata {
       dayOverrides: parsedOverrides,
       folderOpenState: parsedFolders,
       favoriteExerciseIds: rawFavEx.whereType<String>().toList(),
+      weekStartsOn: (json['weekStartsOn'] as num?)?.toInt() ?? 1,
+      countWarmupsInVolume: (json['countWarmupsInVolume'] as bool?) ?? false,
+      countBodyweightInLifts:
+          (json['countBodyweightInLifts'] as bool?) ?? false,
+      restBetweenWarmups: (json['restBetweenWarmups'] as num?)?.toInt() ?? 45,
+      restBeforeNextExercise:
+          (json['restBeforeNextExercise'] as num?)?.toInt() ?? 90,
+      restPauseSeconds: (json['restPauseSeconds'] as num?)?.toInt() ?? 15,
+      rateWarmupsToo: (json['rateWarmupsToo'] as bool?) ?? false,
+      compareSetsWithLastTime:
+          (json['compareSetsWithLastTime'] as bool?) ?? true,
+      recordTrophies: (json['recordTrophies'] as bool?) ?? true,
+      cheerOnRecord: (json['cheerOnRecord'] as bool?) ?? true,
+      howCloseToRecord: (json['howCloseToRecord'] as bool?) ?? true,
+      collapseCompleted: (json['collapseCompleted'] as bool?) ?? false,
+      skipCompleted: (json['skipCompleted'] as bool?) ?? false,
+      nextExerciseWhenRestEnds:
+          (json['nextExerciseWhenRestEnds'] as bool?) ?? false,
+      deloadWeeks: (json['deloadWeeks'] as num?)?.toInt() ?? 6,
+      suggestDeload: (json['suggestDeload'] as bool?) ?? true,
+      keepTimingAfterTarget: (json['keepTimingAfterTarget'] as bool?) ?? true,
+      timedHoldsAutoStart: (json['timedHoldsAutoStart'] as bool?) ?? false,
+      weightDecimals: (json['weightDecimals'] as num?)?.toInt() ?? 1,
+      speedUnit: (json['speedUnit'] as String?) ?? 'km/h',
+      dailyWeighInValue: (json['dailyWeighInValue'] as num?)?.toDouble(),
+      aboutYouSex: json['aboutYouSex'] as String?,
+      aboutYouBirthYear: (json['aboutYouBirthYear'] as num?)?.toInt(),
+      weeklyMuscleRanges: parsedMuscleRanges,
+      equipmentProfiles:
+          (json['equipmentProfiles'] as List<dynamic>?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          const <Map<String, dynamic>>[],
+      ownedPlates:
+          (json['ownedPlates'] as List<dynamic>?)
+              ?.whereType<num>()
+              .map((e) => e.toDouble())
+              .toList() ??
+          const <double>[25, 20, 15, 10, 5, 2.5, 1.25],
+      ownedDumbbells:
+          (json['ownedDumbbells'] as List<dynamic>?)
+              ?.whereType<num>()
+              .map((e) => e.toDouble())
+              .toList() ??
+          const <double>[],
+      barWeights:
+          (json['barWeights'] as List<dynamic>?)
+              ?.whereType<num>()
+              .map((e) => e.toDouble())
+              .toList() ??
+          const <double>[20.0, 15.0, 10.0],
+      resistanceBands:
+          (json['resistanceBands'] as List<dynamic>?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[],
+      benchType: (json['benchType'] as String?) ?? 'adjustable',
+      modules: parsedModules,
+      customSkillLadders:
+          (json['customSkillLadders'] as List<dynamic>?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          const <Map<String, dynamic>>[],
+      skillLadderRungs: parsedRungs,
+      streakFreezes:
+          (json['streakFreezes'] as List<dynamic>?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[],
+      sickTravelWeeks:
+          (json['sickTravelWeeks'] as List<dynamic>?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[],
+      liveWidgetConfig: json['liveWidgetConfig'] is Map
+          ? Map<String, dynamic>.from(json['liveWidgetConfig'] as Map)
+          : const <String, dynamic>{},
       updatedAt:
           (json['updatedAt'] as String?) ?? HealthRecordMetadata.nowUtcIso(),
       isSynced: (json['isSynced'] as bool?) ?? false,
@@ -216,6 +400,42 @@ class OpenGymPreferences with HealthRecordMetadata {
   final Map<String, String> dayOverrides;
   final Map<String, bool> folderOpenState;
   final List<String> favoriteExerciseIds;
+  final int weekStartsOn;
+  final bool countWarmupsInVolume;
+  final bool countBodyweightInLifts;
+  final int restBetweenWarmups;
+  final int restBeforeNextExercise;
+  final int restPauseSeconds;
+  final bool rateWarmupsToo;
+  final bool compareSetsWithLastTime;
+  final bool recordTrophies;
+  final bool cheerOnRecord;
+  final bool howCloseToRecord;
+  final bool collapseCompleted;
+  final bool skipCompleted;
+  final bool nextExerciseWhenRestEnds;
+  final int deloadWeeks;
+  final bool suggestDeload;
+  final bool keepTimingAfterTarget;
+  final bool timedHoldsAutoStart;
+  final int weightDecimals;
+  final String speedUnit;
+  final double? dailyWeighInValue;
+  final String? aboutYouSex;
+  final int? aboutYouBirthYear;
+  final Map<String, List<int>> weeklyMuscleRanges;
+  final List<Map<String, dynamic>> equipmentProfiles;
+  final List<double> ownedPlates;
+  final List<double> ownedDumbbells;
+  final List<double> barWeights;
+  final List<String> resistanceBands;
+  final String benchType;
+  final Map<String, bool> modules;
+  final List<Map<String, dynamic>> customSkillLadders;
+  final Map<String, int> skillLadderRungs;
+  final List<String> streakFreezes;
+  final List<String> sickTravelWeeks;
+  final Map<String, dynamic> liveWidgetConfig;
   @override
   final String updatedAt;
   @override
@@ -248,6 +468,42 @@ class OpenGymPreferences with HealthRecordMetadata {
     Map<String, String>? dayOverrides,
     Map<String, bool>? folderOpenState,
     List<String>? favoriteExerciseIds,
+    int? weekStartsOn,
+    bool? countWarmupsInVolume,
+    bool? countBodyweightInLifts,
+    int? restBetweenWarmups,
+    int? restBeforeNextExercise,
+    int? restPauseSeconds,
+    bool? rateWarmupsToo,
+    bool? compareSetsWithLastTime,
+    bool? recordTrophies,
+    bool? cheerOnRecord,
+    bool? howCloseToRecord,
+    bool? collapseCompleted,
+    bool? skipCompleted,
+    bool? nextExerciseWhenRestEnds,
+    int? deloadWeeks,
+    bool? suggestDeload,
+    bool? keepTimingAfterTarget,
+    bool? timedHoldsAutoStart,
+    int? weightDecimals,
+    String? speedUnit,
+    double? dailyWeighInValue,
+    String? aboutYouSex,
+    int? aboutYouBirthYear,
+    Map<String, List<int>>? weeklyMuscleRanges,
+    List<Map<String, dynamic>>? equipmentProfiles,
+    List<double>? ownedPlates,
+    List<double>? ownedDumbbells,
+    List<double>? barWeights,
+    List<String>? resistanceBands,
+    String? benchType,
+    Map<String, bool>? modules,
+    List<Map<String, dynamic>>? customSkillLadders,
+    Map<String, int>? skillLadderRungs,
+    List<String>? streakFreezes,
+    List<String>? sickTravelWeeks,
+    Map<String, dynamic>? liveWidgetConfig,
   }) {
     return OpenGymPreferences(
       id: id,
@@ -278,6 +534,47 @@ class OpenGymPreferences with HealthRecordMetadata {
       dayOverrides: dayOverrides ?? this.dayOverrides,
       folderOpenState: folderOpenState ?? this.folderOpenState,
       favoriteExerciseIds: favoriteExerciseIds ?? this.favoriteExerciseIds,
+      weekStartsOn: weekStartsOn ?? this.weekStartsOn,
+      countWarmupsInVolume: countWarmupsInVolume ?? this.countWarmupsInVolume,
+      countBodyweightInLifts:
+          countBodyweightInLifts ?? this.countBodyweightInLifts,
+      restBetweenWarmups: restBetweenWarmups ?? this.restBetweenWarmups,
+      restBeforeNextExercise:
+          restBeforeNextExercise ?? this.restBeforeNextExercise,
+      restPauseSeconds: restPauseSeconds ?? this.restPauseSeconds,
+      rateWarmupsToo: rateWarmupsToo ?? this.rateWarmupsToo,
+      compareSetsWithLastTime:
+          compareSetsWithLastTime ?? this.compareSetsWithLastTime,
+      recordTrophies: recordTrophies ?? this.recordTrophies,
+      cheerOnRecord: cheerOnRecord ?? this.cheerOnRecord,
+      howCloseToRecord: howCloseToRecord ?? this.howCloseToRecord,
+      collapseCompleted: collapseCompleted ?? this.collapseCompleted,
+      skipCompleted: skipCompleted ?? this.skipCompleted,
+      nextExerciseWhenRestEnds:
+          nextExerciseWhenRestEnds ?? this.nextExerciseWhenRestEnds,
+      deloadWeeks: deloadWeeks ?? this.deloadWeeks,
+      suggestDeload: suggestDeload ?? this.suggestDeload,
+      keepTimingAfterTarget:
+          keepTimingAfterTarget ?? this.keepTimingAfterTarget,
+      timedHoldsAutoStart: timedHoldsAutoStart ?? this.timedHoldsAutoStart,
+      weightDecimals: weightDecimals ?? this.weightDecimals,
+      speedUnit: speedUnit ?? this.speedUnit,
+      dailyWeighInValue: dailyWeighInValue ?? this.dailyWeighInValue,
+      aboutYouSex: aboutYouSex ?? this.aboutYouSex,
+      aboutYouBirthYear: aboutYouBirthYear ?? this.aboutYouBirthYear,
+      weeklyMuscleRanges: weeklyMuscleRanges ?? this.weeklyMuscleRanges,
+      equipmentProfiles: equipmentProfiles ?? this.equipmentProfiles,
+      ownedPlates: ownedPlates ?? this.ownedPlates,
+      ownedDumbbells: ownedDumbbells ?? this.ownedDumbbells,
+      barWeights: barWeights ?? this.barWeights,
+      resistanceBands: resistanceBands ?? this.resistanceBands,
+      benchType: benchType ?? this.benchType,
+      modules: modules ?? this.modules,
+      customSkillLadders: customSkillLadders ?? this.customSkillLadders,
+      skillLadderRungs: skillLadderRungs ?? this.skillLadderRungs,
+      streakFreezes: streakFreezes ?? this.streakFreezes,
+      sickTravelWeeks: sickTravelWeeks ?? this.sickTravelWeeks,
+      liveWidgetConfig: liveWidgetConfig ?? this.liveWidgetConfig,
       updatedAt: HealthRecordMetadata.nowUtcIso(),
       isSynced: false,
     );
@@ -317,5 +614,41 @@ class OpenGymPreferences with HealthRecordMetadata {
     if (folderOpenState.isNotEmpty) 'folderOpenState': folderOpenState,
     if (favoriteExerciseIds.isNotEmpty)
       'favoriteExerciseIds': favoriteExerciseIds,
+    'weekStartsOn': weekStartsOn,
+    'countWarmupsInVolume': countWarmupsInVolume,
+    'countBodyweightInLifts': countBodyweightInLifts,
+    'restBetweenWarmups': restBetweenWarmups,
+    'restBeforeNextExercise': restBeforeNextExercise,
+    'restPauseSeconds': restPauseSeconds,
+    'rateWarmupsToo': rateWarmupsToo,
+    'compareSetsWithLastTime': compareSetsWithLastTime,
+    'recordTrophies': recordTrophies,
+    'cheerOnRecord': cheerOnRecord,
+    'howCloseToRecord': howCloseToRecord,
+    'collapseCompleted': collapseCompleted,
+    'skipCompleted': skipCompleted,
+    'nextExerciseWhenRestEnds': nextExerciseWhenRestEnds,
+    'deloadWeeks': deloadWeeks,
+    'suggestDeload': suggestDeload,
+    'keepTimingAfterTarget': keepTimingAfterTarget,
+    'timedHoldsAutoStart': timedHoldsAutoStart,
+    'weightDecimals': weightDecimals,
+    'speedUnit': speedUnit,
+    if (dailyWeighInValue != null) 'dailyWeighInValue': dailyWeighInValue,
+    if (aboutYouSex != null) 'aboutYouSex': aboutYouSex,
+    if (aboutYouBirthYear != null) 'aboutYouBirthYear': aboutYouBirthYear,
+    'weeklyMuscleRanges': weeklyMuscleRanges,
+    if (equipmentProfiles.isNotEmpty) 'equipmentProfiles': equipmentProfiles,
+    'ownedPlates': ownedPlates,
+    if (ownedDumbbells.isNotEmpty) 'ownedDumbbells': ownedDumbbells,
+    'barWeights': barWeights,
+    if (resistanceBands.isNotEmpty) 'resistanceBands': resistanceBands,
+    'benchType': benchType,
+    'modules': modules,
+    if (customSkillLadders.isNotEmpty) 'customSkillLadders': customSkillLadders,
+    if (skillLadderRungs.isNotEmpty) 'skillLadderRungs': skillLadderRungs,
+    if (streakFreezes.isNotEmpty) 'streakFreezes': streakFreezes,
+    if (sickTravelWeeks.isNotEmpty) 'sickTravelWeeks': sickTravelWeeks,
+    if (liveWidgetConfig.isNotEmpty) 'liveWidgetConfig': liveWidgetConfig,
   };
 }

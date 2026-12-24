@@ -109,12 +109,21 @@ class PersonalRecordService {
   static const double _eps = 1e-6;
 
   /// Builds a baseline for [exerciseId] from [history].
+  ///
+  /// When [beforeStartedAt] is provided, only workouts strictly before that
+  /// timestamp (`startedAt < beforeStartedAt`) are included, enabling accurate
+  /// PR detection for backfilled or edited workouts.
   ExerciseRecordBaseline baselineFor(
     String exerciseId,
     List<WorkoutLog> history, {
     String? exerciseName,
     String formula = 'epley',
+    String? beforeStartedAt,
+    String? excludeWorkoutId,
   }) {
+    final cutoff = beforeStartedAt != null
+        ? DateTime.tryParse(beforeStartedAt)?.toUtc()
+        : null;
     double bestWeight = 0;
     double bestE1RM = 0;
     double bestVolume = 0;
@@ -123,17 +132,23 @@ class PersonalRecordService {
     final points = <({double weight, int reps})>[];
 
     for (final log in history) {
+      if (excludeWorkoutId != null && log.id == excludeWorkoutId) continue;
+      if (cutoff != null) {
+        final logDt = DateTime.tryParse(log.startedAt)?.toUtc();
+        if (logDt == null || !logDt.isBefore(cutoff)) continue;
+      }
       for (final entry in log.entries) {
         if (entry.exerciseId != exerciseId) continue;
         resolvedName = entry.exerciseName;
         for (final set in entry.sets) {
-          if (!set.isCompleted || set.isWarmup || set.reps <= 0) continue;
+          final effectiveReps = set.totalReps;
+          if (!set.isCompleted || set.isWarmup || effectiveReps <= 0) continue;
           hasHistory = true;
-          points.add((weight: set.weight, reps: set.reps));
+          points.add((weight: set.weight, reps: effectiveReps));
           if (set.weight > bestWeight) bestWeight = set.weight;
           final e1rm = OneRmEstimator.estimate(
             set.weight,
-            set.reps,
+            effectiveReps,
             formula: formula,
           );
           if (e1rm != null && e1rm > bestE1RM) bestE1RM = e1rm;
@@ -170,10 +185,11 @@ class PersonalRecordService {
     ExerciseRecordBaseline baseline, {
     String formula = 'epley',
   }) {
+    final effectiveReps = set.totalReps;
     if (!baseline.hasHistory || !set.isCompleted || set.isWarmup) {
       return const <RecordKind>[];
     }
-    if (set.reps <= 0) return const <RecordKind>[];
+    if (effectiveReps <= 0) return const <RecordKind>[];
 
     final kinds = <RecordKind>[];
     if (set.weight > 0 &&
@@ -182,10 +198,14 @@ class PersonalRecordService {
       kinds.add(RecordKind.weight);
     }
     final recReps = repsRecordAt(baseline, set.weight);
-    if (recReps != null && set.reps > recReps) {
+    if (recReps != null && effectiveReps > recReps) {
       kinds.add(RecordKind.reps);
     }
-    final est = OneRmEstimator.estimate(set.weight, set.reps, formula: formula);
+    final est = OneRmEstimator.estimate(
+      set.weight,
+      effectiveReps,
+      formula: formula,
+    );
     if (est != null &&
         baseline.bestE1RM > 0 &&
         est > baseline.bestE1RM + _eps) {

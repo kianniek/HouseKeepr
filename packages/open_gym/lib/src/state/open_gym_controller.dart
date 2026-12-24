@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:health_keepr/health_keepr.dart';
+import 'package:http/http.dart' as http;
 
 import '../audio/open_gym_sound_service.dart';
 import '../data/exercise_media_service.dart';
@@ -915,6 +916,13 @@ class OpenGymController extends ChangeNotifier {
     bool? isFailure,
     double? rpe,
     int? rir,
+    String? notes,
+    String? tempo,
+    String? colourTag,
+    bool clearColourTag = false,
+    String? note,
+    int? restOverrideSeconds,
+    bool clearRestOverride = false,
   }) {
     final current = _activeWorkout;
     if (current == null ||
@@ -937,6 +945,13 @@ class OpenGymController extends ChangeNotifier {
       isFailure: isFailure,
       rpe: rpe,
       rir: rir,
+      notes: notes,
+      tempo: tempo,
+      colourTag: colourTag,
+      clearColourTag: clearColourTag,
+      note: note,
+      restOverrideSeconds: restOverrideSeconds,
+      clearRestOverride: clearRestOverride,
     );
     updatedSets[setIndex] = updatedSet;
 
@@ -945,21 +960,21 @@ class OpenGymController extends ChangeNotifier {
         reps != null ||
         durationSeconds != null ||
         distanceMeters != null;
-    if (hasMetricEdit && !updatedSet.isWarmup) {
-      final hasCompletedSubsequent = updatedSets
-          .skip(setIndex + 1)
-          .any((s) => s.isCompleted);
-      if (!hasCompletedSubsequent) {
+    if (hasMetricEdit) {
+      bool isTargetEmpty(ExerciseSet target) => switch (entry.mode) {
+        ExerciseMode.reps => target.weight == 0,
+        ExerciseMode.time ||
+        ExerciseMode.cardio => (target.durationSeconds ?? 0) == 0,
+        ExerciseMode.distance => (target.distanceMeters ?? 0) == 0,
+      };
+
+      if (updatedSet.isWarmup) {
+        // Warm-up edits cascade down subsequent warm-up rows only,
+        // without crossing into work sets.
         for (var j = setIndex + 1; j < updatedSets.length; j++) {
           final target = updatedSets[j];
-          if (target.isWarmup) continue;
-          final isTargetEmpty = switch (entry.mode) {
-            ExerciseMode.reps => target.weight == 0,
-            ExerciseMode.time ||
-            ExerciseMode.cardio => (target.durationSeconds ?? 0) == 0,
-            ExerciseMode.distance => (target.distanceMeters ?? 0) == 0,
-          };
-          if (!isTargetEmpty) continue;
+          if (!target.isWarmup) break;
+          if (target.isCompleted || !isTargetEmpty(target)) continue;
           updatedSets[j] = target.copyWith(
             weight: weight != null ? updatedSet.weight : null,
             reps: reps != null ? updatedSet.reps : null,
@@ -970,6 +985,26 @@ class OpenGymController extends ChangeNotifier {
                 ? updatedSet.distanceMeters
                 : null,
           );
+        }
+      } else {
+        final hasCompletedSubsequent = updatedSets
+            .skip(setIndex + 1)
+            .any((s) => s.isCompleted);
+        if (!hasCompletedSubsequent) {
+          for (var j = setIndex + 1; j < updatedSets.length; j++) {
+            final target = updatedSets[j];
+            if (target.isWarmup || !isTargetEmpty(target)) continue;
+            updatedSets[j] = target.copyWith(
+              weight: weight != null ? updatedSet.weight : null,
+              reps: reps != null ? updatedSet.reps : null,
+              durationSeconds: durationSeconds != null
+                  ? updatedSet.durationSeconds
+                  : null,
+              distanceMeters: distanceMeters != null
+                  ? updatedSet.distanceMeters
+                  : null,
+            );
+          }
         }
       }
     }
@@ -1123,8 +1158,13 @@ class OpenGymController extends ChangeNotifier {
       }
     }
 
-    if (startRestTimer && entry.restSeconds > 0) {
-      startRest(entry.restSeconds);
+    final effectiveRest =
+        updatedSet.restOverrideSeconds ??
+        (updatedSet.isWarmup && _preferences.restBetweenWarmups > 0
+            ? _preferences.restBetweenWarmups
+            : entry.restSeconds);
+    if (startRestTimer && effectiveRest > 0) {
+      startRest(effectiveRest);
     } else {
       _persistActiveSession();
       _syncLiveNotification();
@@ -2032,6 +2072,174 @@ class OpenGymController extends ChangeNotifier {
     return count;
   }
 
+  Future<String> exportCsv() => _syncService.exportCsv();
+
+  Future<({int workoutsImported, int setsImported, String detectedFormat})>
+  importCsv(String rawCsv, {String? formatHint}) async {
+    final result = await _syncService.importCsv(rawCsv, formatHint: formatHint);
+    await _reloadAllFromStore();
+    notifyListeners();
+    return result;
+  }
+
+  Future<({int workoutsImported, int setsImported})> importFromHevyApi({
+    required String apiKey,
+    http.Client? httpClient,
+    int maxPages = 20,
+  }) async {
+    final result = await _syncService.importFromHevyApi(
+      apiKey: apiKey,
+      httpClient: httpClient,
+      maxPages: maxPages,
+    );
+    await _reloadAllFromStore();
+    notifyListeners();
+    return result;
+  }
+
+  Future<String> exportPlanJson({List<String>? templateIds}) =>
+      _syncService.exportPlanJson(templateIds: templateIds);
+
+  Future<int> importPlanJson(String rawJson) async {
+    final count = await _syncService.importPlanJson(rawJson);
+    await _reloadAllFromStore();
+    notifyListeners();
+    return count;
+  }
+
+  /// Logs a backfilled past workout directly into history (sorted newest first).
+  Future<void> logPastWorkout(WorkoutLog log) async {
+    await _repository.saveWorkout(log);
+    _history = _repositorySortWorkouts(<WorkoutLog>[
+      ..._history.where((w) => w.id != log.id),
+      log,
+    ]);
+    notifyListeners();
+  }
+
+  /// Updates an existing saved workout in history and persists it.
+  Future<void> updateSavedWorkout(WorkoutLog log) async {
+    await _repository.saveWorkout(log);
+    _history = _repositorySortWorkouts(<WorkoutLog>[
+      ..._history.where((w) => w.id != log.id),
+      log,
+    ]);
+    notifyListeners();
+  }
+
+  List<WorkoutLog> _repositorySortWorkouts(List<WorkoutLog> logs) {
+    final sorted = List<WorkoutLog>.from(logs)
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    return sorted;
+  }
+
+  /// Parses free-form typed workout text (e.g. `"Bench Press 3x8 @ 80kg"`)
+  /// into a [WorkoutLog] ready to save or start.
+  WorkoutLog parseTypedWorkout(
+    String text, {
+    String title = 'Quick Workout',
+    DateTime? startedAt,
+  }) {
+    final ts = (startedAt ?? DateTime.now()).toUtc().toIso8601String();
+    final lines = text
+        .split(RegExp(r'\r?\n'))
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty);
+
+    final entries = <WorkoutEntry>[];
+    final pattern = RegExp(
+      r'^(.+?)\s+(\d+)\s*[x×]\s*(\d+)(?:\s*[@at]+\s*(\d+(?:\.\d+)?)\s*(?:kg|lbs?|lb)?)?$',
+      caseSensitive: false,
+    );
+
+    for (final line in lines) {
+      final m = pattern.firstMatch(line);
+      if (m != null) {
+        final rawName = m.group(1)!.trim();
+        final setsCount = int.tryParse(m.group(2)!) ?? 3;
+        final reps = int.tryParse(m.group(3)!) ?? 8;
+        final weight = double.tryParse(m.group(4) ?? '') ?? 0;
+        final matched = _exercises
+            .where((e) => e.name.toLowerCase() == rawName.toLowerCase())
+            .firstOrNull;
+        final exId =
+            matched?.id ??
+            'typed_${rawName.toLowerCase().replaceAll(' ', '_')}';
+        final exName = matched?.name ?? rawName;
+        entries.add(
+          WorkoutEntry(
+            exerciseId: exId,
+            exerciseName: exName,
+            bodyPart: matched?.bodyPart ?? 'full body',
+            equipment: matched?.equipment ?? 'other',
+            sets: List<ExerciseSet>.generate(
+              setsCount.clamp(1, 20),
+              (_) => ExerciseSet.create(
+                weight: weight,
+                reps: reps,
+                isCompleted: true,
+              ),
+            ),
+          ),
+        );
+      } else {
+        final matched = _exercises
+            .where((e) => e.name.toLowerCase() == line.toLowerCase())
+            .firstOrNull;
+        entries.add(
+          WorkoutEntry(
+            exerciseId:
+                matched?.id ??
+                'typed_${line.toLowerCase().replaceAll(' ', '_')}',
+            exerciseName: matched?.name ?? line,
+            bodyPart: matched?.bodyPart ?? 'full body',
+            equipment: matched?.equipment ?? 'other',
+            sets: <ExerciseSet>[
+              ExerciseSet.create(reps: 10, isCompleted: true),
+            ],
+          ),
+        );
+      }
+    }
+
+    return WorkoutLog(
+      id: HealthRecordMetadata.generateId(),
+      title: title,
+      startedAt: ts,
+      finishedAt: ts,
+      entries: entries,
+      updatedAt: ts,
+    );
+  }
+
+  /// Deletes all workout logs while preserving templates, exercises, and settings.
+  Future<void> deleteWorkoutsOnly() async {
+    _workoutTimer?.cancel();
+    _restTimer?.cancel();
+    _activeWorkout = null;
+    _elapsedSeconds = 0;
+    _restRemainingSeconds = 0;
+    _restTotalSeconds = 0;
+    _sessionPrs.clear();
+    await _repository.clearWorkouts();
+    _history = <WorkoutLog>[];
+    notifyListeners();
+  }
+
+  /// Resets all OpenGym data and reloads starter defaults.
+  Future<void> resetEverything() async {
+    _workoutTimer?.cancel();
+    _restTimer?.cancel();
+    _activeWorkout = null;
+    _elapsedSeconds = 0;
+    _restRemainingSeconds = 0;
+    _restTotalSeconds = 0;
+    _sessionPrs.clear();
+    await _repository.clearAllData();
+    await _reloadAllFromStore();
+    notifyListeners();
+  }
+
   Future<List<WorkoutTemplate>> fetchCommunityRoutines() async {
     final config = _serverConnection;
     if (config == null || !config.isConnected) {
@@ -2092,10 +2300,41 @@ class OpenGymController extends ChangeNotifier {
       _history.fold<double>(0, (sum, log) => sum + log.totalVolume);
 
   ({int currentWeeks, int longestWeeks}) get weeklyStreak =>
-      _analyticsService.weeklyStreak(_history);
+      _analyticsService.weeklyStreak(
+        _history,
+        weekStartsOn: _preferences.weekStartsOn,
+        streakFreezes: _preferences.streakFreezes,
+        sickTravelWeeks: _preferences.sickTravelWeeks,
+      );
 
   Map<String, int> get weeklySetsByBodyPart =>
-      _analyticsService.weeklySetsByBodyPart(_history);
+      _analyticsService.weeklySetsByBodyPart(
+        _history,
+        weekStartsOn: _preferences.weekStartsOn,
+        countWarmups: _preferences.countWarmupsInVolume,
+      );
+
+  Map<String, double> get weeklyMuscleCredit =>
+      _analyticsService.weeklyMuscleCredit(
+        _history,
+        exercises: _exercises,
+        weekStartsOn: _preferences.weekStartsOn,
+        countWarmups: _preferences.countWarmupsInVolume,
+      );
+
+  Map<String, MuscleFatigueStatus> get muscleFatigueAndReadiness =>
+      _analyticsService.muscleFatigueAndReadiness(
+        _history,
+        exercises: _exercises,
+      );
+
+  List<StructuralBalanceItem> structuralBalance(
+    StructuralBalanceSystem system,
+  ) => _analyticsService.calculateStructuralBalance(
+    _history,
+    system: system,
+    oneRmFormula: _preferences.oneRmFormula,
+  );
 
   // ── Android Health Connect ───────────────────────────────────────────────
 
