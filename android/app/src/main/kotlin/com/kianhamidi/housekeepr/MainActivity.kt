@@ -442,6 +442,27 @@ class MainActivity : FlutterFragmentActivity() {
             FoodOcrBridge.onMethodCall(call, result)
         }
 
+        // Headless Wear OS Data Layer Sync Channel
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            WearDataLayerBridge.METHOD_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            WearDataLayerBridge.onMethodCall(this, call, result)
+        }
+
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            WearDataLayerBridge.EVENT_CHANNEL
+        ).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                WearDataLayerBridge.setEventSink(events)
+            }
+
+            override fun onCancel(arguments: Any?) {
+                WearDataLayerBridge.setEventSink(null)
+            }
+        })
+
         activeFlutterEngine = flutterEngine
         if (flutterEngine.renderer.isDisplayingFlutterUi) {
             isFlutterUiReady = true
@@ -476,6 +497,7 @@ class MainActivity : FlutterFragmentActivity() {
         shareIntentsChannel?.setMethodCallHandler(null)
         shareIntentsChannel = null
         OpenGymLiveWorkoutBridge.setEventSink(null)
+        WearDataLayerBridge.setEventSink(null)
         val deferredManager = FlutterInjector.instance()
             .deferredComponentManager() as? FeatureDeliveryDeferredComponentManager
         deferredManager?.setActivity(null)

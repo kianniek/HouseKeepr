@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HouseKeepr</string>
+    <string name="tile_shopping_label">Shopping List</string>
+    <string name="tile_opengym_label">OpenGym</string>
+    <string name="tile_coffee_label">Coffee Picker</string>
+    <string name="tile_food_label">Food Tracker</string>
+    <string name="complication_shopping_label">Shopping Remaining</string>
+    <string name="complication_opengym_label">OpenGym Workout</string>
+    <string name="complication_coffee_label">Coffee Brew Timer</string>
+    <string name="complication_food_label">Daily Calories</string>
+</resources>

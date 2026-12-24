@@ -62,12 +62,14 @@ object OpenGymLiveWorkoutBridge {
                 val state = OpenGymLiveWorkoutState.fromMap(args)
                 val generation = OpenGymLiveWorkoutStateStore.saveState(context, state)
                 OpenGymLiveWorkoutService.startOrUpdate(context, state, generation)
+                WearDataLayerBridge.pushOpenGymActiveState(context, state)
                 result.success(true)
             }
             "stopLiveWorkout" -> {
                 OpenGymLiveWorkoutStateStore.clearState(context)
                 OpenGymLiveWorkoutStateStore.clearPendingActions(context)
                 OpenGymLiveWorkoutService.stop(context)
+                WearDataLayerBridge.pushOpenGymActiveState(context, null)
                 result.success(true)
             }
             "consumePendingActions" -> {

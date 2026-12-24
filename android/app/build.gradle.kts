@@ -89,4 +89,5 @@ dependencies {
     implementation("com.google.android.play:feature-delivery:2.1.0")
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
 }

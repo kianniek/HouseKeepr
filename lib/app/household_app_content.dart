@@ -15,6 +15,7 @@ import '../repositories/grocery_repository.dart';
 import '../repositories/local_medication_repository.dart';
 import '../services/app_action_handler.dart';
 import '../services/firestore_sync_service.dart';
+import '../services/wear_sync_service.dart';
 import '../services/widget_service.dart';
 import 'app_keys.dart';
 
@@ -63,7 +64,16 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
           WidgetService.instance.updateWidgetImmediate(state.items);
         }
       });
+      WearSyncService.instance.scheduleShoppingSnapshot(state.items);
     });
+
+    // Headless Wear OS Data Layer sync (Android-only, Web-safe, fail-silent).
+    unawaited(
+      WearSyncService.instance.init(
+        shoppingCubit: shoppingCubit,
+        householdId: widget.householdId,
+      ),
+    );
 
     // Set up widget action channel
     widgetActionChannel = const MethodChannel('housekeepr/widget_actions');
@@ -125,6 +135,12 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
       unawaited(AppActionHandler().checkWidgetConfigContext(context));
     }
     unawaited(_syncHealthConnect());
+    unawaited(_syncWearOnResume());
+  }
+
+  Future<void> _syncWearOnResume() async {
+    await WearSyncService.instance.processPendingMutations();
+    await WearSyncService.instance.pushAllSnapshots();
   }
 
   Future<void> _syncPillWidgetOnResume() async {
@@ -157,6 +173,7 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
   void dispose() {
     _shoppingWidgetDebounce?.cancel();
     _healthConnectSyncTimer?.cancel();
+    unawaited(WearSyncService.instance.dispose());
     WidgetsBinding.instance.removeObserver(this);
     shoppingWidgetSub?.cancel();
     widget.syncService.stop();
