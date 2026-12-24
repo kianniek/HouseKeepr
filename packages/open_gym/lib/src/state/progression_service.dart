@@ -31,6 +31,8 @@ class ExercisePrescription {
     this.lastSessionSummary,
     this.lastSessionDate,
     this.lastSessionTimestamp,
+    this.nextLadderRung,
+    this.nextVariation,
   });
 
   final double weight;
@@ -43,6 +45,8 @@ class ExercisePrescription {
   final String? lastSessionSummary;
   final String? lastSessionDate;
   final String? lastSessionTimestamp;
+  final int? nextLadderRung;
+  final String? nextVariation;
 }
 
 /// Post-workout progression comparison row shown on the Workout Complete summary.
@@ -167,6 +171,10 @@ class ProgressionService {
     bool routineIsDeload = false,
     String unit = 'kg',
     String oneRmFormula = 'epley',
+    int bodyweightRepCeiling = 20,
+    bool perSide = false,
+    int ladderRung = 0,
+    List<String> ladderVariations = const <String>[],
   }) {
     final activePolicyKey = routineIsDeload
         ? 'off'
@@ -174,6 +182,7 @@ class ProgressionService {
     final info = policyInfo(activePolicyKey);
     final inc =
         entry.autoProgressionKg ?? defaultIncrement(unit, entry.equipment);
+    final repStep = perSide ? 2 : 1;
 
     if (routineIsDeload) {
       return ExercisePrescription(
@@ -230,7 +239,7 @@ class ProgressionService {
 
     final latest = sessions.first;
     final lastSummary = latest.workSets
-        .map((s) => '${_fmtWeight(s.weight)}×${s.reps}')
+        .map((s) => '${_fmtWeight(s.weight)}×${s.totalReps}')
         .join(', ');
     final lastDate = _relativeDateLabel(latest.log.startedAt);
 
@@ -242,25 +251,35 @@ class ProgressionService {
     final graded = latest.workSets.take(plannedSets).toList();
     final lowReps = graded.isEmpty
         ? 0
-        : graded.map((s) => s.reps).reduce(math.min);
+        : graded.map((s) => s.totalReps).reduce(math.min);
     final isClean =
         graded.length >= plannedSets &&
-        graded.every((s) => s.reps >= entry.targetReps);
+        graded.every((s) => s.totalReps >= entry.targetReps);
 
     // Count consecutive misses at the top of history.
     int stalls = 0;
     for (final s in sessions) {
       final g = s.workSets.take(plannedSets).toList();
       final clean =
-          g.length >= plannedSets && g.every((r) => r.reps >= entry.targetReps);
+          g.length >= plannedSets &&
+          g.every((r) => r.totalReps >= entry.targetReps);
       if (clean) break;
       stalls++;
     }
 
     switch (activePolicyKey) {
       case 'greyskull':
-        final amrapReps = graded.isNotEmpty ? graded.last.reps : 0;
-        if (isClean && topWeight > 0) {
+        final amrapReps = graded.isNotEmpty ? graded.last.totalReps : 0;
+        final straightClean =
+            plannedSets <= 1 ||
+            graded
+                .take(plannedSets - 1)
+                .every((s) => s.totalReps >= entry.targetReps);
+        final greyskullClean =
+            graded.length >= plannedSets &&
+            straightClean &&
+            amrapReps >= entry.targetReps;
+        if (greyskullClean && topWeight > 0) {
           final doubled = amrapReps >= entry.targetReps * 2;
           final delta = doubled ? inc * 2 : inc;
           return ExercisePrescription(
@@ -272,7 +291,7 @@ class ProgressionService {
             policyTitle: info.title,
             insightReason: doubled
                 ? 'Doubled the final AMRAP target, so +${_fmtWeight(delta)} $unit.'
-                : 'Hit every target rep last time, so +${_fmtWeight(delta)} $unit.',
+                : 'Beat the final AMRAP target last time, so +${_fmtWeight(delta)} $unit.',
             lastSessionSummary: lastSummary,
             lastSessionDate: lastDate,
             lastSessionTimestamp: latest.log.startedAt,
@@ -288,7 +307,7 @@ class ProgressionService {
             policyKey: activePolicyKey,
             policyTitle: info.title,
             insightReason:
-                'Missed target on Greyskull LP, so −10% reset to ${_fmtWeight(deloaded)} $unit.',
+                'Missed AMRAP target on Greyskull LP, so −10% reset to ${_fmtWeight(deloaded)} $unit.',
             lastSessionSummary: lastSummary,
             lastSessionDate: lastDate,
             lastSessionTimestamp: latest.log.startedAt,
@@ -297,7 +316,6 @@ class ProgressionService {
         break;
 
       case 'double':
-      case 'steady':
         final minReps =
             (entry.targetRepsMin ?? math.max(1, entry.targetReps - 4)).clamp(
               1,
@@ -320,9 +338,55 @@ class ProgressionService {
             lastSessionTimestamp: latest.log.startedAt,
           );
         }
-        final nextReps = activePolicyKey == 'steady'
-            ? (lowReps + 1).clamp(minReps, entry.targetReps)
-            : (lowReps + 1).clamp(minReps, entry.targetReps);
+        final nextDoubleReps = (lowReps + repStep).clamp(
+          minReps,
+          entry.targetReps,
+        );
+        return ExercisePrescription(
+          weight: topWeight,
+          reps: nextDoubleReps,
+          sets: plannedSets,
+          restSeconds: entry.restSeconds,
+          policyKey: activePolicyKey,
+          policyTitle: info.title,
+          insightReason:
+              'Same ${_fmtWeight(topWeight)} $unit, aim for $nextDoubleReps reps.',
+          lastSessionSummary: lastSummary,
+          lastSessionDate: lastDate,
+          lastSessionTimestamp: latest.log.startedAt,
+        );
+
+      case 'steady':
+        final minReps =
+            (entry.targetRepsMin ?? math.max(1, entry.targetReps - 4)).clamp(
+              1,
+              entry.targetReps,
+            );
+        if (isClean) {
+          final nextW = topWeight > 0 ? snapToStep(topWeight + inc, inc) : 0.0;
+          return ExercisePrescription(
+            weight: nextW,
+            reps: minReps,
+            sets: plannedSets,
+            restSeconds: entry.restSeconds,
+            policyKey: activePolicyKey,
+            policyTitle: info.title,
+            insightReason: nextW > topWeight
+                ? 'Steadily topped out $minReps–${entry.targetReps} reps, so +${_fmtWeight(inc)} $unit at $minReps reps.'
+                : 'Hit all ${entry.targetReps} reps—keep climbing.',
+            lastSessionSummary: lastSummary,
+            lastSessionDate: lastDate,
+            lastSessionTimestamp: latest.log.startedAt,
+          );
+        }
+        final highReps = graded.isEmpty
+            ? minReps
+            : graded.map((s) => s.totalReps).reduce(math.max);
+        final allMatched = graded.length >= plannedSets && lowReps >= highReps;
+        final nextReps = (allMatched ? highReps + repStep : highReps).clamp(
+          minReps,
+          entry.targetReps,
+        );
         return ExercisePrescription(
           weight: topWeight,
           reps: nextReps,
@@ -331,7 +395,7 @@ class ProgressionService {
           policyKey: activePolicyKey,
           policyTitle: info.title,
           insightReason:
-              'Same ${_fmtWeight(topWeight)} $unit, aim for $nextReps reps.',
+              'Same ${_fmtWeight(topWeight)} $unit, aim for $nextReps reps across all sets.',
           lastSessionSummary: lastSummary,
           lastSessionDate: lastDate,
           lastSessionTimestamp: latest.log.startedAt,
@@ -352,7 +416,7 @@ class ProgressionService {
             latest.workSets.length >= lastSetCount &&
             latest.workSets
                 .take(lastSetCount)
-                .every((s) => s.reps >= entry.targetReps);
+                .every((s) => s.totalReps >= entry.targetReps);
         if (cleanAtLastSets) {
           if (lastSetCount < maxSets) {
             return ExercisePrescription(
@@ -386,7 +450,7 @@ class ProgressionService {
         }
         return ExercisePrescription(
           weight: topWeight,
-          reps: (lowReps + 1).clamp(minReps, entry.targetReps),
+          reps: (lowReps + repStep).clamp(minReps, entry.targetReps),
           sets: lastSetCount,
           restSeconds: entry.restSeconds,
           policyKey: activePolicyKey,
@@ -496,6 +560,10 @@ class ProgressionService {
               entry.targetReps,
             );
         if (isClean) {
+          final nextRung = ladderRung + 1;
+          final nextVar = (nextRung >= 0 && nextRung < ladderVariations.length)
+              ? ladderVariations[nextRung]
+              : null;
           return ExercisePrescription(
             weight: topWeight,
             reps: minReps,
@@ -503,40 +571,86 @@ class ProgressionService {
             restSeconds: entry.restSeconds,
             policyKey: activePolicyKey,
             policyTitle: info.title,
-            insightReason:
-                'Owned every set at ${entry.targetReps} reps—ready for the next ladder rung!',
+            insightReason: nextVar != null
+                ? 'Owned every set at ${entry.targetReps} reps—advance to rung ${nextRung + 1}: $nextVar.'
+                : 'Owned every set at ${entry.targetReps} reps—ready for ladder rung ${nextRung + 1}!',
             lastSessionSummary: lastSummary,
             lastSessionDate: lastDate,
             lastSessionTimestamp: latest.log.startedAt,
+            nextLadderRung: nextRung,
+            nextVariation: nextVar,
           );
         }
         return ExercisePrescription(
           weight: topWeight,
-          reps: (lowReps + 1).clamp(minReps, entry.targetReps),
+          reps: (lowReps + repStep).clamp(minReps, entry.targetReps),
           sets: plannedSets,
           restSeconds: entry.restSeconds,
           policyKey: activePolicyKey,
           policyTitle: info.title,
           insightReason:
-              'Aim for ${(lowReps + 1).clamp(minReps, entry.targetReps)} reps.',
+              'Aim for ${(lowReps + repStep).clamp(minReps, entry.targetReps)} reps.',
           lastSessionSummary: lastSummary,
           lastSessionDate: lastDate,
           lastSessionTimestamp: latest.log.startedAt,
+          nextLadderRung: ladderRung,
         );
 
       case 'linear':
       default:
         if (isClean) {
           if (topWeight <= 0) {
-            final nextReps = entry.targetReps + 1;
+            if (entry.targetReps < bodyweightRepCeiling) {
+              final nextReps = math.min(
+                bodyweightRepCeiling,
+                entry.targetReps + repStep,
+              );
+              return ExercisePrescription(
+                weight: 0,
+                reps: nextReps,
+                sets: plannedSets,
+                restSeconds: entry.restSeconds,
+                policyKey: 'linear',
+                policyTitle: info.title,
+                insightReason:
+                    'Hit every target rep last time, so +$repStep rep${repStep > 1 ? 's' : ''}.',
+                lastSessionSummary: lastSummary,
+                lastSessionDate: lastDate,
+                lastSessionTimestamp: latest.log.startedAt,
+              );
+            }
+            final maxSets = (entry.targetSetsMax ?? (plannedSets + 2)).clamp(
+              plannedSets,
+              10,
+            );
+            final currentSets = latest.workSets.length.clamp(
+              plannedSets,
+              maxSets,
+            );
+            if (currentSets < maxSets) {
+              return ExercisePrescription(
+                weight: 0,
+                reps: entry.targetReps,
+                sets: currentSets + 1,
+                restSeconds: entry.restSeconds,
+                policyKey: 'linear',
+                policyTitle: info.title,
+                insightReason:
+                    'Hit $bodyweightRepCeiling+ rep ceiling—adding set ${currentSets + 1}.',
+                lastSessionSummary: lastSummary,
+                lastSessionDate: lastDate,
+                lastSessionTimestamp: latest.log.startedAt,
+              );
+            }
             return ExercisePrescription(
-              weight: 0,
-              reps: nextReps,
-              sets: plannedSets,
+              weight: inc,
+              reps: entry.targetReps,
+              sets: currentSets,
               restSeconds: entry.restSeconds,
               policyKey: 'linear',
               policyTitle: info.title,
-              insightReason: 'Hit every target rep last time, so +1 rep.',
+              insightReason:
+                  'At bodyweight rep ceiling ($bodyweightRepCeiling)—add +${_fmtWeight(inc)} $unit or progress to a harder variation.',
               lastSessionSummary: lastSummary,
               lastSessionDate: lastDate,
               lastSessionTimestamp: latest.log.startedAt,
@@ -619,7 +733,10 @@ class ProgressionService {
         0,
         (m, s) => s.weight > m ? s.weight : m,
       );
-      final todayTopR = work.fold<int>(0, (m, s) => s.reps > m ? s.reps : m);
+      final todayTopR = work.fold<int>(
+        0,
+        (m, s) => s.totalReps > m ? s.totalReps : m,
+      );
       final todaySummary =
           '${_fmtWeight(todayTopW)} $unit · ${work.length} × $todayTopR';
 
@@ -637,7 +754,10 @@ class ProgressionService {
           0,
           (m, s) => s.weight > m ? s.weight : m,
         );
-        final pr = prevWork.fold<int>(0, (m, s) => s.reps > m ? s.reps : m);
+        final pr = prevWork.fold<int>(
+          0,
+          (m, s) => s.totalReps > m ? s.totalReps : m,
+        );
         lastSummary = '${_fmtWeight(pw)} $unit · ${prevWork.length} × $pr';
         break;
       }

@@ -139,9 +139,17 @@ void main() {
         entries: const <WorkoutTemplateEntry>[],
       );
       await repo.saveTemplate(push);
+      await repo.savePreferences(
+        OpenGymPreferences(
+          trainingMode: 'rotation',
+          rotationSequence: <String>[push.id],
+          updatedAt: HealthRecordMetadata.nowUtcIso(),
+        ),
+      );
       await repo.saveTemplate(pull);
       await repo.savePreferences(
         OpenGymPreferences(
+          trainingMode: 'rotation',
           rotationSequence: <String>[push.id, pull.id],
           updatedAt: HealthRecordMetadata.nowUtcIso(),
         ),
@@ -200,6 +208,13 @@ void main() {
         entries: const <WorkoutTemplateEntry>[],
       );
       await repo.saveTemplate(push);
+      await repo.savePreferences(
+        OpenGymPreferences(
+          trainingMode: 'rotation',
+          rotationSequence: <String>[push.id],
+          updatedAt: HealthRecordMetadata.nowUtcIso(),
+        ),
+      );
 
       final controller = OpenGymController(store: store);
       await tester.runAsync(() => controller.initialize());

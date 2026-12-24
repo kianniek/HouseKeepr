@@ -26,11 +26,11 @@ class SetDrop {
 
 /// A short-rest mini-set burst inside a rest-pause or cluster set.
 class SetCluster {
-  const SetCluster({required this.reps, this.restSeconds = 20});
+  const SetCluster({required this.reps, this.restSeconds = 15});
 
   factory SetCluster.fromJson(Map<String, dynamic> json) => SetCluster(
     reps: (json['reps'] as num?)?.toInt() ?? 0,
-    restSeconds: (json['restSeconds'] as num?)?.toInt() ?? 20,
+    restSeconds: (json['restSeconds'] as num?)?.toInt() ?? 15,
   );
 
   final int reps;
@@ -61,6 +61,10 @@ class ExerciseSet with HealthRecordMetadata {
     this.rpe,
     this.rir,
     this.notes,
+    this.tempo,
+    this.colourTag,
+    this.note,
+    this.restOverrideSeconds,
     required this.updatedAt,
     this.isSynced = false,
   });
@@ -81,6 +85,10 @@ class ExerciseSet with HealthRecordMetadata {
     double? rpe,
     int? rir,
     String? notes,
+    String? tempo,
+    String? colourTag,
+    String? note,
+    int? restOverrideSeconds,
   }) {
     return ExerciseSet(
       id: HealthRecordMetadata.generateId(),
@@ -99,6 +107,10 @@ class ExerciseSet with HealthRecordMetadata {
       rpe: rpe,
       rir: rir,
       notes: notes,
+      tempo: tempo,
+      colourTag: colourTag,
+      note: note,
+      restOverrideSeconds: restOverrideSeconds,
       updatedAt: HealthRecordMetadata.nowUtcIso(),
       isSynced: false,
     );
@@ -139,6 +151,10 @@ class ExerciseSet with HealthRecordMetadata {
       rpe: (json['rpe'] as num?)?.toDouble(),
       rir: (json['rir'] as num?)?.toInt(),
       notes: json['notes'] as String?,
+      tempo: json['tempo'] as String?,
+      colourTag: json['colourTag'] as String?,
+      note: json['note'] as String?,
+      restOverrideSeconds: (json['restOverrideSeconds'] as num?)?.toInt(),
       updatedAt:
           (json['updatedAt'] as String?) ?? HealthRecordMetadata.nowUtcIso(),
       isSynced: (json['isSynced'] as bool?) ?? false,
@@ -162,16 +178,28 @@ class ExerciseSet with HealthRecordMetadata {
   final double? rpe;
   final int? rir;
   final String? notes;
+  final String? tempo;
+  final String? colourTag;
+  final String? note;
+  final int? restOverrideSeconds;
   @override
   final String updatedAt;
   @override
   final bool isSynced;
 
-  /// Volume for this set (`weight * reps` + drop-set extra volume).
+  /// Total reps including rest-pause / cluster burst reps.
+  int get totalReps {
+    if (clusters.isNotEmpty) {
+      return reps + clusters.fold<int>(0, (sum, c) => sum + c.reps);
+    }
+    return reps;
+  }
+
+  /// Volume for this set (`weight * totalReps` + drop-set extra volume).
   /// Warm-up sets contribute 0 volume.
   double get volume {
     if (isWarmup) return 0;
-    final base = weight * reps;
+    final base = weight * totalReps;
     if (setType == SetType.dropset && drops.isNotEmpty) {
       final extra = drops.fold<double>(
         0,
@@ -184,9 +212,12 @@ class ExerciseSet with HealthRecordMetadata {
 
   /// Estimates 1-rep max using the Epley formula (capped at 12 reps).
   double? estimated1RM() {
-    if (isWarmup || weight <= 0 || reps <= 0 || reps > 12) return null;
-    if (reps == 1) return weight;
-    return weight * (1 + reps / 30.0);
+    final effectiveReps = totalReps;
+    if (isWarmup || weight <= 0 || effectiveReps <= 0 || effectiveReps > 12) {
+      return null;
+    }
+    if (effectiveReps == 1) return weight;
+    return weight * (1 + effectiveReps / 30.0);
   }
 
   ExerciseSet copyWith({
@@ -205,6 +236,12 @@ class ExerciseSet with HealthRecordMetadata {
     double? rpe,
     int? rir,
     String? notes,
+    String? tempo,
+    String? colourTag,
+    bool clearColourTag = false,
+    String? note,
+    int? restOverrideSeconds,
+    bool clearRestOverride = false,
   }) {
     return ExerciseSet(
       id: id,
@@ -223,6 +260,12 @@ class ExerciseSet with HealthRecordMetadata {
       rpe: rpe ?? this.rpe,
       rir: rir ?? this.rir,
       notes: notes ?? this.notes,
+      tempo: tempo ?? this.tempo,
+      colourTag: clearColourTag ? null : (colourTag ?? this.colourTag),
+      note: note ?? this.note,
+      restOverrideSeconds: clearRestOverride
+          ? null
+          : (restOverrideSeconds ?? this.restOverrideSeconds),
       updatedAt: HealthRecordMetadata.nowUtcIso(),
       isSynced: false,
     );
@@ -246,5 +289,9 @@ class ExerciseSet with HealthRecordMetadata {
     if (rpe != null) 'rpe': rpe,
     if (rir != null) 'rir': rir,
     if (notes != null) 'notes': notes,
+    if (tempo != null) 'tempo': tempo,
+    if (colourTag != null) 'colourTag': colourTag,
+    if (note != null) 'note': note,
+    if (restOverrideSeconds != null) 'restOverrideSeconds': restOverrideSeconds,
   };
 }

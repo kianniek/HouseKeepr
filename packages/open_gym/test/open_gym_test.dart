@@ -625,6 +625,13 @@ void main() {
       'Inline exercise animation expands/minimizes/pauses and exercise menu opens',
       (tester) async {
         final memoryStore = _MemoryHealthDataStore();
+        await OpenGymRepository(memoryStore).savePreferences(
+          OpenGymPreferences(
+            trainingMode: 'rotation',
+            exerciseAnimationSize: 'small',
+            updatedAt: HealthRecordMetadata.nowUtcIso(),
+          ),
+        );
         await tester.pumpWidget(
           MaterialApp(home: OpenGymRoot(store: memoryStore)),
         );

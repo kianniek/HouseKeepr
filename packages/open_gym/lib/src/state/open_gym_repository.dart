@@ -288,4 +288,43 @@ class OpenGymRepository {
     _activeSessionCollection,
     ActiveWorkoutSnapshot.recordId,
   );
+
+  /// Deletes all saved workout logs and clears any active session.
+  Future<void> clearWorkouts() async {
+    final raw = await _store.readCollection(moduleId, _workoutsCollection);
+    for (final item in raw) {
+      final id = item['id'] as String?;
+      if (id != null && id.isNotEmpty) {
+        await _store.deleteRecord(moduleId, _workoutsCollection, id);
+      }
+    }
+    await clearActiveSession();
+  }
+
+  /// Deletes all OpenGym collections (workouts, templates, custom exercises,
+  /// weigh-ins, measurements, programmes, photos, settings, active session).
+  Future<void> clearAllData() async {
+    const collections = <String>[
+      _workoutsCollection,
+      _templatesCollection,
+      _exercisesCollection,
+      _weighInsCollection,
+      _measurementsCollection,
+      _programmesCollection,
+      _progressPhotosCollection,
+      _externalWorkoutsCollection,
+      _dailyHealthMetricsCollection,
+      _settingsCollection,
+      _activeSessionCollection,
+    ];
+    for (final col in collections) {
+      final raw = await _store.readCollection(moduleId, col);
+      for (final item in raw) {
+        final id = item['id'] as String?;
+        if (id != null && id.isNotEmpty) {
+          await _store.deleteRecord(moduleId, col, id);
+        }
+      }
+    }
+  }
 }
