@@ -2,6 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/exercise.dart';
 import '../models/workout_template.dart';
@@ -33,6 +37,7 @@ class RoutineBuilderScreen extends StatefulWidget {
 class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
   late WorkoutTemplate _template;
   late TextEditingController _nameCtrl;
+  late TextEditingController _noteCtrl;
   bool _hasPersisted = false;
 
   @override
@@ -51,11 +56,13 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
       _hasPersisted = false;
     }
     _nameCtrl = TextEditingController(text: _template.name);
+    _noteCtrl = TextEditingController(text: _template.description);
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -346,7 +353,10 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                                     'name + body part, and a photo or video if you like',
                                   ),
                                   trailing: const Icon(Icons.add),
-                                  onTap: () => _createCustomFromSheet(sheetCtx),
+                                  onTap: () => _createCustomFromSheet(
+                                    sheetCtx,
+                                    initialQuery: query,
+                                  ),
                                 ),
                               );
                             }
@@ -384,78 +394,179 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
     );
   }
 
-  Future<void> _createCustomFromSheet(BuildContext sheetCtx) async {
-    final nameCtrl = TextEditingController();
+  Future<void> _createCustomFromSheet(
+    BuildContext sheetCtx, {
+    String initialQuery = '',
+  }) async {
+    final nameCtrl = TextEditingController(text: initialQuery.trim());
+    final aliasCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    final linkCtrl = TextEditingController();
+    final aliases = <String>[];
     String bodyPart = 'chest';
     String equipment = 'barbell';
+    bool needsOwnKit = false;
+
+    const allBodyParts = <String>[
+      'chest',
+      'back',
+      'upper legs',
+      'lower legs',
+      'shoulders',
+      'upper arms',
+      'lower arms',
+      'waist',
+      'neck',
+      'cardio',
+      'full body',
+    ];
+    const allEquipments = <String>[
+      'barbell',
+      'dumbbell',
+      'body weight',
+      'cable',
+      'machine',
+      'kettlebell',
+      'band',
+      'ez barbell',
+      'smith machine',
+      'other',
+    ];
 
     final created = await showDialog<Exercise>(
       context: sheetCtx,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('New Custom Exercise'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Exercise Name',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.words,
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: bodyPart,
-                decoration: const InputDecoration(labelText: 'Body Part'),
-                items:
-                    const <String>[
-                          'chest',
-                          'back',
-                          'upper legs',
-                          'lower legs',
-                          'shoulders',
-                          'upper arms',
-                          'waist',
-                          'full body',
-                        ]
+          content: SizedBox(
+            width: 380,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Exercise Name',
+                      border: OutlineInputBorder(),
+                    ),
+                    textCapitalization: TextCapitalization.words,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: TextField(
+                          controller: aliasCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Add another name',
+                            hintText: 'Optional alias',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filledTonal(
+                        icon: const Icon(Icons.add),
+                        onPressed: () {
+                          final a = aliasCtrl.text.trim();
+                          if (a.isNotEmpty && !aliases.contains(a)) {
+                            setDialogState(() {
+                              aliases.add(a);
+                              aliasCtrl.clear();
+                            });
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  if (aliases.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: aliases
+                          .map(
+                            (a) => InputChip(
+                              label: Text(a),
+                              onDeleted: () =>
+                                  setDialogState(() => aliases.remove(a)),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'Body part',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: allBodyParts
                         .map(
-                          (b) => DropdownMenuItem<String>(
-                            value: b,
-                            child: Text(b),
+                          (b) => ChoiceChip(
+                            label: Text(b),
+                            selected: bodyPart == b,
+                            onSelected: (_) =>
+                                setDialogState(() => bodyPart = b),
                           ),
                         )
                         .toList(),
-                onChanged: (v) {
-                  if (v != null) setDialogState(() => bodyPart = v);
-                },
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: equipment,
-                decoration: const InputDecoration(labelText: 'Equipment'),
-                items:
-                    const <String>[
-                          'barbell',
-                          'dumbbell',
-                          'body weight',
-                          'cable',
-                          'machine',
-                          'kettlebell',
-                        ]
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Equipment',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: allEquipments
                         .map(
-                          (eq) => DropdownMenuItem<String>(
-                            value: eq,
-                            child: Text(eq),
+                          (eq) => ChoiceChip(
+                            label: Text(eq),
+                            selected: equipment == eq,
+                            onSelected: (_) =>
+                                setDialogState(() => equipment = eq),
                           ),
                         )
                         .toList(),
-                onChanged: (v) {
-                  if (v != null) setDialogState(() => equipment = v);
-                },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Needs your own kit'),
+                    value: needsOwnKit,
+                    onChanged: (v) => setDialogState(() => needsOwnKit = v),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Description',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: linkCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Video or guide link',
+                      hintText: 'https://...',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
           actions: <Widget>[
             TextButton(
@@ -466,12 +577,26 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
               onPressed: () {
                 final n = nameCtrl.text.trim();
                 if (n.isEmpty) return;
+                final pendingAlias = aliasCtrl.text.trim();
+                final allAliases = <String>[
+                  ...aliases,
+                  if (pendingAlias.isNotEmpty) pendingAlias,
+                ];
+                final instructions = <String>[
+                  if (allAliases.isNotEmpty)
+                    'Aliases: ${allAliases.join(', ')}',
+                  if (needsOwnKit) 'Needs your own kit',
+                  if (linkCtrl.text.trim().isNotEmpty)
+                    'Guide: ${linkCtrl.text.trim()}',
+                ];
                 Navigator.of(dialogCtx).pop(
                   Exercise.create(
                     name: n,
                     bodyPart: bodyPart,
                     equipment: equipment,
                     target: bodyPart,
+                    description: descCtrl.text.trim(),
+                    instructions: instructions,
                   ),
                 );
               },
@@ -533,7 +658,165 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
     setState(() {
       _template = copy;
       _nameCtrl.text = copy.name;
+      _noteCtrl.text = copy.description;
     });
+  }
+
+  Future<void> _showShareWithFriendSheet() async {
+    bool includeWeights = true;
+    bool includeName = false;
+    final nameCtrl = TextEditingController();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final theme = Theme.of(context);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              MediaQuery.of(context).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  'Share with a friend',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Column(
+                    children: <Widget>[
+                      SwitchListTile(
+                        title: const Text('Include my weights'),
+                        subtitle: const Text(
+                          'Share your starting weights with the routine.',
+                        ),
+                        value: includeWeights,
+                        onChanged: (v) =>
+                            setSheetState(() => includeWeights = v),
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        title: const Text('Your name'),
+                        subtitle: const Text(
+                          'Tag the shared routine with your name.',
+                        ),
+                        value: includeName,
+                        onChanged: (v) => setSheetState(() => includeName = v),
+                      ),
+                    ],
+                  ),
+                ),
+                if (includeName) ...<Widget>[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Your name',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: () async {
+                    final exportTemplate = includeWeights
+                        ? _template
+                        : _template.copyWith(
+                            entries: _template.entries
+                                .map((e) => e.copyWith(defaultWeight: 0))
+                                .toList(),
+                          );
+                    final map = <String, dynamic>{
+                      'format': 'opengym_plan_v1',
+                      if (includeName && nameCtrl.text.trim().isNotEmpty)
+                        'sharedBy': nameCtrl.text.trim(),
+                      'routines': <Map<String, dynamic>>[
+                        exportTemplate.toJson(),
+                      ],
+                    };
+                    final payload = jsonEncode(map);
+                    if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                    try {
+                      await SharePlus.instance.share(
+                        ShareParams(
+                          text: payload,
+                          subject: '${_template.name} — OpenGym Routine',
+                        ),
+                      );
+                    } catch (_) {
+                      await Clipboard.setData(ClipboardData(text: payload));
+                      if (mounted) {
+                        showOpenGymUndoToast(
+                          this.context,
+                          message: 'Routine link/JSON copied to clipboard.',
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.ios_share_rounded),
+                  label: const Text('Share link'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _printRoutinePdf(String unit) async {
+    try {
+      final doc = pw.Document();
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          build: (_) => <pw.Widget>[
+            pw.Header(
+              level: 0,
+              child: pw.Text(
+                _template.name,
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+            ),
+            if (_template.description.trim().isNotEmpty)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 10),
+                child: pw.Text(_template.description.trim()),
+              ),
+            ..._template.entries.map(
+              (e) => pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 4),
+                child: pw.Text(
+                  '• ${e.exerciseName}: ${e.prescriptionSummary(unit)}',
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await Printing.layoutPdf(
+        onLayout: (_) async => doc.save(),
+        name: '${_template.name}.pdf',
+      );
+    } catch (e) {
+      if (mounted) {
+        showOpenGymUndoToast(context, message: 'PDF export failed: $e');
+      }
+    }
   }
 
   Future<void> _deleteRoutine() async {
@@ -845,6 +1128,21 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _noteCtrl,
+              maxLines: 3,
+              minLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Routine note',
+                hintText: 'Warm-up cues, focus for the block, or reminders...',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onChanged: (v) =>
+                  _commitTemplate(_template.copyWith(description: v)),
+            ),
             const SizedBox(height: 20),
 
             // Exercises header + Add exercise
@@ -1049,20 +1347,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                     enabled: entries.isNotEmpty,
                     leading: const Icon(Icons.ios_share_rounded),
                     title: const Text('Share with a friend'),
-                    onTap: entries.isEmpty
-                        ? null
-                        : () async {
-                            final payload = jsonEncode(_template.toJson());
-                            await Clipboard.setData(
-                              ClipboardData(text: payload),
-                            );
-                            if (context.mounted) {
-                              showOpenGymUndoToast(
-                                context,
-                                message: 'Routine JSON copied to clipboard.',
-                              );
-                            }
-                          },
+                    onTap: entries.isEmpty ? null : _showShareWithFriendSheet,
                   ),
                   const Divider(height: 1),
                   ListTile(
@@ -1071,28 +1356,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                     title: const Text('Print / Save as PDF'),
                     onTap: entries.isEmpty
                         ? null
-                        : () {
-                            final summary = entries
-                                .map(
-                                  (e) =>
-                                      '• ${e.exerciseName}: ${e.prescriptionSummary(unit)}',
-                                )
-                                .join('\n');
-                            showDialog<void>(
-                              context: context,
-                              builder: (dialogCtx) => AlertDialog(
-                                title: Text(_template.name),
-                                content: SelectableText(summary),
-                                actions: <Widget>[
-                                  FilledButton(
-                                    onPressed: () =>
-                                        Navigator.of(dialogCtx).pop(),
-                                    child: const Text('Close'),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
+                        : () => _printRoutinePdf(unit),
                   ),
                 ],
               ),
