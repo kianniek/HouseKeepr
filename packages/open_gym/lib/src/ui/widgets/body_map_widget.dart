@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
@@ -7,12 +8,16 @@ import 'package:path_drawing/path_drawing.dart';
 
 /// Interactive SVG-path muscle map ported from `openGym` `body-paths.js`.
 ///
-/// Supports full interactive mode (in Stats & Explore Muscles) and [compact]
+/// Supports 20-muscle granularity, fractional credit (`1.0`/`0.4`/`0`),
+/// custom per-muscle color maps (for Fatigue/Strength modes), and [compact]
 /// mini-preview mode (side-by-side front & back silhouettes in Plan & Workout).
 class BodyMapWidget extends StatefulWidget {
   const BodyMapWidget({
     super.key,
     required this.weeklySetsByBodyPart,
+    this.muscleCredits,
+    this.muscleColors,
+    this.maxCredit = 15.0,
     this.compact = false,
     this.selectedMuscles,
     this.onToggleMuscle,
@@ -20,10 +25,82 @@ class BodyMapWidget extends StatefulWidget {
   });
 
   final Map<String, int> weeklySetsByBodyPart;
+  final Map<String, double>? muscleCredits;
+  final Map<String, Color>? muscleColors;
+  final double maxCredit;
   final bool compact;
   final Set<String>? selectedMuscles;
   final ValueChanged<String>? onToggleMuscle;
   final bool showHeader;
+
+  /// Canonical 20-muscle definitions (`svgKey`, `label`, `rangeKey`).
+  static const List<({String key, String label, String rangeKey})>
+  twentyMuscles = <({String key, String label, String rangeKey})>[
+    (key: 'chest', label: 'Chest', rangeKey: 'chest'),
+    (key: 'serratus', label: 'Serratus', rangeKey: 'chest'),
+    (key: 'deltoids', label: 'Shoulders', rangeKey: 'shoulders'),
+    (key: 'trapezius', label: 'Traps', rangeKey: 'traps'),
+    (key: 'upper-back', label: 'Upper Back', rangeKey: 'back'),
+    (key: 'lats', label: 'Lats', rangeKey: 'back'),
+    (key: 'lower-back', label: 'Lower Back', rangeKey: 'lower_back'),
+    (key: 'biceps', label: 'Biceps', rangeKey: 'biceps'),
+    (key: 'triceps', label: 'Triceps', rangeKey: 'triceps'),
+    (key: 'forearm', label: 'Forearms', rangeKey: 'forearms'),
+    (key: 'abs', label: 'Abs', rangeKey: 'abs'),
+    (key: 'obliques', label: 'Obliques', rangeKey: 'abs'),
+    (key: 'quadriceps', label: 'Quads', rangeKey: 'quads'),
+    (key: 'hamstring', label: 'Hamstrings', rangeKey: 'hamstrings'),
+    (key: 'gluteal', label: 'Glutes', rangeKey: 'glutes'),
+    (key: 'adductors', label: 'Adductors', rangeKey: 'quads'),
+    (key: 'hip-flexors', label: 'Hip Flexors', rangeKey: 'quads'),
+    (key: 'calves', label: 'Calves', rangeKey: 'calves'),
+    (key: 'tibialis', label: 'Tibialis', rangeKey: 'calves'),
+    (key: 'neck', label: 'Neck', rangeKey: 'traps'),
+  ];
+
+  /// Maps raw exercise target/secondary/bodyPart strings to a canonical
+  /// 20-muscle key.
+  static String canonicalMuscleFor(String raw) {
+    final s = raw.trim().toLowerCase().replaceAll('_', ' ');
+    if (s.contains('serratus')) return 'serratus';
+    if (s.contains('chest') || s.contains('pect')) return 'chest';
+    if (s.contains('oblique')) return 'obliques';
+    if (s.contains('ab') || s.contains('core') || s == 'waist') return 'abs';
+    if (s.contains('bicep')) return 'biceps';
+    if (s.contains('tricep')) return 'triceps';
+    if (s.contains('forearm') || s == 'lower arms') return 'forearm';
+    if (s.contains('delt') || s.contains('shoulder')) return 'deltoids';
+    if (s.contains('trap')) return 'trapezius';
+    if (s.contains('lat')) return 'lats';
+    if (s.contains('lower back') || s.contains('erector')) return 'lower-back';
+    if (s.contains('back') || s.contains('rhomboid')) return 'upper-back';
+    if (s.contains('quad')) return 'quadriceps';
+    if (s.contains('hamstring')) return 'hamstring';
+    if (s.contains('adductor')) return 'adductors';
+    if (s.contains('glute')) return 'gluteal';
+    if (s.contains('hip flexor')) return 'hip-flexors';
+    if (s.contains('tibialis')) return 'tibialis';
+    if (s.contains('calv') || s.contains('calf') || s == 'lower legs') {
+      return 'calves';
+    }
+    if (s.contains('neck')) return 'neck';
+    if (s == 'upper arms') return 'biceps';
+    if (s == 'upper legs') return 'quadriceps';
+    return s;
+  }
+
+  /// Normalizes a map of raw muscle credits into canonical 20-muscle keys.
+  static Map<String, double> aggregateCanonicalCredits(
+    Map<String, double> rawCredits,
+  ) {
+    final out = <String, double>{};
+    for (final entry in rawCredits.entries) {
+      if (entry.value <= 0) continue;
+      final canonical = canonicalMuscleFor(entry.key);
+      out[canonical] = (out[canonical] ?? 0) + entry.value;
+    }
+    return out;
+  }
 
   @override
   State<BodyMapWidget> createState() => _BodyMapWidgetState();
@@ -94,11 +171,31 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
     'ankles',
   };
 
+  double _creditForSvgKey(String muscleKey, Map<String, double> credits) {
+    double best = credits[muscleKey] ?? 0;
+    if (muscleKey == 'upper-back') {
+      best = math.max(best, credits['lats'] ?? 0);
+    }
+    for (final entry in credits.entries) {
+      if (BodyMapWidget.canonicalMuscleFor(entry.key) == muscleKey) {
+        best = math.max(best, entry.value);
+      }
+    }
+    return best;
+  }
+
   double _heatForMuscle(String muscleKey) {
     if (_inertParts.contains(muscleKey)) return 0;
     final selected = widget.selectedMuscles;
-    if (selected != null) {
+    if (selected != null && selected.isNotEmpty) {
       return selected.contains(muscleKey) ? 0.95 : 0;
+    }
+
+    final credits = widget.muscleCredits;
+    if (credits != null && credits.isNotEmpty) {
+      final credit = _creditForSvgKey(muscleKey, credits);
+      if (credit <= 0) return 0;
+      return (credit / math.max(1.0, widget.maxCredit)).clamp(0.25, 1.0);
     }
 
     final sets = widget.weeklySetsByBodyPart;
@@ -141,6 +238,16 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
     return (count / 12.0).clamp(0.3, 1.0);
   }
 
+  Color? _colorOverrideForMuscle(String muscleKey) {
+    final map = widget.muscleColors;
+    if (map == null || map.isEmpty) return null;
+    if (map.containsKey(muscleKey)) return map[muscleKey];
+    if (muscleKey == 'upper-back' && map.containsKey('lats')) {
+      return map['lats'];
+    }
+    return null;
+  }
+
   Widget _buildSingleFigure(
     Map<String, dynamic>? viewData,
     ColorScheme colorScheme, {
@@ -164,10 +271,13 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
             viewData: viewData,
             parsedParts: _parsedPartsFor(viewData),
             weeklySetsByBodyPart: widget.weeklySetsByBodyPart,
+            muscleCredits: widget.muscleCredits,
+            muscleColors: widget.muscleColors,
             baseColor: colorScheme.surfaceContainerHighest,
             outlineColor: colorScheme.outlineVariant,
             heatColor: colorScheme.primary,
             heatLookup: _heatForMuscle,
+            colorOverrideLookup: _colorOverrideForMuscle,
             inertParts: _inertParts,
             selectedMuscles: widget.selectedMuscles ?? const <String>{},
           ),
@@ -241,10 +351,13 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
                   viewData: frontData,
                   parsedParts: _parsedPartsFor(frontData),
                   weeklySetsByBodyPart: widget.weeklySetsByBodyPart,
+                  muscleCredits: widget.muscleCredits,
+                  muscleColors: widget.muscleColors,
                   baseColor: colorScheme.surfaceContainerHighest,
                   outlineColor: colorScheme.outlineVariant,
                   heatColor: colorScheme.primary,
                   heatLookup: _heatForMuscle,
+                  colorOverrideLookup: _colorOverrideForMuscle,
                   inertParts: _inertParts,
                   selectedMuscles: const <String>{},
                 ),
@@ -258,10 +371,13 @@ class _BodyMapWidgetState extends State<BodyMapWidget> {
                   viewData: backData,
                   parsedParts: _parsedPartsFor(backData),
                   weeklySetsByBodyPart: widget.weeklySetsByBodyPart,
+                  muscleCredits: widget.muscleCredits,
+                  muscleColors: widget.muscleColors,
                   baseColor: colorScheme.surfaceContainerHighest,
                   outlineColor: colorScheme.outlineVariant,
                   heatColor: colorScheme.primary,
                   heatLookup: _heatForMuscle,
+                  colorOverrideLookup: _colorOverrideForMuscle,
                   inertParts: _inertParts,
                   selectedMuscles: const <String>{},
                 ),
@@ -337,10 +453,13 @@ class _BodyMapPainter extends CustomPainter {
     required this.viewData,
     required this.parsedParts,
     required this.weeklySetsByBodyPart,
+    required this.muscleCredits,
+    required this.muscleColors,
     required this.baseColor,
     required this.outlineColor,
     required this.heatColor,
     required this.heatLookup,
+    required this.colorOverrideLookup,
     required this.inertParts,
     required this.selectedMuscles,
   });
@@ -348,10 +467,13 @@ class _BodyMapPainter extends CustomPainter {
   final Map<String, dynamic> viewData;
   final Map<String, List<Path>> parsedParts;
   final Map<String, int> weeklySetsByBodyPart;
+  final Map<String, double>? muscleCredits;
+  final Map<String, Color>? muscleColors;
   final Color baseColor;
   final Color outlineColor;
   final Color heatColor;
   final double Function(String) heatLookup;
+  final Color? Function(String) colorOverrideLookup;
   final Set<String> inertParts;
   final Set<String> selectedMuscles;
 
@@ -386,12 +508,15 @@ class _BodyMapPainter extends CustomPainter {
     for (final entry in parsedParts.entries) {
       final muscleKey = entry.key;
       final heat = heatLookup(muscleKey);
+      final overrideColor = colorOverrideLookup(muscleKey);
       final isSelected = selectedMuscles.contains(muscleKey);
+      final fillColor = inertParts.contains(muscleKey)
+          ? baseColor.withValues(alpha: 0.7)
+          : (overrideColor ??
+                (heat > 0 ? heatColor.withValues(alpha: heat) : baseColor));
       final fillPaint = Paint()
         ..style = PaintingStyle.fill
-        ..color = inertParts.contains(muscleKey)
-            ? baseColor.withValues(alpha: 0.7)
-            : (heat > 0 ? heatColor.withValues(alpha: heat) : baseColor);
+        ..color = fillColor;
 
       final activeStroke = isSelected
           ? (Paint()
@@ -415,6 +540,8 @@ class _BodyMapPainter extends CustomPainter {
         oldDelegate.heatColor != heatColor ||
         oldDelegate.baseColor != baseColor ||
         oldDelegate.selectedMuscles != selectedMuscles ||
+        !mapEquals(oldDelegate.muscleCredits, muscleCredits) ||
+        !mapEquals(oldDelegate.muscleColors, muscleColors) ||
         !mapEquals(oldDelegate.weeklySetsByBodyPart, weeklySetsByBodyPart);
   }
 }
