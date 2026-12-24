@@ -138,13 +138,14 @@ class WearSyncService {
               'id': i.id,
               'name': i.name,
               'quantity': i.quantity,
-              'unit': i.unit,
+              'unit': i.unit ?? '',
               'category': i.category.name,
               'categoryLabel': i.category.displayName,
               'categoryEmoji': i.category.emoji,
               'checked': i.checked,
               'isRecipe': i.isRecipe,
-              'parentRecipeId': i.parentRecipeId,
+              if (i.parentRecipeId != null && i.parentRecipeId!.isNotEmpty)
+                'parentRecipeId': i.parentRecipeId,
               'updatedAtMs': i.updatedAt.toUtc().millisecondsSinceEpoch,
             },
           )

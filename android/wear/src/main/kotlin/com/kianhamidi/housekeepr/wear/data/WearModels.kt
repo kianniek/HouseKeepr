@@ -4,6 +4,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // ---------------------------------------------------------------------------
+// JSON Helpers (guard against org.json returning literal "null" for JSON null)
+// ---------------------------------------------------------------------------
+
+private fun JSONObject.optNullableString(key: String): String? {
+    if (!has(key) || isNull(key)) return null
+    val value = optString(key, "").trim()
+    return if (value.isEmpty() || value == "null") null else value
+}
+
+// ---------------------------------------------------------------------------
 // Sync Metadata & Outbox
 // ---------------------------------------------------------------------------
 
@@ -95,11 +105,11 @@ data class WearGroceryItem(
             id = json.optString("id"),
             name = json.optString("name"),
             quantity = json.optDouble("quantity", 1.0),
-            unit = json.optString("unit", ""),
+            unit = json.optNullableString("unit") ?: "",
             category = json.optString("category", "other"),
             checked = json.optBoolean("checked", false),
             isRecipe = json.optBoolean("isRecipe", false),
-            parentRecipeId = json.optString("parentRecipeId", "").ifBlank { null },
+            parentRecipeId = json.optNullableString("parentRecipeId"),
             updatedAtMs = json.optLong("updatedAtMs", 0L),
             serverVersion = json.optInt("serverVersion", 0),
         )
