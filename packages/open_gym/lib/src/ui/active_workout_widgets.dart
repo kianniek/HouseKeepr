@@ -65,6 +65,9 @@ class _RestTimerBanner extends StatelessWidget {
     required this.remainingSeconds,
     required this.totalSeconds,
     required this.formattedTime,
+    required this.isPaused,
+    required this.onTogglePause,
+    required this.onPickTime,
     required this.onAdjust,
     required this.onSkip,
   });
@@ -72,6 +75,9 @@ class _RestTimerBanner extends StatelessWidget {
   final int remainingSeconds;
   final int totalSeconds;
   final String formattedTime;
+  final bool isPaused;
+  final VoidCallback onTogglePause;
+  final VoidCallback onPickTime;
   final ValueChanged<int> onAdjust;
   final VoidCallback onSkip;
 
@@ -83,46 +89,141 @@ class _RestTimerBanner extends StatelessWidget {
 
     return Material(
       color: colorScheme.secondaryContainer,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  Icons.timer_outlined,
-                  color: colorScheme.onSecondaryContainer,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Rest $formattedTime',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onSecondaryContainer,
-                    fontWeight: FontWeight.w600,
+      elevation: 4,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            LinearProgressIndicator(value: progress.clamp(0.0, 1.0)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: <Widget>[
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: onPickTime,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.timer_outlined,
+                            size: 18,
+                            color: colorScheme.onSecondaryContainer,
+                          ),
+                          const SizedBox(width: 6),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Text(
+                                    'Rest',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colorScheme.onSecondaryContainer,
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.keyboard_arrow_down,
+                                    size: 14,
+                                    color: colorScheme.onSecondaryContainer,
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                formattedTime,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: colorScheme.onSecondaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => onAdjust(-15),
-                  child: const Text('-15s'),
-                ),
-                TextButton(
-                  onPressed: () => onAdjust(15),
-                  child: const Text('+15s'),
-                ),
-                FilledButton.tonal(
-                  onPressed: onSkip,
-                  child: const Text('Skip'),
-                ),
-              ],
+                  const Spacer(),
+                  IconButton.filledTonal(
+                    tooltip: isPaused ? 'Resume' : 'Pause',
+                    icon: Icon(isPaused ? Icons.play_arrow : Icons.pause),
+                    onPressed: onTogglePause,
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => onAdjust(-15),
+                    child: const Text('-15s'),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => onAdjust(15),
+                    child: const Text('+15s'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: onSkip,
+                    child: const Text('Skip'),
+                  ),
+                ],
+              ),
             ),
-          ),
-          LinearProgressIndicator(value: progress.clamp(0.0, 1.0)),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+Color? _colourTagColor(String? tag, ColorScheme colorScheme) {
+  return switch (tag) {
+    'red' => colorScheme.error,
+    'orange' => Colors.orange,
+    'green' => Colors.green,
+    'blue' => Colors.blue,
+    'purple' => Colors.purple,
+    _ => null,
+  };
+}
+
+String _effortDisplayText(ExerciseSet set, String effortMode) {
+  if (effortMode == 'rpe') {
+    if (set.rpe == null || set.rpe! < 0) return '—';
+    return set.rpe! % 1 == 0
+        ? set.rpe!.toInt().toString()
+        : set.rpe!.toStringAsFixed(1);
+  }
+  if (set.rir == null || set.rir! < 0) return '—';
+  if (set.rir == 0 && set.rpe == 9.5) return '0.5';
+  if (set.rir! >= 4) return '4+';
+  return '${set.rir}';
+}
+
+Color _effortCellColor(ExerciseSet set, String effortMode, ColorScheme cs) {
+  if (effortMode == 'rpe') {
+    final rpe = set.rpe;
+    if (rpe == null || rpe < 0) return cs.surfaceContainerHighest;
+    if (rpe >= 9.5) return cs.errorContainer;
+    if (rpe >= 8.5) return cs.tertiaryContainer;
+    if (rpe >= 7.5) return cs.secondaryContainer;
+    return cs.surfaceContainerHighest;
+  }
+  final rir = set.rir;
+  if (rir == null || rir < 0) return cs.surfaceContainerHighest;
+  if (rir == 0) return cs.errorContainer;
+  if (rir == 1) return cs.tertiaryContainer;
+  if (rir == 2) return cs.secondaryContainer;
+  return cs.surfaceContainerHighest;
 }
 
 class _StepperSetRow extends StatelessWidget {
@@ -130,26 +231,36 @@ class _StepperSetRow extends StatelessWidget {
     super.key,
     required this.setNumber,
     required this.set,
+    required this.mode,
     required this.prs,
     required this.effortMode,
     this.plateHint,
+    this.autoStartTimer = false,
     required this.onWeightChanged,
     required this.onRepsChanged,
-    required this.onEffortChanged,
-    required this.onToggleWarmup,
+    required this.onDurationChanged,
+    required this.onOpenEffortModal,
+    required this.onOpenSetMenu,
+    required this.onUpdateDrops,
+    required this.onUpdateClusters,
     required this.onToggleDone,
     required this.onDelete,
   });
 
   final int setNumber;
   final ExerciseSet set;
+  final ExerciseMode mode;
   final List<RecordKind> prs;
   final String effortMode;
   final String? plateHint;
+  final bool autoStartTimer;
   final ValueChanged<double> onWeightChanged;
   final ValueChanged<int> onRepsChanged;
-  final ValueChanged<int> onEffortChanged;
-  final VoidCallback onToggleWarmup;
+  final ValueChanged<int> onDurationChanged;
+  final VoidCallback onOpenEffortModal;
+  final VoidCallback onOpenSetMenu;
+  final ValueChanged<List<SetDrop>> onUpdateDrops;
+  final ValueChanged<List<SetCluster>> onUpdateClusters;
   final VoidCallback onToggleDone;
   final VoidCallback onDelete;
 
@@ -157,9 +268,29 @@ class _StepperSetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final tagColor = _colourTagColor(set.colourTag, colorScheme);
+    final isTimeMode = mode == ExerciseMode.time || mode == ExerciseMode.cardio;
+    final timeVal = set.durationSeconds ?? set.reps;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+    final metaBadges = <String>[
+      if (set.isFailure) 'Failure',
+      if (set.tempo != null && set.tempo!.isNotEmpty) 'Tempo ${set.tempo}',
+      if (set.restOverrideSeconds != null)
+        'Rest ${formatRestLabel(set.restOverrideSeconds!)}',
+      if (set.note != null && set.note!.isNotEmpty) set.note!,
+    ];
+
+    return Container(
+      decoration: tagColor != null
+          ? BoxDecoration(
+              border: Border(left: BorderSide(color: tagColor, width: 3)),
+            )
+          : null,
+      padding: EdgeInsets.only(
+        left: tagColor != null ? 6 : 0,
+        top: 5,
+        bottom: 5,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -168,12 +299,14 @@ class _StepperSetRow extends StatelessWidget {
               SizedBox(
                 width: 36,
                 child: InkWell(
-                  onTap: onToggleWarmup,
+                  onTap: onOpenSetMenu,
                   onLongPress: onDelete,
                   borderRadius: BorderRadius.circular(18),
                   child: CircleAvatar(
                     radius: 15,
-                    backgroundColor: colorScheme.surfaceContainerHighest,
+                    backgroundColor: set.isFailure
+                        ? colorScheme.errorContainer
+                        : colorScheme.surfaceContainerHighest,
                     child: prs.isNotEmpty
                         ? Icon(
                             Icons.emoji_events,
@@ -182,7 +315,14 @@ class _StepperSetRow extends StatelessWidget {
                           )
                         : Text(
                             set.isWarmup ? 'W' : '$setNumber',
-                            style: theme.textTheme.labelMedium,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: set.isFailure
+                                  ? colorScheme.onErrorContainer
+                                  : null,
+                              fontWeight: set.isFailure
+                                  ? FontWeight.w700
+                                  : null,
+                            ),
                           ),
                   ),
                 ),
@@ -211,13 +351,29 @@ class _StepperSetRow extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _NumericStepperPill(
-                  displayText: '${set.reps}',
-                  onMinus: () => onRepsChanged((set.reps - 1).clamp(0, 999)),
-                  onPlus: () => onRepsChanged(set.reps + 1),
+                  displayText: isTimeMode ? '$timeVal' : '${set.reps}',
+                  onMinus: () {
+                    if (isTimeMode) {
+                      onDurationChanged((timeVal - 5).clamp(0, 3600));
+                    } else {
+                      onRepsChanged((set.reps - 1).clamp(0, 999));
+                    }
+                  },
+                  onPlus: () {
+                    if (isTimeMode) {
+                      onDurationChanged((timeVal + 5).clamp(0, 3600));
+                    } else {
+                      onRepsChanged(set.reps + 1);
+                    }
+                  },
                   onSubmitted: (raw) {
                     final parsed = int.tryParse(raw);
                     if (parsed != null && parsed >= 0) {
-                      onRepsChanged(parsed.clamp(0, 999));
+                      if (isTimeMode) {
+                        onDurationChanged(parsed.clamp(0, 3600));
+                      } else {
+                        onRepsChanged(parsed.clamp(0, 999));
+                      }
                     }
                   },
                 ),
@@ -226,38 +382,21 @@ class _StepperSetRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 SizedBox(
                   width: 44,
-                  child: PopupMenuButton<int>(
-                    tooltip: effortMode.toUpperCase(),
-                    onSelected: onEffortChanged,
-                    itemBuilder: (_) => effortMode == 'rir'
-                        ? List<PopupMenuEntry<int>>.generate(
-                            6,
-                            (v) => PopupMenuItem<int>(
-                              value: v,
-                              child: Text('$v RIR'),
-                            ),
-                          )
-                        : List<PopupMenuEntry<int>>.generate(5, (i) {
-                            final v = 6 + i;
-                            return PopupMenuItem<int>(
-                              value: v,
-                              child: Text('RPE $v'),
-                            );
-                          }),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: onOpenEffortModal,
                     child: Container(
                       height: 38,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
+                        color: _effortCellColor(set, effortMode, colorScheme),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        effortMode == 'rir'
-                            ? (set.rir?.toString() ?? '—')
-                            : (set.rpe != null
-                                  ? set.rpe!.toInt().toString()
-                                  : '—'),
-                        style: theme.textTheme.labelLarge,
+                        _effortDisplayText(set, effortMode),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -293,6 +432,15 @@ class _StepperSetRow extends StatelessWidget {
               ),
             ],
           ),
+          if (mode == ExerciseMode.time && !set.isCompleted)
+            Padding(
+              padding: const EdgeInsets.only(left: 42, top: 4),
+              child: _WorkHoldTimerChip(
+                targetSeconds: timeVal > 0 ? timeVal : 30,
+                autoStart: autoStartTimer,
+                onCompleted: onToggleDone,
+              ),
+            ),
           if (plateHint != null) ...<Widget>[
             const SizedBox(height: 3),
             Padding(
@@ -305,8 +453,258 @@ class _StepperSetRow extends StatelessWidget {
               ),
             ),
           ],
+          if (metaBadges.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 3),
+            Padding(
+              padding: const EdgeInsets.only(left: 42),
+              child: Text(
+                metaBadges.join(' • '),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
+          for (var dIdx = 0; dIdx < set.drops.length; dIdx++)
+            Padding(
+              padding: const EdgeInsets.only(left: 42, top: 6),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 48,
+                    child: Text(
+                      'Drop ${dIdx + 1}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.tertiary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: _NumericStepperPill(
+                      displayText: set.drops[dIdx].weight % 1 == 0
+                          ? set.drops[dIdx].weight.toInt().toString()
+                          : set.drops[dIdx].weight.toStringAsFixed(1),
+                      allowDecimal: true,
+                      onMinus: () {
+                        final next = List<SetDrop>.from(set.drops);
+                        next[dIdx] = SetDrop(
+                          weight: (next[dIdx].weight - 2.5)
+                              .clamp(0, 9999)
+                              .toDouble(),
+                          reps: next[dIdx].reps,
+                        );
+                        onUpdateDrops(next);
+                      },
+                      onPlus: () {
+                        final next = List<SetDrop>.from(set.drops);
+                        next[dIdx] = SetDrop(
+                          weight: (next[dIdx].weight + 2.5)
+                              .clamp(0, 9999)
+                              .toDouble(),
+                          reps: next[dIdx].reps,
+                        );
+                        onUpdateDrops(next);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _NumericStepperPill(
+                      displayText: '${set.drops[dIdx].reps}',
+                      onMinus: () {
+                        final next = List<SetDrop>.from(set.drops);
+                        next[dIdx] = SetDrop(
+                          weight: next[dIdx].weight,
+                          reps: (next[dIdx].reps - 1).clamp(0, 999),
+                        );
+                        onUpdateDrops(next);
+                      },
+                      onPlus: () {
+                        final next = List<SetDrop>.from(set.drops);
+                        next[dIdx] = SetDrop(
+                          weight: next[dIdx].weight,
+                          reps: next[dIdx].reps + 1,
+                        );
+                        onUpdateDrops(next);
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () {
+                      final next = List<SetDrop>.from(set.drops)
+                        ..removeAt(dIdx);
+                      onUpdateDrops(next);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          for (var cIdx = 0; cIdx < set.clusters.length; cIdx++)
+            Padding(
+              padding: const EdgeInsets.only(left: 42, top: 6),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 56,
+                    child: Text(
+                      'Burst ${cIdx + 1}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.secondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: _NumericStepperPill(
+                      displayText: '${set.clusters[cIdx].reps}',
+                      onMinus: () {
+                        final next = List<SetCluster>.from(set.clusters);
+                        next[cIdx] = SetCluster(
+                          reps: (next[cIdx].reps - 1).clamp(0, 999),
+                          restSeconds: next[cIdx].restSeconds,
+                        );
+                        onUpdateClusters(next);
+                      },
+                      onPlus: () {
+                        final next = List<SetCluster>.from(set.clusters);
+                        next[cIdx] = SetCluster(
+                          reps: next[cIdx].reps + 1,
+                          restSeconds: next[cIdx].restSeconds,
+                        );
+                        onUpdateClusters(next);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${set.clusters[cIdx].restSeconds}s rest',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () {
+                      final next = List<SetCluster>.from(set.clusters)
+                        ..removeAt(cIdx);
+                      onUpdateClusters(next);
+                    },
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _WorkHoldTimerChip extends StatefulWidget {
+  const _WorkHoldTimerChip({
+    required this.targetSeconds,
+    required this.autoStart,
+    required this.onCompleted,
+  });
+
+  final int targetSeconds;
+  final bool autoStart;
+  final VoidCallback onCompleted;
+
+  @override
+  State<_WorkHoldTimerChip> createState() => _WorkHoldTimerChipState();
+}
+
+class _WorkHoldTimerChipState extends State<_WorkHoldTimerChip> {
+  Timer? _timer;
+  late int _remaining = widget.targetSeconds;
+  bool _running = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoStart) {
+      _start();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _WorkHoldTimerChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_running && oldWidget.targetSeconds != widget.targetSeconds) {
+      _remaining = widget.targetSeconds;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _start() {
+    _timer?.cancel();
+    setState(() => _running = true);
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_remaining <= 1) {
+        t.cancel();
+        setState(() {
+          _remaining = 0;
+          _running = false;
+        });
+        widget.onCompleted();
+      } else {
+        setState(() => _remaining--);
+      }
+    });
+  }
+
+  void _pause() {
+    _timer?.cancel();
+    setState(() => _running = false);
+  }
+
+  void _reset() {
+    _timer?.cancel();
+    setState(() {
+      _running = false;
+      _remaining = widget.targetSeconds;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final mm = (_remaining ~/ 60).toString().padLeft(2, '0');
+    final ss = (_remaining % 60).toString().padLeft(2, '0');
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        ActionChip(
+          avatar: Icon(
+            _running ? Icons.pause : Icons.play_arrow,
+            size: 16,
+            color: colorScheme.primary,
+          ),
+          label: Text('Hold $mm:$ss'),
+          onPressed: _running ? _pause : _start,
+        ),
+        if (_remaining != widget.targetSeconds)
+          IconButton(
+            tooltip: 'Reset hold timer',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.replay, size: 16),
+            onPressed: _reset,
+          ),
+      ],
     );
   }
 }

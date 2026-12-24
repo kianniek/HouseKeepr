@@ -5,7 +5,6 @@ import '../../models/exercise.dart';
 import '../../models/workout_log.dart';
 import '../../state/open_gym_controller.dart';
 import '../../state/progression_service.dart';
-import '../tools_screen.dart';
 import 'exercise_media_view.dart';
 import 'workout_session_sheets.dart';
 
@@ -232,15 +231,17 @@ class _ExerciseMenuSheetBodyState extends State<_ExerciseMenuSheetBody> {
                         leading: const Icon(Icons.adjust_outlined),
                         title: const Text('Plate loading'),
                         subtitle: Text(
-                          'Bar ${prefs.barWeightKg.toStringAsFixed(0)} ${prefs.weightUnit}',
+                          prefs.barWeightKg <= 0
+                              ? 'No bar'
+                              : 'Bar ${prefs.barWeightKg.toStringAsFixed(0)} ${prefs.weightUnit}',
                         ),
-                        onTap: () {
+                        onTap: () async {
+                          final navCtx = Navigator.of(context).context;
                           Navigator.of(context).pop();
-                          Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  ToolsScreen(controller: widget.controller),
-                            ),
+                          await _showPlateLoadingSheet(
+                            navCtx,
+                            controller: widget.controller,
+                            entry: entry,
                           );
                         },
                       ),
@@ -740,5 +741,146 @@ Future<void> _showHowToDoItSheet(
         ),
       );
     },
+  );
+}
+
+Future<void> _showPlateLoadingSheet(
+  BuildContext context, {
+  required OpenGymController controller,
+  required WorkoutEntry entry,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (sheetCtx) => AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final colorScheme = theme.colorScheme;
+        final prefs = controller.preferences;
+        final unit = prefs.weightUnit;
+        final mode =
+            (prefs.liveWidgetConfig['plateLoadingMode'] as String?) ??
+            'per_side';
+        final barPresets = <double>{0.0, ...prefs.barWeights}.toList()..sort();
+        final sampleWeight = entry.sets
+            .where((s) => !s.isWarmup && s.weight > 0)
+            .map((s) => s.weight)
+            .firstOrNull;
+
+        String platePreview() {
+          if (mode == 'off') return 'Plate hints hidden';
+          if (sampleWeight == null) return 'Enter a set weight to preview';
+          final effectiveBar = prefs.barWeightKg;
+          final target = mode == 'single_stack'
+              ? effectiveBar + ((sampleWeight - effectiveBar) * 2)
+              : sampleWeight;
+          final plates = controller.analytics.calculatePlatesPerSide(
+            targetWeight: target,
+            barWeight: effectiveBar,
+            availablePlates: prefs.ownedPlates,
+          );
+          if (plates.isEmpty) return 'No plates needed';
+          final parts = <String>[];
+          for (final pe in plates.entries) {
+            for (var c = 0; c < pe.value; c++) {
+              parts.add(
+                pe.key % 1 == 0 ? '${pe.key.toInt()}' : pe.key.toString(),
+              );
+            }
+          }
+          final suffix = mode == 'single_stack' ? 'total' : 'per side';
+          return '${parts.join(' + ')} $unit $suffix';
+        }
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                'Plate loading',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const <ButtonSegment<String>>[
+                  ButtonSegment<String>(
+                    value: 'per_side',
+                    label: Text('Per side'),
+                  ),
+                  ButtonSegment<String>(
+                    value: 'single_stack',
+                    label: Text('Single stack'),
+                  ),
+                  ButtonSegment<String>(value: 'off', label: Text('Off')),
+                ],
+                selected: <String>{mode},
+                onSelectionChanged: (sel) {
+                  final nextConfig = Map<String, dynamic>.from(
+                    prefs.liveWidgetConfig,
+                  )..['plateLoadingMode'] = sel.first;
+                  controller.savePreferences(
+                    prefs.copyWith(liveWidgetConfig: nextConfig),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Bar weight',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: barPresets.map((w) {
+                  final selected = (prefs.barWeightKg - w).abs() < 0.01;
+                  final label = w <= 0
+                      ? 'No bar'
+                      : '${w % 1 == 0 ? w.toInt() : w} $unit';
+                  return ChoiceChip(
+                    label: Text(label),
+                    selected: selected,
+                    onSelected: (_) {
+                      controller.savePreferences(
+                        prefs.copyWith(barWeightKg: w),
+                      );
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              Card.filled(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(Icons.adjust_outlined, color: colorScheme.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          platePreview(),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
   );
 }

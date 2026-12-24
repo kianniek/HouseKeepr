@@ -230,6 +230,35 @@ class _WorkoutMenuSheetBodyState extends State<_WorkoutMenuSheetBody> {
                       ),
                       const Divider(height: 1),
                       ListTile(
+                        leading: const Icon(Icons.done_all),
+                        title: const Text('Mark all sets done'),
+                        subtitle: const Text(
+                          'Complete all remaining sets in this workout',
+                        ),
+                        onTap: () {
+                          final current = widget.controller.activeWorkout;
+                          if (current != null) {
+                            for (
+                              var eIdx = 0;
+                              eIdx < current.entries.length;
+                              eIdx++
+                            ) {
+                              final sets = current.entries[eIdx].sets;
+                              for (var sIdx = 0; sIdx < sets.length; sIdx++) {
+                                if (!sets[sIdx].isCompleted) {
+                                  widget.controller.toggleSetCompleted(
+                                    eIdx,
+                                    sIdx,
+                                  );
+                                }
+                              }
+                            }
+                          }
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
                         leading: Icon(
                           countForProgression
                               ? Icons.trending_down_outlined
@@ -1082,6 +1111,47 @@ Future<void> showWorkoutCompleteSummarySheet(
                 ),
               ),
             ),
+            if (prCount > 0) ...<Widget>[
+              const SizedBox(height: 12),
+              Card.filled(
+                color: colorScheme.primaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.emoji_events,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'New PR!',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '$prCount personal record${prCount == 1 ? '' : 's'} broken this session',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             Row(
               children: <Widget>[

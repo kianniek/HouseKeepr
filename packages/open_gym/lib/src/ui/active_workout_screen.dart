@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -31,6 +34,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
   final Set<String> _expandedAnimationIds = <String>{};
   final Set<String> _collapsedAnimationIds = <String>{};
   final Map<String, bool> _animationPlaying = <String, bool>{};
+  int? _focusSetIndexOverride;
 
   @override
   void initState() {
@@ -247,17 +251,6 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                   ),
                   if (controller.isPaused)
                     _PausedWorkoutBanner(onResume: controller.togglePause),
-                  if (controller.isResting)
-                    ValueListenableBuilder<int>(
-                      valueListenable: controller.restRemainingSecondsNotifier,
-                      builder: (_, remaining, _) => _RestTimerBanner(
-                        remainingSeconds: remaining,
-                        totalSeconds: controller.restTotalSeconds,
-                        formattedTime: _formatDuration(remaining),
-                        onAdjust: controller.addRest,
-                        onSkip: controller.skipRest,
-                      ),
-                    ),
                   if (workout.entries.isNotEmpty && layout != 'list')
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
@@ -267,41 +260,27 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                             child: SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Row(
-                                children: List<Widget>.generate(
-                                  workout.entries.length,
-                                  (i) {
-                                    final isSelected = i == selectedIndex;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(20),
-                                        onTap: () =>
-                                            controller.setSelectedEntryIndex(i),
-                                        child: CircleAvatar(
-                                          radius: 17,
-                                          backgroundColor: isSelected
-                                              ? colorScheme.primaryContainer
-                                              : colorScheme
-                                                    .surfaceContainerHighest,
-                                          foregroundColor: isSelected
-                                              ? colorScheme.onPrimaryContainer
-                                              : colorScheme.onSurfaceVariant,
-                                          child: Text(
-                                            '${i + 1}',
-                                            style: theme.textTheme.labelLarge,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
+                                children: _buildMergedStepperChips(
+                                  context,
+                                  workout: workout,
+                                  selectedIndex: selectedIndex,
                                 ),
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          BodyMapWidget(
-                            weeklySetsByBodyPart: activeBodyParts,
-                            compact: true,
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () =>
+                                _showWhatThisSessionHitsModal(context, workout),
+                            child: SizedBox(
+                              width: 72,
+                              child: BodyMapWidget(
+                                weeklySetsByBodyPart: activeBodyParts,
+                                compact: true,
+                                showHeader: false,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -481,6 +460,24 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                   ),
                 ],
               ),
+              bottomNavigationBar: controller.isResting
+                  ? ValueListenableBuilder<int>(
+                      valueListenable: controller.restRemainingSecondsNotifier,
+                      builder: (_, remaining, _) => _RestTimerBanner(
+                        remainingSeconds: remaining,
+                        totalSeconds: controller.restTotalSeconds,
+                        formattedTime: _formatDuration(remaining),
+                        isPaused: controller.isPaused,
+                        onTogglePause: controller.togglePause,
+                        onPickTime: () => _showRestTimeLeftPicker(
+                          context,
+                          remainingSeconds: remaining,
+                        ),
+                        onAdjust: controller.addRest,
+                        onSkip: controller.skipRest,
+                      ),
+                    )
+                  : null,
             ),
             if (_showScreenFlash)
               Positioned.fill(
@@ -533,9 +530,21 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
         entry.equipment.toLowerCase().contains('barbell') ||
         entry.equipment.toLowerCase().contains('smith');
 
+    final supersetBanner = _buildSupersetBanner(
+      context,
+      workout: workout,
+      entryIndex: entryIndex,
+      entry: entry,
+      isListLayout: workout.entries.length > 1 && prefs.workoutLayout == 'list',
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if (supersetBanner != null) ...<Widget>[
+          supersetBanner,
+          const SizedBox(height: 8),
+        ],
         if (isExpanded) ...<Widget>[
           Stack(
             children: <Widget>[
@@ -624,6 +633,12 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                         ?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
+            if (compact)
+              IconButton(
+                tooltip: 'How to do it',
+                icon: const Icon(Icons.info_outline),
+                onPressed: () => _showCompactHowToDoIt(context, entry),
+              ),
             IconButton.filledTonal(
               tooltip: 'Exercise options',
               icon: const Icon(Icons.more_horiz),
@@ -799,105 +814,15 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                ...entry.sets.asMap().entries.map((setItem) {
-                  final setIdx = setItem.key;
-                  final set = setItem.value;
-                  final prs =
-                      controller.sessionPrs[set.id] ?? const <RecordKind>[];
-                  String? plateBreakdown;
-                  if (showBarbellPlates && set.weight > prefs.barWeightKg) {
-                    final platesMap = controller.analytics
-                        .calculatePlatesPerSide(
-                          targetWeight: set.weight,
-                          barWeight: prefs.barWeightKg,
-                        );
-                    if (platesMap.isNotEmpty) {
-                      final parts = <String>[];
-                      for (final pe in platesMap.entries) {
-                        for (var c = 0; c < pe.value; c++) {
-                          parts.add(
-                            pe.key % 1 == 0
-                                ? '${pe.key.toInt()}'
-                                : pe.key.toString(),
-                          );
-                        }
-                      }
-                      plateBreakdown =
-                          '${parts.join(' + ')} per side (${prefs.barWeightKg.toStringAsFixed(0)} $unit bar)';
-                    }
-                  }
-                  final row = _StepperSetRow(
-                    key: ValueKey<String>(set.id),
-                    setNumber: setIdx + 1,
-                    set: set,
-                    prs: prs,
-                    effortMode: effortMode,
-                    plateHint: plateBreakdown,
-                    onWeightChanged: (w) =>
-                        controller.updateSet(entryIndex, setIdx, weight: w),
-                    onRepsChanged: (r) =>
-                        controller.updateSet(entryIndex, setIdx, reps: r),
-                    onEffortChanged: (val) => controller.updateSet(
-                      entryIndex,
-                      setIdx,
-                      rpe: effortMode == 'rpe' ? val.toDouble() : null,
-                      rir: effortMode == 'rir' ? val : null,
-                    ),
-                    onToggleWarmup: () => controller.updateSet(
-                      entryIndex,
-                      setIdx,
-                      isWarmup: !set.isWarmup,
-                    ),
-                    onToggleDone: () {
-                      final earned = controller.toggleSetCompleted(
-                        entryIndex,
-                        setIdx,
-                      );
-                      if (earned.isNotEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('New PR on ${entry.exerciseName}!'),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      }
-                    },
-                    onDelete: () => controller.removeSet(entryIndex, setIdx),
-                  );
-
-                  if (!swipeEnabled) return row;
-
-                  return Dismissible(
-                    key: ValueKey<String>('swipe_${set.id}'),
-                    background: Container(
-                      alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.only(left: 12),
-                      color: colorScheme.primaryContainer,
-                      child: Icon(
-                        Icons.copy,
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                    secondaryBackground: Container(
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: 12),
-                      color: colorScheme.errorContainer,
-                      child: Icon(
-                        Icons.delete_outline,
-                        color: colorScheme.onErrorContainer,
-                      ),
-                    ),
-                    confirmDismiss: (direction) async {
-                      if (direction == DismissDirection.startToEnd) {
-                        controller.duplicateSet(entryIndex, setIdx);
-                        return false;
-                      }
-                      controller.removeSet(entryIndex, setIdx);
-                      return false;
-                    },
-                    child: row,
-                  );
-                }),
+                ..._buildGroupedSetRows(
+                  context,
+                  entryIndex: entryIndex,
+                  entry: entry,
+                  unit: unit,
+                  effortMode: effortMode,
+                  swipeEnabled: swipeEnabled,
+                  showBarbellPlates: showBarbellPlates,
+                ),
                 const SizedBox(height: 4),
                 TextButton.icon(
                   onPressed: () => controller.addSet(entryIndex),
@@ -921,120 +846,1199 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final controller = widget.controller;
+    final workout = controller.activeWorkout!;
+    final effortMode = controller.preferences.effortMode;
     final nextIdx = entry.sets.indexWhere((s) => !s.isCompleted);
-    final activeSetIdx = nextIdx >= 0 ? nextIdx : (entry.sets.length - 1);
+    final defaultIdx = nextIdx >= 0 ? nextIdx : (entry.sets.length - 1);
+    final activeSetIdx = entry.sets.isEmpty
+        ? 0
+        : (_focusSetIndexOverride ?? defaultIdx).clamp(
+            0,
+            entry.sets.length - 1,
+          );
     final set = entry.sets.isNotEmpty ? entry.sets[activeSetIdx] : null;
+    final supersetBanner = _buildSupersetBanner(
+      context,
+      workout: workout,
+      entryIndex: entryIndex,
+      entry: entry,
+      isListLayout: false,
+    );
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (supersetBanner != null) ...<Widget>[
+          supersetBanner,
+          const SizedBox(height: 8),
+        ],
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Expanded(
-                  child: Text(
-                    entry.exerciseName,
-                    style: theme.textTheme.headlineSmall?.copyWith(
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        entry.exerciseName,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Chip(
+                      avatar: const Icon(Icons.timer_outlined, size: 16),
+                      label: Text('Rest ${formatRestLabel(entry.restSeconds)}'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      tooltip: 'Exercise options',
+                      icon: const Icon(Icons.more_horiz),
+                      onPressed: () => showExerciseMenuSheet(
+                        context,
+                        controller: controller,
+                        entryIndex: entryIndex,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (set == null)
+                  FilledButton.icon(
+                    onPressed: () => controller.addSet(entryIndex),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add set'),
+                  )
+                else ...<Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          nextIdx < 0
+                              ? 'All ${entry.sets.length} sets completed!'
+                              : 'Set ${activeSetIdx + 1} of ${entry.sets.length}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _showSetNumberMenu(
+                          context,
+                          entryIndex,
+                          activeSetIdx,
+                        ),
+                        icon: const Icon(Icons.tune, size: 18),
+                        label: const Text('Set menu'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    children: List<Widget>.generate(entry.sets.length, (i) {
+                      final s = entry.sets[i];
+                      final isCurrent = i == activeSetIdx;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _focusSetIndexOverride = i),
+                        child: Container(
+                          width: isCurrent ? 24 : 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(5),
+                            color: s.isCompleted
+                                ? colorScheme.primary
+                                : isCurrent
+                                ? colorScheme.tertiary
+                                : colorScheme.surfaceContainerHighest,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Weight ($unit)', style: theme.textTheme.labelMedium),
+                  const SizedBox(height: 6),
+                  _NumericStepperPill(
+                    displayText: set.weight % 1 == 0
+                        ? set.weight.toInt().toString()
+                        : set.weight.toStringAsFixed(1),
+                    allowDecimal: true,
+                    onMinus: () => controller.updateSet(
+                      entryIndex,
+                      activeSetIdx,
+                      weight: (set.weight - 1).clamp(0, 9999).toDouble(),
+                    ),
+                    onPlus: () => controller.updateSet(
+                      entryIndex,
+                      activeSetIdx,
+                      weight: (set.weight + 1).clamp(0, 9999).toDouble(),
+                    ),
+                    onSubmitted: (raw) {
+                      final parsed = double.tryParse(raw.replaceAll(',', '.'));
+                      if (parsed != null && parsed >= 0) {
+                        controller.updateSet(
+                          entryIndex,
+                          activeSetIdx,
+                          weight: parsed.clamp(0, 9999).toDouble(),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    entry.mode == ExerciseMode.time ? 'Seconds' : 'Reps',
+                    style: theme.textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  _NumericStepperPill(
+                    displayText: entry.mode == ExerciseMode.time
+                        ? '${set.durationSeconds ?? set.reps}'
+                        : '${set.reps}',
+                    onMinus: () {
+                      if (entry.mode == ExerciseMode.time) {
+                        final cur = set.durationSeconds ?? set.reps;
+                        controller.updateSet(
+                          entryIndex,
+                          activeSetIdx,
+                          durationSeconds: (cur - 5).clamp(0, 3600),
+                        );
+                      } else {
+                        controller.updateSet(
+                          entryIndex,
+                          activeSetIdx,
+                          reps: (set.reps - 1).clamp(0, 999),
+                        );
+                      }
+                    },
+                    onPlus: () {
+                      if (entry.mode == ExerciseMode.time) {
+                        final cur = set.durationSeconds ?? set.reps;
+                        controller.updateSet(
+                          entryIndex,
+                          activeSetIdx,
+                          durationSeconds: (cur + 5).clamp(0, 3600),
+                        );
+                      } else {
+                        controller.updateSet(
+                          entryIndex,
+                          activeSetIdx,
+                          reps: set.reps + 1,
+                        );
+                      }
+                    },
+                    onSubmitted: (raw) {
+                      final parsed = int.tryParse(raw);
+                      if (parsed != null && parsed >= 0) {
+                        if (entry.mode == ExerciseMode.time) {
+                          controller.updateSet(
+                            entryIndex,
+                            activeSetIdx,
+                            durationSeconds: parsed.clamp(0, 3600),
+                          );
+                        } else {
+                          controller.updateSet(
+                            entryIndex,
+                            activeSetIdx,
+                            reps: parsed.clamp(0, 999),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                  if (entry.mode == ExerciseMode.time &&
+                      !set.isCompleted) ...<Widget>[
+                    const SizedBox(height: 10),
+                    Center(
+                      child: _WorkHoldTimerChip(
+                        targetSeconds: (set.durationSeconds ?? set.reps) > 0
+                            ? (set.durationSeconds ?? set.reps)
+                            : 30,
+                        autoStart: controller.preferences.timedHoldsAutoStart,
+                        onCompleted: () => controller.toggleSetCompleted(
+                          entryIndex,
+                          activeSetIdx,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: <Widget>[
+                      if (effortMode != 'off') ...<Widget>[
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _showEffortModal(
+                              context,
+                              entryIndex,
+                              activeSetIdx,
+                            ),
+                            child: Text(
+                              '${effortMode.toUpperCase()}: ${_effortDisplayText(set, effortMode)}',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: activeSetIdx < entry.sets.length - 1
+                              ? () => setState(
+                                  () =>
+                                      _focusSetIndexOverride = activeSetIdx + 1,
+                                )
+                              : null,
+                          child: const Text('Skip set'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: () {
+                      setState(() => _focusSetIndexOverride = null);
+                      controller.toggleSetCompleted(entryIndex, activeSetIdx);
+                    },
+                    icon: Icon(
+                      set.isCompleted ? Icons.check_circle : Icons.check,
+                    ),
+                    label: Text(set.isCompleted ? 'Completed' : 'Complete Set'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildMergedStepperChips(
+    BuildContext context, {
+    required WorkoutLog workout,
+    required int selectedIndex,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final chips = <Widget>[];
+    var i = 0;
+    while (i < workout.entries.length) {
+      final entry = workout.entries[i];
+      final sid = entry.supersetId;
+      var end = i;
+      if (sid != null) {
+        while (end + 1 < workout.entries.length &&
+            workout.entries[end + 1].supersetId == sid) {
+          end++;
+        }
+      }
+      final isSelected = selectedIndex >= i && selectedIndex <= end;
+      final label = i == end ? '${i + 1}' : '${i + 1}–${end + 1}';
+      final targetIndex = i;
+      chips.add(
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              setState(() => _focusSetIndexOverride = null);
+              widget.controller.setSelectedEntryIndex(targetIndex);
+            },
+            child: Container(
+              height: 34,
+              constraints: const BoxConstraints(minWidth: 34),
+              padding: EdgeInsets.symmetric(horizontal: i == end ? 0 : 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? colorScheme.primaryContainer
+                    : colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(17),
+              ),
+              child: Text(
+                label,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: isSelected
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
+                  fontWeight: isSelected ? FontWeight.w700 : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      i = end + 1;
+    }
+    return chips;
+  }
+
+  Widget? _buildSupersetBanner(
+    BuildContext context, {
+    required WorkoutLog workout,
+    required int entryIndex,
+    required WorkoutEntry entry,
+    required bool isListLayout,
+  }) {
+    final sid = entry.supersetId;
+    if (sid == null) return null;
+    final groupIndices = <int>[];
+    for (var i = 0; i < workout.entries.length; i++) {
+      if (workout.entries[i].supersetId == sid) {
+        groupIndices.add(i);
+      }
+    }
+    if (groupIndices.length < 2) return null;
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final posInGroup = groupIndices.indexOf(entryIndex) + 1;
+    final longestRest = groupIndices
+        .map((idx) => workout.entries[idx].restSeconds)
+        .reduce(math.max);
+
+    return Card.filled(
+      color: colorScheme.secondaryContainer,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.link, size: 18, color: colorScheme.onSecondaryContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    isListLayout
+                        ? 'Superset $posInGroup / ${groupIndices.length}'
+                        : 'Superset · do these back-to-back, rest when done',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSecondaryContainer,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-                IconButton.filledTonal(
-                  tooltip: 'Exercise options',
-                  icon: const Icon(Icons.more_horiz),
-                  onPressed: () => showExerciseMenuSheet(
-                    context,
-                    controller: controller,
-                    entryIndex: entryIndex,
+                  Text(
+                    'Longest rest: ${formatRestLabel(longestRest)}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: () {
+                if (groupIndices.length >= 2) {
+                  widget.controller.toggleSupersetWithNext(groupIndices.first);
+                }
+              },
+              child: const Text('Unpair'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildGroupedSetRows(
+    BuildContext context, {
+    required int entryIndex,
+    required WorkoutEntry entry,
+    required String unit,
+    required String effortMode,
+    required bool swipeEnabled,
+    required bool showBarbellPlates,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final controller = widget.controller;
+    final prefs = controller.preferences;
+    final hasWarmups = entry.sets.any((s) => s.isWarmup);
+    final hasWorking = entry.sets.any((s) => !s.isWarmup);
+    var shownWarmupHeader = false;
+    var shownWorkingDivider = false;
+    var workNum = 0;
+
+    final widgets = <Widget>[];
+    for (var setIdx = 0; setIdx < entry.sets.length; setIdx++) {
+      final set = entry.sets[setIdx];
+      if (set.isWarmup && !shownWarmupHeader) {
+        shownWarmupHeader = true;
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              'Warm-up',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colorScheme.tertiary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        );
+      } else if (!set.isWarmup &&
+          hasWarmups &&
+          hasWorking &&
+          !shownWorkingDivider) {
+        shownWorkingDivider = true;
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: <Widget>[
+                Text(
+                  'Working sets',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
+                const SizedBox(width: 8),
+                const Expanded(child: Divider(height: 1)),
               ],
             ),
-            const SizedBox(height: 8),
-            if (set == null)
-              FilledButton.icon(
-                onPressed: () => controller.addSet(entryIndex),
-                icon: const Icon(Icons.add),
-                label: const Text('Add set'),
-              )
-            else ...<Widget>[
+          ),
+        );
+      }
+
+      if (!set.isWarmup) workNum++;
+      final prs = controller.sessionPrs[set.id] ?? const <RecordKind>[];
+      final prevSet = setIdx > 0 ? entry.sets[setIdx - 1] : null;
+      final plateHint = showBarbellPlates
+          ? _plateHintForSet(set, prevSet, unit)
+          : null;
+
+      final row = _StepperSetRow(
+        key: ValueKey<String>(set.id),
+        setNumber: set.isWarmup ? setIdx + 1 : workNum,
+        set: set,
+        mode: entry.mode,
+        prs: prs,
+        effortMode: effortMode,
+        plateHint: plateHint,
+        autoStartTimer: prefs.timedHoldsAutoStart,
+        onWeightChanged: (w) =>
+            controller.updateSet(entryIndex, setIdx, weight: w),
+        onRepsChanged: (r) => controller.updateSet(entryIndex, setIdx, reps: r),
+        onDurationChanged: (sec) =>
+            controller.updateSet(entryIndex, setIdx, durationSeconds: sec),
+        onOpenEffortModal: () => _showEffortModal(context, entryIndex, setIdx),
+        onOpenSetMenu: () => _showSetNumberMenu(context, entryIndex, setIdx),
+        onUpdateDrops: (drops) =>
+            controller.updateSet(entryIndex, setIdx, drops: drops),
+        onUpdateClusters: (clusters) =>
+            controller.updateSet(entryIndex, setIdx, clusters: clusters),
+        onToggleDone: () {
+          final earned = controller.toggleSetCompleted(entryIndex, setIdx);
+          if (earned.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('New PR on ${entry.exerciseName}!'),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+        },
+        onDelete: () => controller.removeSet(entryIndex, setIdx),
+      );
+
+      if (!swipeEnabled) {
+        widgets.add(row);
+      } else {
+        widgets.add(
+          Dismissible(
+            key: ValueKey<String>('swipe_${set.id}'),
+            background: Container(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.only(left: 12),
+              color: colorScheme.primaryContainer,
+              child: Icon(Icons.copy, color: colorScheme.onPrimaryContainer),
+            ),
+            secondaryBackground: Container(
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 12),
+              color: colorScheme.errorContainer,
+              child: Icon(
+                Icons.delete_outline,
+                color: colorScheme.onErrorContainer,
+              ),
+            ),
+            confirmDismiss: (direction) async {
+              if (direction == DismissDirection.startToEnd) {
+                controller.duplicateSet(entryIndex, setIdx);
+                return false;
+              }
+              controller.removeSet(entryIndex, setIdx);
+              return false;
+            },
+            child: row,
+          ),
+        );
+      }
+    }
+    return widgets;
+  }
+
+  String? _plateHintForSet(ExerciseSet set, ExerciseSet? prevSet, String unit) {
+    final prefs = widget.controller.preferences;
+    final mode =
+        (prefs.liveWidgetConfig['plateLoadingMode'] as String?) ?? 'per_side';
+    if (mode == 'off' || set.weight <= prefs.barWeightKg) return null;
+
+    final curMap = widget.controller.analytics.calculatePlatesPerSide(
+      targetWeight: set.weight,
+      barWeight: prefs.barWeightKg,
+      availablePlates: prefs.ownedPlates,
+    );
+    if (curMap.isEmpty) return null;
+
+    String fmtPlate(double p) => p % 1 == 0 ? '${p.toInt()}' : p.toString();
+
+    if (prevSet != null &&
+        prevSet.weight > prefs.barWeightKg &&
+        (prevSet.weight - set.weight).abs() >= 0.01) {
+      final prevMap = widget.controller.analytics.calculatePlatesPerSide(
+        targetWeight: prevSet.weight,
+        barWeight: prefs.barWeightKg,
+        availablePlates: prefs.ownedPlates,
+      );
+      final allKeys = <double>{...prevMap.keys, ...curMap.keys}.toList()
+        ..sort((a, b) => b.compareTo(a));
+      final deltas = <String>[];
+      for (final p in allKeys) {
+        final diff = (curMap[p] ?? 0) - (prevMap[p] ?? 0);
+        if (diff < 0) {
+          for (var c = 0; c < -diff; c++) {
+            deltas.add('−${fmtPlate(p)}');
+          }
+        } else if (diff > 0) {
+          for (var c = 0; c < diff; c++) {
+            deltas.add('+${fmtPlate(p)}');
+          }
+        }
+      }
+      if (deltas.isNotEmpty) return deltas.join(' ');
+    }
+
+    final parts = <String>[];
+    for (final pe in curMap.entries) {
+      for (var c = 0; c < pe.value; c++) {
+        parts.add(fmtPlate(pe.key));
+      }
+    }
+    return '${parts.join(' + ')} per side (${prefs.barWeightKg.toStringAsFixed(0)} $unit bar)';
+  }
+
+  Future<void> _showRestTimeLeftPicker(
+    BuildContext context, {
+    required int remainingSeconds,
+  }) async {
+    int selectedMin = (remainingSeconds ~/ 60).clamp(0, 15);
+    int selectedSec = (remainingSeconds % 60).clamp(0, 59);
+    final minCtrl = FixedExtentScrollController(initialItem: selectedMin);
+    final secCtrl = FixedExtentScrollController(initialItem: selectedSec);
+
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheetCtx) => StatefulBuilder(
+          builder: (context, setSheetState) {
+            final theme = Theme.of(context);
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Text(
+                        'Time left',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: () {
+                          final total = (selectedMin * 60) + selectedSec;
+                          if (total <= 0) {
+                            widget.controller.skipRest();
+                          } else {
+                            widget.controller.startRest(total);
+                          }
+                          Navigator.of(sheetCtx).pop();
+                        },
+                        child: const Text('Done'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 180,
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: ListWheelScrollView.useDelegate(
+                            controller: minCtrl,
+                            itemExtent: 40,
+                            physics: const FixedExtentScrollPhysics(),
+                            onSelectedItemChanged: (idx) =>
+                                setSheetState(() => selectedMin = idx),
+                            childDelegate: ListWheelChildBuilderDelegate(
+                              childCount: 16,
+                              builder: (_, idx) =>
+                                  Center(child: Text('$idx min')),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: ListWheelScrollView.useDelegate(
+                            controller: secCtrl,
+                            itemExtent: 40,
+                            physics: const FixedExtentScrollPhysics(),
+                            onSelectedItemChanged: (idx) =>
+                                setSheetState(() => selectedSec = idx),
+                            childDelegate: ListWheelChildBuilderDelegate(
+                              childCount: 60,
+                              builder: (_, idx) =>
+                                  Center(child: Text('$idx sec')),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      minCtrl.dispose();
+      secCtrl.dispose();
+    }
+  }
+
+  Future<void> _showWhatThisSessionHitsModal(
+    BuildContext context,
+    WorkoutLog workout,
+  ) {
+    final alreadyWorked = <String, int>{};
+    final stillToCome = <String, int>{};
+    for (final e in workout.entries) {
+      final done = e.sets.where((s) => s.isCompleted).length;
+      final remaining = e.sets.where((s) => !s.isCompleted).length;
+      if (done > 0) {
+        alreadyWorked[e.bodyPart] = (alreadyWorked[e.bodyPart] ?? 0) + done;
+      }
+      if (remaining > 0) {
+        stillToCome[e.bodyPart] = (stillToCome[e.bodyPart] ?? 0) + remaining;
+      }
+    }
+
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetCtx) {
+        final theme = Theme.of(sheetCtx);
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.78,
+          maxChildSize: 0.94,
+          builder: (_, scrollCtrl) => ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            children: <Widget>[
               Text(
-                nextIdx < 0
-                    ? 'All ${entry.sets.length} sets completed!'
-                    : 'Set ${activeSetIdx + 1} of ${entry.sets.length}',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: colorScheme.primary,
-                  fontWeight: FontWeight.w600,
+                'What this session hits',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Weight ($unit)', style: theme.textTheme.labelMedium),
-              const SizedBox(height: 6),
-              _NumericStepperPill(
-                displayText: set.weight % 1 == 0
-                    ? set.weight.toInt().toString()
-                    : set.weight.toStringAsFixed(1),
-                allowDecimal: true,
-                onMinus: () => controller.updateSet(
-                  entryIndex,
-                  activeSetIdx,
-                  weight: (set.weight - 1).clamp(0, 9999).toDouble(),
+              Text(
+                'Already worked',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-                onPlus: () => controller.updateSet(
-                  entryIndex,
-                  activeSetIdx,
-                  weight: (set.weight + 1).clamp(0, 9999).toDouble(),
-                ),
-                onSubmitted: (raw) {
-                  final parsed = double.tryParse(raw.replaceAll(',', '.'));
-                  if (parsed != null && parsed >= 0) {
-                    controller.updateSet(
-                      entryIndex,
-                      activeSetIdx,
-                      weight: parsed.clamp(0, 9999).toDouble(),
-                    );
-                  }
-                },
               ),
-              const SizedBox(height: 14),
-              Text('Reps', style: theme.textTheme.labelMedium),
-              const SizedBox(height: 6),
-              _NumericStepperPill(
-                displayText: '${set.reps}',
-                onMinus: () => controller.updateSet(
-                  entryIndex,
-                  activeSetIdx,
-                  reps: (set.reps - 1).clamp(0, 999),
+              const SizedBox(height: 8),
+              if (alreadyWorked.isEmpty)
+                const Text('No sets completed yet.')
+              else
+                BodyMapWidget(
+                  weeklySetsByBodyPart: alreadyWorked,
+                  showHeader: false,
                 ),
-                onPlus: () => controller.updateSet(
-                  entryIndex,
-                  activeSetIdx,
-                  reps: set.reps + 1,
-                ),
-                onSubmitted: (raw) {
-                  final parsed = int.tryParse(raw);
-                  if (parsed != null && parsed >= 0) {
-                    controller.updateSet(
-                      entryIndex,
-                      activeSetIdx,
-                      reps: parsed.clamp(0, 999),
-                    );
-                  }
-                },
-              ),
               const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: () {
-                  controller.toggleSetCompleted(entryIndex, activeSetIdx);
-                },
-                icon: Icon(set.isCompleted ? Icons.check_circle : Icons.check),
-                label: Text(set.isCompleted ? 'Completed' : 'Complete Set'),
+              Text(
+                'Still to come',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
+              const SizedBox(height: 8),
+              if (stillToCome.isEmpty)
+                const Text('All sets completed!')
+              else
+                BodyMapWidget(
+                  weeklySetsByBodyPart: stillToCome,
+                  showHeader: false,
+                ),
             ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showEffortModal(
+    BuildContext context,
+    int entryIndex,
+    int setIndex,
+  ) async {
+    final controller = widget.controller;
+    final effortMode = controller.preferences.effortMode;
+    final set = controller.activeWorkout!.entries[entryIndex].sets[setIndex];
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        final theme = Theme.of(sheetCtx);
+        final colorScheme = theme.colorScheme;
+        final levels = <({String label, String sub, int rir, double rpe})>[
+          (label: '0', sub: 'Failure · couldn\'t do 1 more', rir: 0, rpe: 10),
+          (label: '0.5', sub: 'Maybe ½ rep left', rir: 0, rpe: 9.5),
+          (label: '1', sub: '1 rep in reserve', rir: 1, rpe: 9),
+          (label: '2', sub: '2 reps in reserve', rir: 2, rpe: 8),
+          (label: '3', sub: '3 reps in reserve', rir: 3, rpe: 7),
+          (label: '4+', sub: '4 or more reps left', rir: 4, rpe: 6),
+        ];
+
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: <Widget>[
+            Text(
+              'How hard was that set?',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...levels.map((lvl) {
+              final title = effortMode == 'rpe'
+                  ? 'RPE ${lvl.rpe % 1 == 0 ? lvl.rpe.toInt() : lvl.rpe}'
+                  : '${lvl.label} RIR';
+              final selected = effortMode == 'rpe'
+                  ? set.rpe == lvl.rpe
+                  : (lvl.label == '0.5'
+                        ? set.rir == 0 && set.rpe == 9.5
+                        : set.rir == lvl.rir && set.rpe != 9.5);
+              return Card(
+                margin: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  title: Text(title),
+                  subtitle: Text(lvl.sub),
+                  trailing: selected
+                      ? Icon(Icons.check, color: colorScheme.primary)
+                      : null,
+                  onTap: () {
+                    controller.updateSet(
+                      entryIndex,
+                      setIndex,
+                      rir: lvl.rir,
+                      rpe: lvl.rpe,
+                    );
+                    Navigator.of(sheetCtx).pop();
+                  },
+                ),
+              );
+            }),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                TextButton(
+                  onPressed: () async {
+                    Navigator.of(sheetCtx).pop();
+                    final ctrl = TextEditingController();
+                    final val = await showDialog<int>(
+                      context: context,
+                      builder: (dCtx) => AlertDialog(
+                        title: Text(
+                          effortMode == 'rpe' ? 'Exact RPE' : 'Exact RIR',
+                        ),
+                        content: TextField(
+                          controller: ctrl,
+                          keyboardType: TextInputType.number,
+                          autofocus: true,
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        actions: <Widget>[
+                          TextButton(
+                            onPressed: () => Navigator.of(dCtx).pop(),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(
+                              dCtx,
+                            ).pop(int.tryParse(ctrl.text.trim())),
+                            child: const Text('Save'),
+                          ),
+                        ],
+                      ),
+                    );
+                    ctrl.dispose();
+                    if (val != null && val >= 0) {
+                      controller.updateSet(
+                        entryIndex,
+                        setIndex,
+                        rir: effortMode == 'rir' ? val : null,
+                        rpe: effortMode == 'rpe' ? val.toDouble() : null,
+                      );
+                    }
+                  },
+                  child: Text(effortMode == 'rpe' ? 'Exact RPE' : 'Exact RIR'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    controller.updateSet(
+                      entryIndex,
+                      setIndex,
+                      rir: -1,
+                      rpe: -1,
+                    );
+                    Navigator.of(sheetCtx).pop();
+                  },
+                  child: const Text('Clear rating'),
+                ),
+              ],
+            ),
           ],
-        ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showSetNumberMenu(
+    BuildContext context,
+    int entryIndex,
+    int setIndex,
+  ) async {
+    final controller = widget.controller;
+    final set = controller.activeWorkout!.entries[entryIndex].sets[setIndex];
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: <Widget>[
+          Text(
+            set.isWarmup
+                ? 'Warm-up set options'
+                : 'Set ${setIndex + 1} options',
+            style: Theme.of(
+              sheetCtx,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.bolt_outlined),
+            title: const Text('Taken to failure'),
+            trailing: Switch(
+              value: set.isFailure,
+              onChanged: (v) {
+                controller.updateSet(entryIndex, setIndex, isFailure: v);
+                Navigator.of(sheetCtx).pop();
+              },
+            ),
+            onTap: () {
+              controller.updateSet(
+                entryIndex,
+                setIndex,
+                isFailure: !set.isFailure,
+              );
+              Navigator.of(sheetCtx).pop();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.trending_down),
+            title: const Text('Drop set (+ Drop)'),
+            onTap: () {
+              controller.addDropToSet(
+                entryIndex,
+                setIndex,
+                SetDrop(
+                  weight: (set.weight * 0.8).clamp(0, 9999).roundToDouble(),
+                  reps: set.reps > 0 ? set.reps : 8,
+                ),
+              );
+              Navigator.of(sheetCtx).pop();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.flash_on_outlined),
+            title: const Text('Rest-pause burst (+ Burst)'),
+            onTap: () {
+              controller.addClusterToSet(
+                entryIndex,
+                setIndex,
+                SetCluster(
+                  reps: 4,
+                  restSeconds: controller.preferences.restPauseSeconds,
+                ),
+              );
+              Navigator.of(sheetCtx).pop();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.copy_outlined),
+            title: const Text('Copy this set'),
+            onTap: () {
+              controller.duplicateSet(entryIndex, setIndex);
+              Navigator.of(sheetCtx).pop();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.sticky_note_2_outlined),
+            title: const Text('Note'),
+            subtitle: (set.note?.isNotEmpty ?? false) ? Text(set.note!) : null,
+            onTap: () async {
+              Navigator.of(sheetCtx).pop();
+              final ctrl = TextEditingController(text: set.note ?? '');
+              final saved = await showDialog<String>(
+                context: context,
+                builder: (dCtx) => AlertDialog(
+                  title: const Text('Set note'),
+                  content: TextField(
+                    controller: ctrl,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Add a note for this set...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () => Navigator.of(dCtx).pop(),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(dCtx).pop(ctrl.text.trim()),
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+              );
+              ctrl.dispose();
+              if (saved != null) {
+                controller.updateSet(entryIndex, setIndex, note: saved);
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.wb_twilight_outlined),
+            title: Text(set.isWarmup ? 'Make working set' : 'Make warm-up'),
+            onTap: () {
+              controller.updateSet(
+                entryIndex,
+                setIndex,
+                isWarmup: !set.isWarmup,
+              );
+              Navigator.of(sheetCtx).pop();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.speed_outlined),
+            title: const Text('Tempo'),
+            subtitle: (set.tempo?.isNotEmpty ?? false)
+                ? Text(set.tempo!)
+                : null,
+            onTap: () async {
+              Navigator.of(sheetCtx).pop();
+              final ctrl = TextEditingController(text: set.tempo ?? '3-1-1-0');
+              final saved = await showDialog<String>(
+                context: context,
+                builder: (dCtx) => AlertDialog(
+                  title: const Text('Tempo (e.g. 3-1-1-0)'),
+                  content: TextField(
+                    controller: ctrl,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () => Navigator.of(dCtx).pop(''),
+                      child: const Text('Clear'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(dCtx).pop(ctrl.text.trim()),
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+              );
+              ctrl.dispose();
+              if (saved != null) {
+                controller.updateSet(entryIndex, setIndex, tempo: saved);
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.timer_outlined),
+            title: const Text('Rest after this set'),
+            subtitle: set.restOverrideSeconds != null
+                ? Text(formatRestLabel(set.restOverrideSeconds!))
+                : null,
+            onTap: () async {
+              Navigator.of(sheetCtx).pop();
+              final picked = await showDialog<int?>(
+                context: context,
+                builder: (dCtx) => SimpleDialog(
+                  title: const Text('Rest after this set'),
+                  children: <Widget>[
+                    for (final sec in <int>[30, 60, 90, 120, 180])
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.of(dCtx).pop(sec),
+                        child: Text(formatRestLabel(sec)),
+                      ),
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.of(dCtx).pop(-1),
+                      child: const Text('Use exercise default'),
+                    ),
+                  ],
+                ),
+              );
+              if (picked == -1) {
+                controller.updateSet(
+                  entryIndex,
+                  setIndex,
+                  clearRestOverride: true,
+                );
+              } else if (picked != null && picked > 0) {
+                controller.updateSet(
+                  entryIndex,
+                  setIndex,
+                  restOverrideSeconds: picked,
+                );
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('Colour tag'),
+            trailing: Wrap(
+              spacing: 6,
+              children: <String>['red', 'orange', 'green', 'blue', 'purple']
+                  .map((tag) {
+                    final c = _colourTagColor(
+                      tag,
+                      Theme.of(sheetCtx).colorScheme,
+                    )!;
+                    final selected = set.colourTag == tag;
+                    return InkWell(
+                      onTap: () {
+                        controller.updateSet(
+                          entryIndex,
+                          setIndex,
+                          colourTag: selected ? null : tag,
+                          clearColourTag: selected,
+                        );
+                        Navigator.of(sheetCtx).pop();
+                      },
+                      child: CircleAvatar(
+                        radius: 10,
+                        backgroundColor: c,
+                        child: selected
+                            ? const Icon(
+                                Icons.check,
+                                size: 12,
+                                color: Colors.white,
+                              )
+                            : null,
+                      ),
+                    );
+                  })
+                  .toList(),
+            ),
+          ),
+          ListTile(
+            leading: Icon(
+              Icons.delete_outline,
+              color: Theme.of(sheetCtx).colorScheme.error,
+            ),
+            title: Text(
+              'Remove this set',
+              style: TextStyle(color: Theme.of(sheetCtx).colorScheme.error),
+            ),
+            onTap: () {
+              controller.removeSet(entryIndex, setIndex);
+              Navigator.of(sheetCtx).pop();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCompactHowToDoIt(BuildContext context, WorkoutEntry entry) {
+    final ex = widget.controller.exercises
+        .where((e) => e.id == entry.exerciseId)
+        .firstOrNull;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: <Widget>[
+          Text(
+            entry.exerciseName,
+            style: Theme.of(
+              sheetCtx,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          ExerciseAnimationView(
+            exerciseId: entry.exerciseId,
+            controller: widget.controller,
+            height: 200,
+          ),
+          const SizedBox(height: 12),
+          if (ex == null || ex.instructions.isEmpty)
+            const Text(
+              'Focus on controlled eccentric tempo and full range of motion.',
+            )
+          else
+            ...ex.instructions.asMap().entries.map(
+              (s) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('${s.key + 1}. ${s.value}'),
+              ),
+            ),
+        ],
       ),
     );
   }

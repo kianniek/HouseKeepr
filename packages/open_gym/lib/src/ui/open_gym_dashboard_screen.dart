@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../models/weigh_in.dart';
+import '../models/body_measurement.dart';
 import '../models/workout_template.dart';
+import '../state/analytics_service.dart';
 import '../state/open_gym_controller.dart';
 import 'active_workout_screen.dart';
 import 'community_routines_screen.dart';
