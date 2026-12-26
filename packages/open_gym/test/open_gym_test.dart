@@ -646,7 +646,7 @@ void main() {
           await tester.pump();
         }
 
-        await tester.tap(find.text('Start'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Start'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
 
@@ -1257,6 +1257,67 @@ void main() {
       },
     );
 
+    test(
+      'reflects liveWidgetConfig changes in emitted OpenGymLiveWorkoutPayload',
+      tags: ['local-assets'],
+      () async {
+        final memoryStore = _MemoryHealthDataStore();
+        final fakeLive = _FakeLiveNotificationService();
+        final controller = OpenGymController(
+          store: memoryStore,
+          liveNotificationService: fakeLive,
+        );
+        await controller.initialize();
+        controller.startEmptyWorkout(title: 'Upper Body');
+
+        final initial = fakeLive.updatedPayloads.last;
+        expect(initial.style, 'detailed');
+        expect(initial.showExercise, isTrue);
+        expect(initial.showSetTarget, isTrue);
+        expect(initial.showRestTimer, isTrue);
+        expect(initial.showNextSet, isTrue);
+        expect(initial.showElapsed, isTrue);
+        expect(initial.showProgress, isTrue);
+
+        final countBefore = fakeLive.updatedPayloads.length;
+        await controller.savePreferences(
+          controller.preferences.copyWith(
+            liveWidgetConfig: const <String, dynamic>{
+              'style': 'clean',
+              'showExercise': false,
+              'showSetTarget': false,
+              'showRestTimer': false,
+              'showNextSet': false,
+              'showElapsed': false,
+              'showProgress': false,
+            },
+          ),
+        );
+
+        expect(fakeLive.updatedPayloads.length, countBefore + 1);
+        final updated = fakeLive.updatedPayloads.last;
+        expect(updated.style, 'clean');
+        expect(updated.showExercise, isFalse);
+        expect(updated.showSetTarget, isFalse);
+        expect(updated.showRestTimer, isFalse);
+        expect(updated.showNextSet, isFalse);
+        expect(updated.showElapsed, isFalse);
+        expect(updated.showProgress, isFalse);
+
+        final map = updated.toMap();
+        expect(map['style'], 'clean');
+        expect(map['showExercise'], isFalse);
+        expect(map['showSetTarget'], isFalse);
+        expect(map['showRestTimer'], isFalse);
+        expect(map['showNextSet'], isFalse);
+        expect(map['showElapsed'], isFalse);
+        expect(map['showProgress'], isFalse);
+
+        controller.dispose();
+        await fakeLive.actionController.close();
+      },
+    );
+
     testWidgets(
       'OpenGymRoot disables NavigatorPopHandler at root and enables on nested push',
       (tester) async {
@@ -1322,6 +1383,8 @@ void main() {
 
         // Cards layout: weight + / - steps by 1
         final addButtons = find.byIcon(Icons.add);
+        await tester.ensureVisible(addButtons.first);
+        await tester.pump();
         await tester.tap(addButtons.first);
         await tester.pump();
         expect(controller.activeWorkout!.entries[0].sets[0].weight, 61);
@@ -1332,6 +1395,8 @@ void main() {
         expect(controller.activeWorkout!.entries[0].sets[0].weight, 60);
 
         // Tap weight number -> inline TextField -> enter 42.5 -> submit
+        await tester.ensureVisible(find.text('60'));
+        await tester.pump();
         await tester.tap(find.text('60'));
         await tester.pump();
         expect(find.byType(TextField), findsOneWidget);
@@ -1342,6 +1407,8 @@ void main() {
         expect(find.text('42.5'), findsOneWidget);
 
         // Tap reps number -> inline TextField -> enter 12 -> submit
+        await tester.ensureVisible(find.text('8'));
+        await tester.pump();
         await tester.tap(find.text('8'));
         await tester.pump();
         expect(find.byType(TextField), findsOneWidget);
@@ -1363,6 +1430,8 @@ void main() {
         await tester.pump();
         expect(find.text('Weight (lb)'), findsOneWidget);
 
+        await tester.ensureVisible(find.byIcon(Icons.add).first);
+        await tester.pump();
         await tester.tap(find.byIcon(Icons.add).first);
         await tester.pump();
         expect(controller.activeWorkout!.entries[0].sets[0].weight, 43.5);

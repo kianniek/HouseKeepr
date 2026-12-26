@@ -130,22 +130,43 @@ class _StatsScreenState extends State<StatsScreen> {
             ),
             const SizedBox(height: 12),
             SegmentedButton<_StatsTab>(
+              showSelectedIcon: false,
               segments: const <ButtonSegment<_StatsTab>>[
                 ButtonSegment<_StatsTab>(
                   value: _StatsTab.overview,
-                  label: Text('Overview'),
+                  label: Text(
+                    'Overview',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 ButtonSegment<_StatsTab>(
                   value: _StatsTab.body,
-                  label: Text('Body'),
+                  label: Text(
+                    'Body',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 ButtonSegment<_StatsTab>(
                   value: _StatsTab.lifts,
-                  label: Text('Lifts'),
+                  label: Text(
+                    'Lifts',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 ButtonSegment<_StatsTab>(
                   value: _StatsTab.effort,
-                  label: Text('Effort'),
+                  label: Text(
+                    'Effort',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
               selected: <_StatsTab>{_tab},
@@ -395,9 +416,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       size: 18,
                     ),
                     label: Text(
-                      isCurrentWeekFrozen
-                          ? 'Week frozen'
-                          : 'Freeze this week',
+                      isCurrentWeekFrozen ? 'Week frozen' : 'Freeze this week',
                     ),
                     onPressed: () async {
                       final next = List<String>.from(prefs.streakFreezes);
@@ -627,40 +646,41 @@ class _StatsScreenState extends State<StatsScreen> {
     }
 
     final measurements = widget.controller.measurements.reversed.toList();
-    final measurementSeries = <({String label, List<double> values, String unit})>[
-      (
-        label: 'Body Fat %',
-        values: measurements
-            .map((m) => m.bodyFatPct)
-            .whereType<double>()
-            .toList(),
-        unit: '%',
-      ),
-      (
-        label: 'Waist',
-        values: measurements
-            .map((m) => m.waistCm)
-            .whereType<double>()
-            .toList(),
-        unit: 'cm',
-      ),
-      (
-        label: 'Chest',
-        values: measurements
-            .map((m) => m.chestCm)
-            .whereType<double>()
-            .toList(),
-        unit: 'cm',
-      ),
-      (
-        label: 'Arms',
-        values: measurements
-            .map((m) => m.armsCm)
-            .whereType<double>()
-            .toList(),
-        unit: 'cm',
-      ),
-    ].where((s) => s.values.isNotEmpty).toList();
+    final measurementSeries =
+        <({String label, List<double> values, String unit})>[
+          (
+            label: 'Body Fat %',
+            values: measurements
+                .map((m) => m.bodyFatPct)
+                .whereType<double>()
+                .toList(),
+            unit: '%',
+          ),
+          (
+            label: 'Waist',
+            values: measurements
+                .map((m) => m.waistCm)
+                .whereType<double>()
+                .toList(),
+            unit: 'cm',
+          ),
+          (
+            label: 'Chest',
+            values: measurements
+                .map((m) => m.chestCm)
+                .whereType<double>()
+                .toList(),
+            unit: 'cm',
+          ),
+          (
+            label: 'Arms',
+            values: measurements
+                .map((m) => m.armsCm)
+                .whereType<double>()
+                .toList(),
+            unit: 'cm',
+          ),
+        ].where((s) => s.values.isNotEmpty).toList();
 
     return <Widget>[
       Text('Body', style: theme.textTheme.titleLarge),
@@ -1047,9 +1067,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 Text(activeName, style: theme.textTheme.titleMedium),
               const SizedBox(height: 10),
               SegmentedButton<_LiftChartMetric>(
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                ),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
                 segments: const <ButtonSegment<_LiftChartMetric>>[
                   ButtonSegment<_LiftChartMetric>(
                     value: _LiftChartMetric.topSet,
@@ -1070,9 +1088,7 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
               const SizedBox(height: 8),
               SegmentedButton<_DateRangeFilter>(
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                ),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
                 segments: const <ButtonSegment<_DateRangeFilter>>[
                   ButtonSegment<_DateRangeFilter>(
                     value: _DateRangeFilter.m1,
@@ -1092,8 +1108,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   ),
                 ],
                 selected: <_DateRangeFilter>{_liftRange},
-                onSelectionChanged: (s) =>
-                    setState(() => _liftRange = s.first),
+                onSelectionChanged: (s) => setState(() => _liftRange = s.first),
               ),
               const SizedBox(height: 12),
               OpenGymLineChart(
@@ -1131,7 +1146,10 @@ class _StatsScreenState extends State<StatsScreen> {
       // Strength levels & About you
       Card(
         child: ListTile(
-          leading: Icon(Icons.military_tech_outlined, color: colorScheme.primary),
+          leading: Icon(
+            Icons.military_tech_outlined,
+            color: colorScheme.primary,
+          ),
           title: Text(
             strengthLevel != null
                 ? 'Strength level: $strengthLevel'
@@ -1281,8 +1299,7 @@ class _StatsScreenState extends State<StatsScreen> {
       weekStartsOn: prefs.weekStartsOn,
     );
     final weekEndUtc = weekStartUtc.add(const Duration(days: 7));
-    final weekLabel =
-        'Week of ${weekStartUtc.month}/${weekStartUtc.day}';
+    final weekLabel = 'Week of ${weekStartUtc.month}/${weekStartUtc.day}';
 
     final rawCredits = <String, double>{};
     final exerciseContrib = <String, List<({String name, double sets})>>{};
@@ -1441,7 +1458,8 @@ class _StatsScreenState extends State<StatsScreen> {
                 ...BodyMapWidget.twentyMuscles.map((m) {
                   final val = rawCredits[m.key] ?? 0.0;
                   final range =
-                      prefs.weeklyMuscleRanges[m.rangeKey] ?? const <int>[6, 16];
+                      prefs.weeklyMuscleRanges[m.rangeKey] ??
+                      const <int>[6, 16];
                   final mev = range[0];
                   final mrv = range[1];
                   final barVal = mrv > 0 ? (val / mrv).clamp(0.0, 1.0) : 0.0;
@@ -1570,12 +1588,12 @@ class _StatsScreenState extends State<StatsScreen> {
     ColorScheme colorScheme,
   ) {
     final theme = Theme.of(context);
-    final retentionByEx = widget.controller.analytics
-        .exerciseStrengthRetention(history);
+    final retentionByEx = widget.controller.analytics.exerciseStrengthRetention(
+      history,
+    );
 
     final muscleColors = <String, Color>{};
-    final muscleExercises =
-        <String, List<({String name, double retention})>>{};
+    final muscleExercises = <String, List<({String name, double retention})>>{};
 
     for (final log in history) {
       for (final entry in log.entries) {
@@ -1647,24 +1665,26 @@ class _StatsScreenState extends State<StatsScreen> {
                   ),
                 )
               else
-                ...selectedList.take(10).map(
-                  (e) => ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(e.name),
-                    trailing: Text(
-                      '${(e.retention * 100).round()}%',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: e.retention >= 0.90
-                            ? Colors.green
-                            : e.retention >= 0.70
-                            ? Colors.amber.shade800
-                            : colorScheme.error,
+                ...selectedList
+                    .take(10)
+                    .map(
+                      (e) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(e.name),
+                        trailing: Text(
+                          '${(e.retention * 100).round()}%',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: e.retention >= 0.90
+                                ? Colors.green
+                                : e.retention >= 0.70
+                                ? Colors.amber.shade800
+                                : colorScheme.error,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
             ],
           ),
         ),

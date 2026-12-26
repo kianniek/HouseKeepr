@@ -396,7 +396,9 @@ class OpenGymLiveWorkoutService : Service() {
             state: OpenGymLiveWorkoutState,
             nowMs: Long,
         ): Notification {
+            val isDetailed = state.style != OpenGymLiveWorkoutState.STYLE_CLEAN
             val isResting = !state.isPaused && state.restEndsAtMs > nowMs
+            val showRestCountdown = isResting && state.showRestTimer
             val restRemainingSec = if (isResting) {
                 ceil((state.restEndsAtMs - nowMs) / 1000.0).toInt().coerceAtLeast(1)
             } else {
@@ -405,7 +407,8 @@ class OpenGymLiveWorkoutService : Service() {
 
             val shortChipText = when {
                 state.isPaused -> "PAUSED"
-                isResting -> formatShortChipDuration(restRemainingSec)
+                showRestCountdown -> formatShortChipDuration(restRemainingSec)
+                isResting -> "REST"
                 state.totalSets > 0 -> {
                     val ratio = "${state.completedSets}/${state.totalSets}"
                     if (ratio.length <= 7) ratio else "${state.completedSets}s"
@@ -419,24 +422,57 @@ class OpenGymLiveWorkoutService : Service() {
 
             val contentTitle = when {
                 state.isPaused -> "${state.workoutTitle} • Paused"
-                isResting -> "Rest ${formatShortChipDuration(restRemainingSec)} • ${state.workoutTitle}"
+                showRestCountdown -> "Rest ${formatShortChipDuration(restRemainingSec)} • ${state.workoutTitle}"
+                isResting -> "Resting • ${state.workoutTitle}"
                 else -> state.workoutTitle
             }
 
-            val contentText = when {
-                state.exerciseName.isNotBlank() && state.setSummary.isNotBlank() ->
-                    "${state.exerciseName} • ${state.setSummary}"
-                state.exerciseName.isNotBlank() -> state.exerciseName
+            val exercisePart = if (state.showExercise) state.exerciseName.trim() else ""
+            val setPart = if (state.showSetTarget) state.setSummary.trim() else ""
+            val primaryText = when {
+                exercisePart.isNotEmpty() && setPart.isNotEmpty() -> "$exercisePart • $setPart"
+                exercisePart.isNotEmpty() -> exercisePart
+                setPart.isNotEmpty() -> setPart
                 state.totalSets > 0 -> "${state.completedSets}/${state.totalSets} sets completed"
                 else -> "Workout in progress"
             }
 
-            val elapsedSec = computeElapsedSeconds(state, nowMs)
-            val elapsedFormatted = formatElapsedDuration(elapsedSec)
-            val subText = if (state.totalSets > 0) {
-                "$elapsedFormatted • ${state.completedSets}/${state.totalSets} sets"
+            val nextPreview = if (isDetailed && state.showNextSet) {
+                if (isResting) state.nextSetsQueue.firstOrNull() else state.nextSetsQueue.getOrNull(1)
             } else {
-                elapsedFormatted
+                null
+            }
+            val nextSetLine = if (nextPreview != null) {
+                val nextParts = buildList {
+                    if (state.showExercise && nextPreview.exerciseName.isNotBlank()) {
+                        add(nextPreview.exerciseName.trim())
+                    }
+                    if (state.showSetTarget && nextPreview.setSummary.isNotBlank()) {
+                        add(nextPreview.setSummary.trim())
+                    }
+                }
+                if (nextParts.isNotEmpty()) {
+                    "Next: ${nextParts.joinToString(" • ")}"
+                } else {
+                    ""
+                }
+            } else {
+                ""
+            }
+
+            val elapsedSec = computeElapsedSeconds(state, nowMs)
+            val subTextParts = buildList {
+                if (state.showElapsed) {
+                    add(formatElapsedDuration(elapsedSec))
+                }
+                if (state.totalSets > 0) {
+                    add("${state.completedSets}/${state.totalSets} sets")
+                }
+            }
+            val subText = if (subTextParts.isNotEmpty()) {
+                subTextParts.joinToString(" • ")
+            } else {
+                null
             }
 
             val tapIntent = Intent(
@@ -461,8 +497,7 @@ class OpenGymLiveWorkoutService : Service() {
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_open_gym)
                 .setContentTitle(contentTitle)
-                .setContentText(contentText)
-                .setSubText(subText)
+                .setContentText(primaryText)
                 .setContentIntent(tapPendingIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -474,15 +509,19 @@ class OpenGymLiveWorkoutService : Service() {
                 .setRequestPromotedOngoing(true)
                 .setShortCriticalText(shortChipText)
 
+            if (subText != null) {
+                builder.setSubText(subText)
+            }
+
             when {
-                isResting -> {
+                showRestCountdown -> {
                     builder
                         .setUsesChronometer(true)
                         .setChronometerCountDown(true)
                         .setWhen(state.restEndsAtMs)
                         .setShowWhen(true)
                 }
-                !state.isPaused && state.workoutStartedAtMs > 0L -> {
+                !isResting && !state.isPaused && state.workoutStartedAtMs > 0L && state.showElapsed -> {
                     builder
                         .setUsesChronometer(true)
                         .setChronometerCountDown(false)
@@ -496,32 +535,47 @@ class OpenGymLiveWorkoutService : Service() {
                 }
             }
 
-            val progressMax: Int
-            val progressCurrent: Int
-            if (isResting) {
-                progressMax = state.restTotalSeconds.coerceAtLeast(restRemainingSec).coerceAtLeast(1)
-                progressCurrent = (progressMax - restRemainingSec).coerceIn(0, progressMax)
-            } else {
-                progressMax = state.totalSets.coerceAtLeast(0)
-                progressCurrent = state.completedSets.coerceIn(0, progressMax)
+            var progressStyleApplied = false
+            if (state.showProgress) {
+                val progressMax: Int
+                val progressCurrent: Int
+                if (showRestCountdown) {
+                    progressMax = state.restTotalSeconds.coerceAtLeast(restRemainingSec).coerceAtLeast(1)
+                    progressCurrent = (progressMax - restRemainingSec).coerceIn(0, progressMax)
+                } else {
+                    progressMax = state.totalSets.coerceAtLeast(0)
+                    progressCurrent = state.completedSets.coerceIn(0, progressMax)
+                }
+
+                if (progressMax > 0) {
+                    if (Build.VERSION.SDK_INT >= 36) {
+                        val maxUnits = 100
+                        val currentUnits =
+                            ((progressCurrent.toFloat() / progressMax.toFloat()) * maxUnits)
+                                .roundToInt()
+                                .coerceIn(0, maxUnits)
+                        val segment = NotificationCompat.ProgressStyle.Segment(maxUnits)
+                            .setColor(state.accentColor)
+                        val progressStyle = NotificationCompat.ProgressStyle()
+                            .setProgressSegments(listOf(segment))
+                            .setProgress(currentUnits)
+                            .setStyledByProgress(true)
+                        builder.setStyle(progressStyle)
+                        progressStyleApplied = true
+                    } else {
+                        builder.setProgress(progressMax, progressCurrent, false)
+                    }
+                }
             }
 
-            if (progressMax > 0) {
-                if (Build.VERSION.SDK_INT >= 36) {
-                    val maxUnits = 100
-                    val currentUnits =
-                        ((progressCurrent.toFloat() / progressMax.toFloat()) * maxUnits)
-                            .roundToInt()
-                            .coerceIn(0, maxUnits)
-                    val segment = NotificationCompat.ProgressStyle.Segment(maxUnits)
-                        .setColor(state.accentColor)
-                    val progressStyle = NotificationCompat.ProgressStyle()
-                        .setProgressSegments(listOf(segment))
-                        .setProgress(currentUnits)
-                        .setStyledByProgress(true)
-                    builder.setStyle(progressStyle)
+            if (nextSetLine.isNotEmpty()) {
+                if (progressStyleApplied) {
+                    builder.setContentText("$primaryText • $nextSetLine")
                 } else {
-                    builder.setProgress(progressMax, progressCurrent, false)
+                    builder.setStyle(
+                        NotificationCompat.BigTextStyle()
+                            .bigText("$primaryText\n$nextSetLine"),
+                    )
                 }
             }
 

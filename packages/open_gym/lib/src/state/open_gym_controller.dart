@@ -2782,6 +2782,14 @@ class OpenGymController extends ChangeNotifier {
         _accumulatedPaused.inMilliseconds;
     final restActive =
         !_isPaused && _restEndsAt != null && _restRemainingSeconds > 0;
+    final liveConfig = _preferences.liveWidgetConfig;
+    final liveStyle = (liveConfig['style'] as String?) == 'clean'
+        ? 'clean'
+        : 'detailed';
+    bool liveBool(String key) {
+      final raw = liveConfig[key];
+      return raw is bool ? raw : true;
+    }
 
     return OpenGymLiveWorkoutPayload(
       workoutTitle: current.title,
@@ -2798,6 +2806,13 @@ class OpenGymController extends ChangeNotifier {
       hasNextIncompleteSet: queuePairs.isNotEmpty,
       nextSetsQueue: nextQueue,
       accentColor: _shortcutIconColor.toARGB32(),
+      style: liveStyle,
+      showExercise: liveBool('showExercise'),
+      showSetTarget: liveBool('showSetTarget'),
+      showRestTimer: liveBool('showRestTimer'),
+      showNextSet: liveBool('showNextSet'),
+      showElapsed: liveBool('showElapsed'),
+      showProgress: liveBool('showProgress'),
     );
   }
 

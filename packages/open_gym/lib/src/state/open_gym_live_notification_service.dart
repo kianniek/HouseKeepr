@@ -51,6 +51,13 @@ class OpenGymLiveWorkoutPayload {
     required this.hasNextIncompleteSet,
     this.nextSetsQueue = const <OpenGymLiveNextSet>[],
     this.accentColor = 0xFFC65102,
+    this.style = 'detailed',
+    this.showExercise = true,
+    this.showSetTarget = true,
+    this.showRestTimer = true,
+    this.showNextSet = true,
+    this.showElapsed = true,
+    this.showProgress = true,
   });
 
   final String workoutTitle;
@@ -67,6 +74,13 @@ class OpenGymLiveWorkoutPayload {
   final bool hasNextIncompleteSet;
   final List<OpenGymLiveNextSet> nextSetsQueue;
   final int accentColor;
+  final String style;
+  final bool showExercise;
+  final bool showSetTarget;
+  final bool showRestTimer;
+  final bool showNextSet;
+  final bool showElapsed;
+  final bool showProgress;
 
   Map<String, dynamic> toMap() => <String, dynamic>{
     'workoutTitle': workoutTitle,
@@ -83,6 +97,13 @@ class OpenGymLiveWorkoutPayload {
     'hasNextIncompleteSet': hasNextIncompleteSet,
     'nextSetsQueue': nextSetsQueue.map((e) => e.toMap()).toList(),
     'accentColor': accentColor,
+    'style': style,
+    'showExercise': showExercise,
+    'showSetTarget': showSetTarget,
+    'showRestTimer': showRestTimer,
+    'showNextSet': showNextSet,
+    'showElapsed': showElapsed,
+    'showProgress': showProgress,
   };
 
   @override
@@ -102,10 +123,17 @@ class OpenGymLiveWorkoutPayload {
           restTotalSeconds == other.restTotalSeconds &&
           hasNextIncompleteSet == other.hasNextIncompleteSet &&
           accentColor == other.accentColor &&
+          style == other.style &&
+          showExercise == other.showExercise &&
+          showSetTarget == other.showSetTarget &&
+          showRestTimer == other.showRestTimer &&
+          showNextSet == other.showNextSet &&
+          showElapsed == other.showElapsed &&
+          showProgress == other.showProgress &&
           listEquals(nextSetsQueue, other.nextSetsQueue);
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll(<Object?>[
     workoutTitle,
     exerciseName,
     setSummary,
@@ -118,8 +146,15 @@ class OpenGymLiveWorkoutPayload {
     restTotalSeconds,
     hasNextIncompleteSet,
     accentColor,
+    style,
+    showExercise,
+    showSetTarget,
+    showRestTimer,
+    showNextSet,
+    showElapsed,
+    showProgress,
     Object.hashAll(nextSetsQueue),
-  );
+  ]);
 }
 
 enum OpenGymLiveActionType {

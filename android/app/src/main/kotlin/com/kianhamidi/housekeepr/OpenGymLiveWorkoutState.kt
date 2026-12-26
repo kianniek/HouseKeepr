@@ -51,6 +51,13 @@ data class OpenGymLiveWorkoutState(
     val hasNextIncompleteSet: Boolean,
     val nextSetsQueue: List<NextSetPreview>,
     val accentColor: Int = DEFAULT_ACCENT_COLOR,
+    val style: String = DEFAULT_STYLE,
+    val showExercise: Boolean = true,
+    val showSetTarget: Boolean = true,
+    val showRestTimer: Boolean = true,
+    val showNextSet: Boolean = true,
+    val showElapsed: Boolean = true,
+    val showProgress: Boolean = true,
 ) {
     fun toJson(): String {
         val queueArray = JSONArray()
@@ -72,11 +79,23 @@ data class OpenGymLiveWorkoutState(
             put("hasNextIncompleteSet", hasNextIncompleteSet)
             put("nextSetsQueue", queueArray)
             put("accentColor", accentColor)
+            put("style", style)
+            put("showExercise", showExercise)
+            put("showSetTarget", showSetTarget)
+            put("showRestTimer", showRestTimer)
+            put("showNextSet", showNextSet)
+            put("showElapsed", showElapsed)
+            put("showProgress", showProgress)
         }.toString()
     }
 
     companion object {
         const val DEFAULT_ACCENT_COLOR: Int = 0xFFC65102.toInt()
+        const val DEFAULT_STYLE: String = "detailed"
+        const val STYLE_CLEAN: String = "clean"
+
+        private fun normalizeStyle(raw: String?): String =
+            if (raw == STYLE_CLEAN) STYLE_CLEAN else DEFAULT_STYLE
 
         fun fromMap(map: Map<*, *>): OpenGymLiveWorkoutState {
             val rawQueue = map["nextSetsQueue"] as? List<*> ?: emptyList<Any?>()
@@ -98,6 +117,13 @@ data class OpenGymLiveWorkoutState(
                 hasNextIncompleteSet = (map["hasNextIncompleteSet"] as? Boolean) ?: false,
                 nextSetsQueue = parsedQueue,
                 accentColor = (map["accentColor"] as? Number)?.toInt() ?: DEFAULT_ACCENT_COLOR,
+                style = normalizeStyle(map["style"] as? String),
+                showExercise = (map["showExercise"] as? Boolean) ?: true,
+                showSetTarget = (map["showSetTarget"] as? Boolean) ?: true,
+                showRestTimer = (map["showRestTimer"] as? Boolean) ?: true,
+                showNextSet = (map["showNextSet"] as? Boolean) ?: true,
+                showElapsed = (map["showElapsed"] as? Boolean) ?: true,
+                showProgress = (map["showProgress"] as? Boolean) ?: true,
             )
         }
 
@@ -125,6 +151,13 @@ data class OpenGymLiveWorkoutState(
                     hasNextIncompleteSet = obj.optBoolean("hasNextIncompleteSet", false),
                     nextSetsQueue = queue,
                     accentColor = obj.optInt("accentColor", DEFAULT_ACCENT_COLOR),
+                    style = normalizeStyle(obj.optString("style", DEFAULT_STYLE)),
+                    showExercise = obj.optBoolean("showExercise", true),
+                    showSetTarget = obj.optBoolean("showSetTarget", true),
+                    showRestTimer = obj.optBoolean("showRestTimer", true),
+                    showNextSet = obj.optBoolean("showNextSet", true),
+                    showElapsed = obj.optBoolean("showElapsed", true),
+                    showProgress = obj.optBoolean("showProgress", true),
                 )
             }.getOrNull()
         }
