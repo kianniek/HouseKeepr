@@ -19,7 +19,7 @@ void main() {
         await runWithTargetPlatform(TargetPlatform.android, () async {
           await pumpToolsLibraryPage(tester);
           expect(find.text('Tools Library'), findsOneWidget);
-          expect(find.text('HealthKeepr'), findsOneWidget);
+          expect(find.text('Health Keepr'), findsOneWidget);
           expect(
             shortcuts.calls.map((c) => c.method),
             contains('canPinShortcuts'),
@@ -27,7 +27,7 @@ void main() {
 
           await tester.tap(find.text('Health'));
           await tester.pump();
-          expect(find.text('HealthKeepr'), findsOneWidget);
+          expect(find.text('Health Keepr'), findsOneWidget);
           expect(find.text('Coffee Picker'), findsNothing);
 
           await tester.tap(find.byIcon(Icons.grid_view));
@@ -40,7 +40,7 @@ void main() {
         await runWithTargetPlatform(TargetPlatform.windows, () async {
           final windowsShortcuts = installShortcutsChannelMock(canPin: true);
           await pumpToolsLibraryPage(tester);
-          expect(find.text('HealthKeepr'), findsOneWidget);
+          expect(find.text('Health Keepr'), findsOneWidget);
           expect(windowsShortcuts.calls, isEmpty);
           await disposeToolsLibraryPage(tester);
         });
@@ -55,7 +55,7 @@ void main() {
 
         await runWithTargetPlatform(TargetPlatform.android, () async {
           await pumpToolsLibraryPage(tester);
-          await tester.tap(find.text('HealthKeepr'));
+          await tester.tap(find.text('Health Keepr'));
           await tester.pumpAndSettle();
 
           expect(find.text('Private & On-Device'), findsOneWidget);

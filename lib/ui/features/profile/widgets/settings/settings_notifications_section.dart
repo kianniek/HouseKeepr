@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:health_keepr/health_keepr.dart';
 
 import '../../../../../core/extensions.dart';
 import '../../../../../generated/app_localizations.dart';
@@ -129,7 +130,9 @@ class SettingsNotificationsSection extends StatelessWidget {
             SwitchListTile(
               secondary: const Icon(Icons.restaurant_outlined),
               title: const Text('Food log reminders'),
-              subtitle: const Text('Daily meal-time reminders in Food Tracker'),
+              subtitle: const Text(
+                'Daily meal-time reminders in ${FoodTrackerStrings.moduleName}',
+              ),
               value: foodLogReminders,
               onChanged: enabled ? onFoodLogRemindersChanged : null,
             ),

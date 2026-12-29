@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart'
@@ -1303,14 +1303,15 @@ class NotificationService
         ? 'housekeepr_opengym_rest_$normalizedProfile'
         : 'housekeepr_opengym_rest_silent';
     final channelName = soundEnabled
-        ? 'OpenGym Rest Timer ($normalizedProfile)'
-        : 'OpenGym Rest Timer (Silent)';
+        ? '${OpenGymStrings.moduleName} Rest Timer ($normalizedProfile)'
+        : '${OpenGymStrings.moduleName} Rest Timer (Silent)';
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
         channelName,
-        channelDescription: 'Rest timer completion alerts for OpenGym',
+        channelDescription:
+            'Rest timer completion alerts for ${OpenGymStrings.moduleName}',
         importance: Importance.high,
         priority: Priority.high,
         playSound: soundEnabled,
@@ -1454,7 +1455,7 @@ class NotificationService
         await _zonedScheduleWithFallback(
           id: notifId,
           title: title,
-          body: 'Snap or add your meal in Food Tracker.',
+          body: 'Snap or add your meal in ${FoodTrackerStrings.moduleName}.',
           scheduledDate: scheduled,
           notificationDetails: details,
           matchDateTimeComponents: DateTimeComponents.time,

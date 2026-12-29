@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:health_keepr/health_keepr.dart';
 import 'package:housekeepr/ui/features/tools/pages/tools_library_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,8 +23,8 @@ void main() {
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      expect(find.byType(ListTile), findsNWidgets(5));
-      expect(find.text('HealthKeepr'), findsOneWidget);
+      expect(find.byType(ListTile), findsNWidgets(4));
+      expect(find.text('Health Keepr'), findsOneWidget);
       expect(find.byType(GridView), findsNothing);
 
       // Toggle to grid view
@@ -58,8 +59,8 @@ void main() {
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      expect(find.byType(ListTile), findsNWidgets(5));
-      expect(find.text('HealthKeepr'), findsOneWidget);
+      expect(find.byType(ListTile), findsNWidgets(4));
+      expect(find.text('Health Keepr'), findsOneWidget);
       expect(find.byType(GridView), findsNothing);
     });
 
@@ -69,7 +70,7 @@ void main() {
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      expect(find.byType(ListTile), findsNWidgets(5));
+      expect(find.byType(ListTile), findsNWidgets(4));
 
       await tester.tap(find.text('Kitchen'));
       await tester.pump();
@@ -95,37 +96,42 @@ void main() {
       await tester.tap(find.text('All'));
       await tester.pump();
 
-      expect(find.byType(ListTile), findsNWidgets(5));
+      expect(find.byType(ListTile), findsNWidgets(4));
       expect(prefs.getString('tools_library_selected_category_v1'), isNull);
     });
   });
 
-  group('ToolsLibraryPage Food Tracker platform gating', () {
-    testWidgets('shows Food Tracker shortcut on Android', (tester) async {
+  group('ToolsLibraryPage Health Keepr consolidation', () {
+    testWidgets('does not list standalone Food Trackr entry on Android', (
+      tester,
+    ) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      expect(find.text('Food Tracker'), findsOneWidget);
-      expect(find.byType(ListTile), findsNWidgets(5));
-      debugDefaultTargetPlatformOverride = null;
-    });
-
-    testWidgets('hides Food Tracker shortcut on Desktop/Windows', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-
-      await tester.pumpWidget(buildTestableWidget());
-      await tester.pump();
-
-      expect(find.text('Food Tracker'), findsNothing);
+      expect(find.text(FoodTrackerStrings.moduleName), findsNothing);
+      expect(find.text('Health Keepr'), findsOneWidget);
       expect(find.byType(ListTile), findsNWidgets(4));
       debugDefaultTargetPlatformOverride = null;
     });
+
+    testWidgets(
+      'does not list standalone Food Trackr entry on Desktop/Windows',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+        await tester.pumpWidget(buildTestableWidget());
+        await tester.pump();
+
+        expect(find.text(FoodTrackerStrings.moduleName), findsNothing);
+        expect(find.text('Health Keepr'), findsOneWidget);
+        expect(find.byType(ListTile), findsNWidgets(4));
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
   });
 
   group('ToolsLibraryPage sorting', () {
@@ -146,7 +152,7 @@ void main() {
         final titles = listTiles.map((t) => (t.title! as Text).data!).toList();
         expect(titles, [
           'Coffee Picker',
-          'HealthKeepr',
+          'Health Keepr',
           'Medication Reminders',
           'Personal Budget Contribution',
         ]);
@@ -162,7 +168,7 @@ void main() {
         expect(reversedTitles, [
           'Personal Budget Contribution',
           'Medication Reminders',
-          'HealthKeepr',
+          'Health Keepr',
           'Coffee Picker',
         ]);
 

@@ -51,13 +51,6 @@ class ToolLibraryCard extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Text(tool.subtitle),
-        trailing: onPinShortcut == null
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.add_to_home_screen_outlined),
-                tooltip: 'Pin to home screen',
-                onPressed: onPinShortcut,
-              ),
         onLongPress: onPinShortcut,
         onTap: () => _handleTap(context),
       );
@@ -78,28 +71,12 @@ class ToolLibraryCard extends StatelessWidget {
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: AppRadii.cardBorderRadius,
               ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    tool.icon,
-                    size: 80,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  if (onPinShortcut != null)
-                    PositionedDirectional(
-                      top: AppSpacing.micro,
-                      end: AppSpacing.micro,
-                      child: IconButton(
-                        icon: const Icon(
-                          Icons.add_to_home_screen_outlined,
-                          size: AppSizing.iconSm,
-                        ),
-                        tooltip: 'Pin to home screen',
-                        onPressed: onPinShortcut,
-                      ),
-                    ),
-                ],
+              child: Center(
+                child: Icon(
+                  tool.icon,
+                  size: 80,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),

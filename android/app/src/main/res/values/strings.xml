@@ -57,10 +57,15 @@
     <string name="preview_tiramisu_espresso">Espresso</string>
     <string name="preview_tiramisu_cocoa">Cocoa powder</string>
     <string name="preview_tiramisu_eggs">Eggs</string>
-    <string name="title_open_gym">OpenGym</string>
+    <!-- When renaming OpenGym, also update:
+         - packages/health_keepr/lib/src/registry/open_gym_strings.dart (OpenGymStrings.moduleName)
+         - android/app/src/main/res/values-nl/strings.xml (title_open_gym, shortcut_open_gym_long)
+         - android/wear/src/main/res/values/strings.xml (opengym_module_name, complication_opengym_label)
+         Leave openGymName unchanged (dynamic feature module name). -->
+    <string name="title_open_gym">Gym Trackr</string>
     <string name="openGymName">openGym</string>
-    <string name="shortcut_open_gym_short">OpenGym</string>
-    <string name="shortcut_open_gym_long">Open OpenGym</string>
+    <string name="shortcut_open_gym_short">@string/title_open_gym</string>
+    <string name="shortcut_open_gym_long">Open Gym Trackr</string>
     <string name="shortcut_shopping_short">Add Item</string>
     <string name="shortcut_shopping_long">Quick-add to Shopping List</string>
     <string name="shortcut_task_short">New Task</string>

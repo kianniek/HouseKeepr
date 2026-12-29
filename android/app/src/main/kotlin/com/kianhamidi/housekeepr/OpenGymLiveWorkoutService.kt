@@ -365,8 +365,9 @@ class OpenGymLiveWorkoutService : Service() {
         fun createChannelIfNeeded(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val moduleName = context.getString(R.string.title_open_gym)
             nm.createNotificationChannelGroup(
-                NotificationChannelGroup("group_opengym", "OpenGym Fitness")
+                NotificationChannelGroup("group_opengym", "$moduleName Fitness")
             )
             val existing = nm.getNotificationChannel(CHANNEL_ID)
             if (existing != null &&
@@ -377,11 +378,11 @@ class OpenGymLiveWorkoutService : Service() {
             }
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                "$moduleName Live Workout",
                 existing?.importance?.coerceAtLeast(NotificationManager.IMPORTANCE_DEFAULT)
                     ?: NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "Live workout progress and rest timer status chip for OpenGym"
+                description = "Live workout progress and rest timer status chip for $moduleName"
                 group = "group_opengym"
                 setSound(null, null)
                 enableVibration(false)

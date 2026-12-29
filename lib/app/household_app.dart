@@ -31,6 +31,7 @@ import '../services/notification_service.dart';
 import '../services/shopping_products_service.dart';
 import '../services/widget_service.dart';
 import '../services/write_queue.dart';
+import '../ui/features/food_tracker/food_barcode_scanner_page.dart';
 import 'app_keys.dart';
 import 'household_app_content.dart';
 import 'stage_loading_scaffold.dart';
@@ -231,6 +232,13 @@ class _HouseholdAppState extends State<HouseholdApp> {
     );
     FoodTrackerLauncher.registerDefaultReminderScheduler(
       NotificationService.instance,
+    );
+    FoodTrackerLauncher.registerDefaultBarcodeScanner(
+      (ctx) => Navigator.of(ctx).push<String>(
+        MaterialPageRoute<String>(
+          builder: (_) => const FoodBarcodeScannerPage(),
+        ),
+      ),
     );
     await NotificationService.instance.init(
       prefs,
