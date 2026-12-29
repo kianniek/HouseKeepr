@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:health_keepr/health_keepr.dart';
 
 /// About & updates settings: version v1.4.7, release notes, support, and AGPL v3 / NOTICE.md.
 class AboutUpdatesSettingsPage extends StatelessWidget {
@@ -55,11 +56,11 @@ class AboutUpdatesSettingsPage extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Support openGym'),
+        title: const Text('Support ${OpenGymStrings.moduleName}'),
         content: const Text(
-          'OpenGym is free, open-source software (AGPL v3). '
+          '${OpenGymStrings.moduleName} is free, open-source software (AGPL v3). '
           'You can support development by starring the repository, reporting '
-          'bugs, or sharing OpenGym with training partners.',
+          'bugs, or sharing ${OpenGymStrings.moduleName} with training partners.',
         ),
         actions: <Widget>[
           TextButton(
@@ -92,7 +93,7 @@ class AboutUpdatesSettingsPage extends StatelessWidget {
         title: const Text('AGPL v3 / NOTICE.md'),
         content: const SingleChildScrollView(
           child: Text(
-            'OpenGym Module for HealthKeepr\n'
+            '${OpenGymStrings.moduleName} Module for Health Keepr\n'
             'Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).\n\n'
             'Exercise catalog & body map SVG paths are included under their '
             'respective open-source notices in NOTICE.md. '
@@ -118,7 +119,7 @@ class AboutUpdatesSettingsPage extends StatelessWidget {
         children: <Widget>[
           ListTile(
             leading: const Icon(Icons.info_outline),
-            title: const Text('OpenGym'),
+            title: const Text(OpenGymStrings.moduleName),
             subtitle: const Text('Version $appVersion • 100% local-first'),
           ),
           const Divider(),
@@ -131,8 +132,10 @@ class AboutUpdatesSettingsPage extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.favorite_outline),
-            title: const Text('Support openGym'),
-            subtitle: const Text('Contribute, star, or share OpenGym'),
+            title: const Text('Support ${OpenGymStrings.moduleName}'),
+            subtitle: const Text(
+              'Contribute, star, or share ${OpenGymStrings.moduleName}',
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showSupportDialog(context),
           ),

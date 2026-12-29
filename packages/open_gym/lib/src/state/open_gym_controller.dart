@@ -502,7 +502,7 @@ class OpenGymController extends ChangeNotifier {
         soundProfileId: _preferences.restSound,
         soundEnabled: _preferences.soundEnabled,
         hapticsEnabled: _preferences.hapticsEnabled,
-        workoutTitle: _activeWorkout?.title ?? 'OpenGym',
+        workoutTitle: _activeWorkout?.title ?? OpenGymStrings.moduleName,
       ),
     );
   }
@@ -1131,7 +1131,9 @@ class OpenGymController extends ChangeNotifier {
     }
 
     List<RecordKind> earnedPrs = const <RecordKind>[];
-    if (current.countForProgression && entry.countForProgression) {
+    if (isModuleEnabled('personal_records') &&
+        current.countForProgression &&
+        entry.countForProgression) {
       final baseline = _prService.baselineFor(
         entry.exerciseId,
         _history,
@@ -1160,10 +1162,10 @@ class OpenGymController extends ChangeNotifier {
 
     final effectiveRest =
         updatedSet.restOverrideSeconds ??
-        (updatedSet.isWarmup && _preferences.restBetweenWarmups > 0
+        (updatedSet.isWarmup
             ? _preferences.restBetweenWarmups
             : entry.restSeconds);
-    if (startRestTimer && effectiveRest > 0) {
+    if (startRestTimer && isModuleEnabled('rest_timer') && effectiveRest > 0) {
       startRest(effectiveRest);
     } else {
       _persistActiveSession();
@@ -1224,6 +1226,14 @@ class OpenGymController extends ChangeNotifier {
         _restCompletedNonce++;
         timer.cancel();
         _cancelRestNotification();
+        if (_preferences.nextExerciseWhenRestEnds) {
+          final upcoming = _findNextIncompleteSet(
+            preferredEntryIndex: _selectedEntryIndex,
+          );
+          if (upcoming != null && upcoming.$1 != _selectedEntryIndex) {
+            _selectedEntryIndex = upcoming.$1;
+          }
+        }
         _soundService.playRestEndChime(
           kind: _preferences.restSound,
           soundEnabled: _preferences.soundEnabled,
@@ -2296,8 +2306,81 @@ class OpenGymController extends ChangeNotifier {
   List<ExerciseRecordBaseline> get allPersonalRecords =>
       _prService.allRecords(_history, formula: _preferences.oneRmFormula);
 
+  double get effectiveBodyweightKg =>
+      _preferences.dailyWeighInValue ??
+      (_weighIns.isNotEmpty ? _weighIns.first.weightKg : 0.0);
+
+  double volumeForEntry(WorkoutEntry entry) {
+    final equip = entry.equipment.toLowerCase();
+    final isBodyweight =
+        equip.contains('body weight') || equip.contains('bodyweight');
+    final bw = effectiveBodyweightKg;
+    var total = 0.0;
+    for (final s in entry.sets) {
+      if (!s.isCompleted) continue;
+      if (!_preferences.countWarmupsInVolume && s.isWarmup) continue;
+      final effectiveWeight =
+          (isBodyweight && _preferences.countBodyweightInLifts)
+          ? (s.weight + bw)
+          : s.weight;
+      total += effectiveWeight * s.reps;
+    }
+    return total;
+  }
+
+  double volumeForWorkout(WorkoutLog log) =>
+      log.entries.fold<double>(0, (sum, entry) => sum + volumeForEntry(entry));
+
   double get totalLifetimeVolume =>
-      _history.fold<double>(0, (sum, log) => sum + log.totalVolume);
+      _history.fold<double>(0, (sum, log) => sum + volumeForWorkout(log));
+
+  bool isModuleEnabled(String key) => _preferences.modules[key] ?? true;
+
+  double nextDumbbellWeight(double current, {required int direction}) {
+    final owned = _preferences.ownedDumbbells;
+    if (owned.isEmpty) {
+      return (current + direction).clamp(0, 9999).toDouble();
+    }
+    final sorted = List<double>.from(owned)..sort();
+    if (direction > 0) {
+      for (final w in sorted) {
+        if (w > current) return w;
+      }
+      return (current + 1).clamp(0, 9999).toDouble();
+    }
+    for (var i = sorted.length - 1; i >= 0; i--) {
+      if (sorted[i] < current) return sorted[i];
+    }
+    return (current - 1).clamp(0, 9999).toDouble();
+  }
+
+  String? equipmentCompatibilityNote(WorkoutEntry entry) {
+    final nameLower = entry.exerciseName.toLowerCase();
+    final equipLower = entry.equipment.toLowerCase();
+    if (_preferences.benchType == 'none' &&
+        (nameLower.contains('bench') || equipLower.contains('bench'))) {
+      return 'No bench configured';
+    }
+    if (_preferences.benchType == 'flat' &&
+        nameLower.contains('bench') &&
+        (nameLower.contains('incline') || nameLower.contains('decline'))) {
+      return 'Flat bench only';
+    }
+    if (equipLower.contains('band') &&
+        _preferences.resistanceBands.isNotEmpty) {
+      return 'Bands: ${_preferences.resistanceBands.join(', ')}';
+    }
+    return null;
+  }
+
+  bool get shouldSuggestDeload {
+    if (!isModuleEnabled('fatigue_recovery') ||
+        !_preferences.suggestDeload ||
+        _preferences.deloadWeeks <= 0) {
+      return false;
+    }
+    return weeklyStreak.currentWeeks >= _preferences.deloadWeeks;
+  }
 
   ({int currentWeeks, int longestWeeks}) get weeklyStreak =>
       _analyticsService.weeklyStreak(
@@ -2825,9 +2908,10 @@ class OpenGymController extends ChangeNotifier {
       case ExerciseMode.reps:
         if (set.weight > 0 && set.reps > 0) {
           final w = set.weight;
+          final decimals = _preferences.weightDecimals.clamp(1, 2);
           final weightStr = w == w.roundToDouble()
               ? w.toStringAsFixed(0)
-              : w.toStringAsFixed(1);
+              : double.parse(w.toStringAsFixed(decimals)).toString();
           return '$prefix • $weightStr $unit × ${set.reps}';
         }
         if (set.reps > 0) {

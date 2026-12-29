@@ -5,12 +5,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
+import 'package:health_keepr/health_keepr.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../state/open_gym_controller.dart';
+import '../widgets/performance_report_pdf.dart';
 
 /// Data & backup settings: JSON file export/import, PDF performance report,
 /// CSV export, CSV/XML app import, Hevy API import, WebDAV backup/restore,
@@ -86,7 +85,8 @@ class DataBackupSettingsPage extends StatelessWidget {
             controller: textCtrl,
             maxLines: 6,
             decoration: const InputDecoration(
-              hintText: 'Paste exported OpenGym backup JSON here...',
+              hintText:
+                  'Paste exported ${OpenGymStrings.moduleName} backup JSON here...',
               border: OutlineInputBorder(),
             ),
           ),
@@ -133,73 +133,8 @@ class DataBackupSettingsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _exportPdfReport(BuildContext context) async {
-    final prefs = controller.preferences;
-    final unit = prefs.weightUnit;
-    final history = controller.history;
-    final totalVolume = controller.totalLifetimeVolume;
-    final doc = pw.Document();
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        build: (pw.Context _) => <pw.Widget>[
-          pw.Header(
-            level: 0,
-            child: pw.Text(
-              'OpenGym Performance Report',
-              style: pw.TextStyle(
-                fontSize: 22,
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
-          ),
-          pw.Paragraph(
-            text:
-                'Total workouts: ${history.length}  |  '
-                'Lifetime volume: ${totalVolume.toStringAsFixed(0)} $unit  |  '
-                'Weekly streak: ${controller.weeklyStreak} wks',
-          ),
-          pw.SizedBox(height: 12),
-          pw.Text(
-            'Recent Workouts',
-            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
-          ),
-          pw.SizedBox(height: 6),
-          if (history.isEmpty)
-            pw.Text('No completed workouts recorded yet.')
-          else
-            pw.TableHelper.fromTextArray(
-              headers: <String>['Date', 'Workout', 'Sets', 'Volume ($unit)'],
-              data: history.take(30).map((w) {
-                final date = w.startedAt.length >= 10
-                    ? w.startedAt.substring(0, 10)
-                    : w.startedAt;
-                return <String>[
-                  date,
-                  w.title,
-                  '${w.completedSetsCount}',
-                  w.totalVolume.toStringAsFixed(0),
-                ];
-              }).toList(),
-            ),
-        ],
-      ),
-    );
-
-    final bytes = await doc.save();
-    try {
-      await Printing.sharePdf(
-        bytes: bytes,
-        filename: 'opengym_performance_report.pdf',
-      );
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open PDF share sheet: $e')),
-        );
-      }
-    }
+  Future<void> _exportPdfReport(BuildContext context) {
+    return PerformanceReportPdf.showRangeDialog(context, controller);
   }
 
   Future<void> _importFromAnotherApp(BuildContext context) async {
@@ -471,7 +406,7 @@ class DataBackupSettingsPage extends StatelessWidget {
         title: const Text('Reset everything?'),
         content: const Text(
           'This permanently deletes all workouts, routines, measurements, '
-          'photos, and settings, restoring OpenGym to factory defaults.',
+          'photos, and settings, restoring ${OpenGymStrings.moduleName} to factory defaults.',
         ),
         actions: <Widget>[
           TextButton(
@@ -493,7 +428,9 @@ class DataBackupSettingsPage extends StatelessWidget {
       await controller.resetEverything();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('OpenGym reset to defaults.')),
+          const SnackBar(
+            content: Text('${OpenGymStrings.moduleName} reset to defaults.'),
+          ),
         );
       }
     }
@@ -571,7 +508,9 @@ class DataBackupSettingsPage extends StatelessWidget {
               'Reset everything',
               style: TextStyle(color: errorColor),
             ),
-            subtitle: const Text('Erase all OpenGym data and restore defaults'),
+            subtitle: const Text(
+              'Erase all ${OpenGymStrings.moduleName} data and restore defaults',
+            ),
             onTap: () => _confirmResetEverything(context),
           ),
         ],

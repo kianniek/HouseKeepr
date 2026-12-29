@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:health_keepr/health_keepr.dart';
 
 import '../models/health_connect_models.dart';
 import '../state/open_gym_controller.dart';
@@ -125,7 +126,7 @@ class HealthConnectSettingsScreen extends StatelessWidget {
                             Text(
                               settings.lastSyncedAt != null
                                   ? 'Last synced: ${settings.lastSyncedAt}'
-                                  : 'Data stays on-device between OpenGym and Android Health Connect.',
+                                  : 'Data stays on-device between ${OpenGymStrings.moduleName} and Android Health Connect.',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -195,7 +196,7 @@ class HealthConnectSettingsScreen extends StatelessWidget {
               SwitchListTile(
                 title: const Text('Write Finished Workouts'),
                 subtitle: const Text(
-                  'Export completed OpenGym sessions as ExerciseSessionRecord',
+                  'Export completed ${OpenGymStrings.moduleName} sessions as ExerciseSessionRecord',
                 ),
                 value: settings.writeWorkouts,
                 onChanged: settings.enabled

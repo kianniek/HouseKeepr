@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:health_keepr/health_keepr.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -751,7 +752,8 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                       await SharePlus.instance.share(
                         ShareParams(
                           text: payload,
-                          subject: '${_template.name} — OpenGym Routine',
+                          subject:
+                              '${_template.name} — ${OpenGymStrings.moduleName} Routine',
                         ),
                       );
                     } catch (_) {

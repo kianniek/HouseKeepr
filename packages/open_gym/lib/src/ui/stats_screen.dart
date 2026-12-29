@@ -823,46 +823,56 @@ class _StatsScreenState extends State<StatsScreen> {
       Card(
         child: Column(
           children: <Widget>[
-            ListTile(
-              leading: const Icon(Icons.balance_outlined),
-              title: const Text('Structural balance'),
-              subtitle: const Text('Poliquin, Thibaudeau & ATG lift ratios'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  settings: const RouteSettings(
-                    name: StructuralBalanceScreen.routeName,
-                  ),
-                  builder: (_) =>
-                      StructuralBalanceScreen(controller: widget.controller),
-                ),
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              title: const Text('Body measurements'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(title: const Text('Body Measurements')),
-                    body: MeasurementsScreen(controller: widget.controller),
+            if (widget.controller.isModuleEnabled(
+              'structural_balance',
+            )) ...<Widget>[
+              ListTile(
+                leading: const Icon(Icons.balance_outlined),
+                title: const Text('Structural balance'),
+                subtitle: const Text('Poliquin, Thibaudeau & ATG lift ratios'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(
+                      name: StructuralBalanceScreen.routeName,
+                    ),
+                    builder: (_) =>
+                        StructuralBalanceScreen(controller: widget.controller),
                   ),
                 ),
               ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              title: const Text('Progress photos'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      ProgressPhotosScreen(controller: widget.controller),
+              const Divider(height: 1),
+            ],
+            if (widget.controller.isModuleEnabled('measurements')) ...<Widget>[
+              ListTile(
+                title: const Text('Body measurements'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Body Measurements')),
+                      body: MeasurementsScreen(controller: widget.controller),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const Divider(height: 1),
+              const Divider(height: 1),
+            ],
+            if (widget.controller.isModuleEnabled(
+              'progress_photos',
+            )) ...<Widget>[
+              ListTile(
+                title: const Text('Progress photos'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        ProgressPhotosScreen(controller: widget.controller),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+            ],
             ListTile(
               title: const Text('Tools & Calculators'),
               trailing: const Icon(Icons.chevron_right),

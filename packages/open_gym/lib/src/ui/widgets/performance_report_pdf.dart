@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:health_keepr/health_keepr.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -190,7 +191,7 @@ class PerformanceReportPdf {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: <pw.Widget>[
                 pw.Text(
-                  'OpenGym Performance Report',
+                  '${OpenGymStrings.moduleName} Performance Report',
                   style: pw.TextStyle(
                     fontSize: 22,
                     fontWeight: pw.FontWeight.bold,
@@ -255,7 +256,13 @@ class PerformanceReportPdf {
             pw.Text('No workouts logged in this period.')
           else
             pw.TableHelper.fromTextArray(
-              headers: <String>['Date', 'Workout', 'Duration', 'Sets', 'Volume'],
+              headers: <String>[
+                'Date',
+                'Workout',
+                'Duration',
+                'Sets',
+                'Volume',
+              ],
               data: logs.map((w) {
                 final dt = DateTime.tryParse(w.startedAt)?.toLocal();
                 return <String>[

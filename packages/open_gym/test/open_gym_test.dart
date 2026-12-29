@@ -435,7 +435,7 @@ void main() {
         );
         for (
           var i = 0;
-          i < 60 && find.text('OpenGym').evaluate().isEmpty;
+          i < 60 && find.text(OpenGymStrings.moduleName).evaluate().isEmpty;
           i++
         ) {
           await tester.runAsync(
@@ -444,7 +444,7 @@ void main() {
           await tester.pump();
         }
 
-        expect(find.text('OpenGym'), findsOneWidget);
+        expect(find.text(OpenGymStrings.moduleName), findsOneWidget);
         expect(find.text('Home'), findsOneWidget);
         expect(find.text('Plan'), findsOneWidget);
         expect(find.text('Start'), findsOneWidget);
@@ -637,7 +637,7 @@ void main() {
         );
         for (
           var i = 0;
-          i < 60 && find.text('OpenGym').evaluate().isEmpty;
+          i < 60 && find.text(OpenGymStrings.moduleName).evaluate().isEmpty;
           i++
         ) {
           await tester.runAsync(
@@ -954,7 +954,7 @@ void main() {
         );
         for (
           var i = 0;
-          i < 60 && find.text('OpenGym').evaluate().isEmpty;
+          i < 60 && find.text(OpenGymStrings.moduleName).evaluate().isEmpty;
           i++
         ) {
           await tester.runAsync(

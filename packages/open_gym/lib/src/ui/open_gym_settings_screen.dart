@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:health_keepr/health_keepr.dart';
 
 import '../models/health_connect_models.dart';
 import '../state/open_gym_controller.dart';
@@ -41,9 +42,9 @@ class _OpenGymSettingsScreenState extends State<OpenGymSettingsScreen> {
   }
 
   void _push(Widget page) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => page),
-    );
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute<void>(builder: (_) => page));
   }
 
   List<_SearchEntry> _buildSearchIndex() {
@@ -173,16 +174,18 @@ class _OpenGymSettingsScreenState extends State<OpenGymSettingsScreen> {
         final searchResults = q.isEmpty
             ? const <_SearchEntry>[]
             : _buildSearchIndex()
-                .where(
-                  (e) =>
-                      e.title.toLowerCase().contains(q) ||
-                      e.category.toLowerCase().contains(q) ||
-                      e.keywords.toLowerCase().contains(q),
-                )
-                .toList();
+                  .where(
+                    (e) =>
+                        e.title.toLowerCase().contains(q) ||
+                        e.category.toLowerCase().contains(q) ||
+                        e.keywords.toLowerCase().contains(q),
+                  )
+                  .toList();
 
         return Scaffold(
-          appBar: AppBar(title: const Text('OpenGym Settings')),
+          appBar: AppBar(
+            title: const Text('${OpenGymStrings.moduleName} Settings'),
+          ),
           body: ListView(
             children: <Widget>[
               Padding(
@@ -212,9 +215,7 @@ class _OpenGymSettingsScreenState extends State<OpenGymSettingsScreen> {
                 if (searchResults.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Center(
-                      child: Text('No matching settings found.'),
-                    ),
+                    child: Center(child: Text('No matching settings found.')),
                   )
                 else
                   for (final item in searchResults)
@@ -339,7 +340,8 @@ class _OpenGymSettingsScreenState extends State<OpenGymSettingsScreen> {
                         : 'Off (tap to configure)',
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _push(HealthConnectSettingsScreen(controller: c)),
+                  onTap: () =>
+                      _push(HealthConnectSettingsScreen(controller: c)),
                 ),
                 ListTile(
                   leading: Icon(
@@ -393,7 +395,7 @@ class _OpenGymSettingsScreenState extends State<OpenGymSettingsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 24),
                   child: Text(
-                    'OpenGym ${AboutUpdatesSettingsPage.appVersion}',
+                    '${OpenGymStrings.moduleName} ${AboutUpdatesSettingsPage.appVersion}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -478,14 +480,16 @@ class _PinOpenGymTileState extends State<_PinOpenGymTile> {
     if (!_supported) return const SizedBox.shrink();
     return ListTile(
       leading: const Icon(Icons.add_to_home_screen_outlined),
-      title: const Text('Pin OpenGym to Home Screen'),
-      subtitle: const Text('Add a direct OpenGym icon to your launcher'),
+      title: const Text('Pin ${OpenGymStrings.moduleName} to Home Screen'),
+      subtitle: const Text(
+        'Add a direct ${OpenGymStrings.moduleName} icon to your launcher',
+      ),
       onTap: () async {
         try {
           await _shortcutsChannel.invokeMethod<bool>('pinShortcut', {
             'id': 'open_gym',
-            'shortLabel': 'OpenGym',
-            'longLabel': 'Open OpenGym',
+            'shortLabel': OpenGymStrings.moduleName,
+            'longLabel': 'Open ${OpenGymStrings.moduleName}',
             'uri': 'housekeepr://opengym',
             'iconKey': 'open_gym',
           });

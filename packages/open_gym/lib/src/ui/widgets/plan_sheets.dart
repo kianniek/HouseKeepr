@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:health_keepr/health_keepr.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -108,7 +109,7 @@ Future<void> showPlanOptionsSheet(
               icon: Icons.ios_share_rounded,
               title: 'Export plan file',
               subtitle:
-                  'A small file a friend can import into their own openGym. Routines only, none of your workouts or weigh-ins.',
+                  'A small file a friend can import into their own ${OpenGymStrings.moduleName}. Routines only, none of your workouts or weigh-ins.',
               enabled: hasRoutines,
               onTap: () async {
                 final payload = await controller.exportPlanJson();
@@ -124,8 +125,8 @@ Future<void> showPlanOptionsSheet(
                           name: 'opengym-plan.json',
                         ),
                       ],
-                      subject: 'OpenGym Training Plan',
-                      text: 'OpenGym training plan export',
+                      subject: '${OpenGymStrings.moduleName} Training Plan',
+                      text: '${OpenGymStrings.moduleName} training plan export',
                     ),
                   );
                 } catch (_) {
@@ -234,7 +235,7 @@ Future<void> _printOrSavePlanPdf(
           pw.Header(
             level: 0,
             child: pw.Text(
-              'OpenGym Training Plan',
+              '${OpenGymStrings.moduleName} Training Plan',
               style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
             ),
           ),
@@ -379,7 +380,7 @@ Future<void> _showImportPlanDialog(
         controller: textCtrl,
         maxLines: 6,
         decoration: const InputDecoration(
-          hintText: 'Paste exported OpenGym plan JSON...',
+          hintText: 'Paste exported ${OpenGymStrings.moduleName} plan JSON...',
           border: OutlineInputBorder(),
         ),
       ),

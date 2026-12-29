@@ -482,92 +482,128 @@ class _HomeTabState extends State<_HomeTab> {
       builder: (sheetCtx) => StatefulBuilder(
         builder: (context, setSheetState) {
           final theme = Theme.of(context);
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Text(
-                      'Customize · Home',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+          return SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Text(
+                        'Customize · Home',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    FilledButton(
-                      onPressed: () async {
-                        await _saveHomeCardConfigs(configs);
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                      },
-                      child: const Text('Done'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ...configs.asMap().entries.map((entry) {
-                  final idx = entry.key;
-                  final item = entry.value;
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      title: Text(labelFor(item.id)),
-                      leading: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          IconButton(
-                            icon: const Icon(Icons.arrow_upward, size: 18),
-                            onPressed: idx > 0
-                                ? () {
-                                    setSheetState(() {
-                                      final moved = configs.removeAt(idx);
-                                      configs.insert(idx - 1, moved);
-                                    });
-                                  }
-                                : null,
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.arrow_downward, size: 18),
-                            onPressed: idx < configs.length - 1
-                                ? () {
-                                    setSheetState(() {
-                                      final moved = configs.removeAt(idx);
-                                      configs.insert(idx + 1, moved);
-                                    });
-                                  }
-                                : null,
-                          ),
-                        ],
-                      ),
-                      trailing: SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        segments: const <ButtonSegment<String>>[
-                          ButtonSegment<String>(
-                            value: 'shown',
-                            label: Text('Show'),
-                          ),
-                          ButtonSegment<String>(
-                            value: 'collapsed',
-                            label: Text('Compact'),
-                          ),
-                          ButtonSegment<String>(
-                            value: 'hidden',
-                            label: Text('Hide'),
-                          ),
-                        ],
-                        selected: <String>{item.state},
-                        onSelectionChanged: (sel) {
-                          setSheetState(() {
-                            configs[idx] = (id: item.id, state: sel.first);
-                          });
+                      FilledButton(
+                        onPressed: () async {
+                          await _saveHomeCardConfigs(configs);
+                          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
                         },
+                        child: const Text('Done'),
                       ),
-                    ),
-                  );
-                }),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ...configs.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final item = entry.value;
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 8, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    labelFor(item.id),
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Move up',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.arrow_upward,
+                                    size: 18,
+                                  ),
+                                  onPressed: idx > 0
+                                      ? () {
+                                          setSheetState(() {
+                                            final moved = configs.removeAt(idx);
+                                            configs.insert(idx - 1, moved);
+                                          });
+                                        }
+                                      : null,
+                                ),
+                                IconButton(
+                                  tooltip: 'Move down',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.arrow_downward,
+                                    size: 18,
+                                  ),
+                                  onPressed: idx < configs.length - 1
+                                      ? () {
+                                          setSheetState(() {
+                                            final moved = configs.removeAt(idx);
+                                            configs.insert(idx + 1, moved);
+                                          });
+                                        }
+                                      : null,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: SegmentedButton<String>(
+                                showSelectedIcon: false,
+                                style: const ButtonStyle(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                segments: const <ButtonSegment<String>>[
+                                  ButtonSegment<String>(
+                                    value: 'shown',
+                                    label: Text('Show'),
+                                  ),
+                                  ButtonSegment<String>(
+                                    value: 'collapsed',
+                                    label: Text('Compact'),
+                                  ),
+                                  ButtonSegment<String>(
+                                    value: 'hidden',
+                                    label: Text('Hide'),
+                                  ),
+                                ],
+                                selected: <String>{item.state},
+                                onSelectionChanged: (sel) {
+                                  setSheetState(() {
+                                    configs[idx] = (
+                                      id: item.id,
+                                      state: sel.first,
+                                    );
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
             ),
           );
         },
@@ -998,7 +1034,7 @@ class _HomeTabState extends State<_HomeTab> {
         Row(
           children: <Widget>[
             IconButton(
-              tooltip: 'Back to HealthKeepr',
+              tooltip: 'Back to Health Keepr',
               icon: const Icon(Icons.arrow_back),
               onPressed: widget.onExitModule,
             ),
@@ -1008,7 +1044,7 @@ class _HomeTabState extends State<_HomeTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'OpenGym',
+                    OpenGymStrings.moduleName,
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1255,8 +1291,32 @@ class _HomeTabState extends State<_HomeTab> {
             ),
           ),
         ),
+        if (controller.shouldSuggestDeload) ...<Widget>[
+          const SizedBox(height: 16),
+          Card(
+            color: colorScheme.secondaryContainer,
+            child: ListTile(
+              leading: Icon(
+                Icons.self_improvement_outlined,
+                color: colorScheme.onSecondaryContainer,
+              ),
+              title: Text(
+                'Deload week suggested',
+                style: TextStyle(color: colorScheme.onSecondaryContainer),
+              ),
+              subtitle: Text(
+                "You've trained ${controller.weeklyStreak.currentWeeks} weeks in a row (cadence: every ${controller.preferences.deloadWeeks} wks). Consider a lighter recovery week.",
+                style: TextStyle(color: colorScheme.onSecondaryContainer),
+              ),
+            ),
+          ),
+        ],
         for (final card in cardConfigs)
-          if (card.state != 'hidden') ...<Widget>[
+          if (card.state != 'hidden' &&
+              (card.id != 'body_weight' ||
+                  controller.isModuleEnabled('body_tracking')) &&
+              (card.id != 'body_measurements' ||
+                  controller.isModuleEnabled('measurements'))) ...<Widget>[
             const SizedBox(height: 16),
             switch (card.id) {
               'body_weight' => _buildBodyWeightCard(

@@ -236,6 +236,11 @@ class _StepperSetRow extends StatelessWidget {
     required this.effortMode,
     this.plateHint,
     this.autoStartTimer = false,
+    this.rateWarmupsToo = false,
+    this.keepTimingAfterTarget = true,
+    this.weightDecimals = 1,
+    this.onWeightMinus,
+    this.onWeightPlus,
     required this.onWeightChanged,
     required this.onRepsChanged,
     required this.onDurationChanged,
@@ -254,6 +259,11 @@ class _StepperSetRow extends StatelessWidget {
   final String effortMode;
   final String? plateHint;
   final bool autoStartTimer;
+  final bool rateWarmupsToo;
+  final bool keepTimingAfterTarget;
+  final int weightDecimals;
+  final VoidCallback? onWeightMinus;
+  final VoidCallback? onWeightPlus;
   final ValueChanged<double> onWeightChanged;
   final ValueChanged<int> onRepsChanged;
   final ValueChanged<int> onDurationChanged;
@@ -332,14 +342,22 @@ class _StepperSetRow extends StatelessWidget {
                 child: _NumericStepperPill(
                   displayText: set.weight % 1 == 0
                       ? set.weight.toInt().toString()
-                      : set.weight.toStringAsFixed(1),
+                      : double.parse(
+                          set.weight.toStringAsFixed(
+                            weightDecimals.clamp(1, 2),
+                          ),
+                        ).toString(),
                   allowDecimal: true,
-                  onMinus: () => onWeightChanged(
-                    (set.weight - 1).clamp(0, 9999).toDouble(),
-                  ),
-                  onPlus: () => onWeightChanged(
-                    (set.weight + 1).clamp(0, 9999).toDouble(),
-                  ),
+                  onMinus:
+                      onWeightMinus ??
+                      () => onWeightChanged(
+                        (set.weight - 1).clamp(0, 9999).toDouble(),
+                      ),
+                  onPlus:
+                      onWeightPlus ??
+                      () => onWeightChanged(
+                        (set.weight + 1).clamp(0, 9999).toDouble(),
+                      ),
                   onSubmitted: (raw) {
                     final parsed = double.tryParse(raw.replaceAll(',', '.'));
                     if (parsed != null && parsed >= 0) {
@@ -380,27 +398,30 @@ class _StepperSetRow extends StatelessWidget {
               ),
               if (effortMode != 'off') ...<Widget>[
                 const SizedBox(width: 8),
-                SizedBox(
-                  width: 44,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: onOpenEffortModal,
-                    child: Container(
-                      height: 38,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: _effortCellColor(set, effortMode, colorScheme),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        _effortDisplayText(set, effortMode),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+                if (!set.isWarmup || rateWarmupsToo)
+                  SizedBox(
+                    width: 44,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: onOpenEffortModal,
+                      child: Container(
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _effortCellColor(set, effortMode, colorScheme),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          _effortDisplayText(set, effortMode),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
+                  )
+                else
+                  const SizedBox(width: 44),
               ],
               const SizedBox(width: 8),
               InkWell(
@@ -438,6 +459,7 @@ class _StepperSetRow extends StatelessWidget {
               child: _WorkHoldTimerChip(
                 targetSeconds: timeVal > 0 ? timeVal : 30,
                 autoStart: autoStartTimer,
+                keepTimingAfterTarget: keepTimingAfterTarget,
                 onCompleted: onToggleDone,
               ),
             ),
@@ -607,11 +629,13 @@ class _WorkHoldTimerChip extends StatefulWidget {
   const _WorkHoldTimerChip({
     required this.targetSeconds,
     required this.autoStart,
+    this.keepTimingAfterTarget = true,
     required this.onCompleted,
   });
 
   final int targetSeconds;
   final bool autoStart;
+  final bool keepTimingAfterTarget;
   final VoidCallback onCompleted;
 
   @override
@@ -621,6 +645,7 @@ class _WorkHoldTimerChip extends StatefulWidget {
 class _WorkHoldTimerChipState extends State<_WorkHoldTimerChip> {
   Timer? _timer;
   late int _remaining = widget.targetSeconds;
+  int _overtimeSeconds = 0;
   bool _running = false;
 
   @override
@@ -636,6 +661,7 @@ class _WorkHoldTimerChipState extends State<_WorkHoldTimerChip> {
     super.didUpdateWidget(oldWidget);
     if (!_running && oldWidget.targetSeconds != widget.targetSeconds) {
       _remaining = widget.targetSeconds;
+      _overtimeSeconds = 0;
     }
   }
 
@@ -653,15 +679,21 @@ class _WorkHoldTimerChipState extends State<_WorkHoldTimerChip> {
         t.cancel();
         return;
       }
-      if (_remaining <= 1) {
-        t.cancel();
-        setState(() {
-          _remaining = 0;
-          _running = false;
-        });
-        widget.onCompleted();
-      } else {
+      if (_remaining > 1) {
         setState(() => _remaining--);
+      } else if (_remaining == 1) {
+        if (!widget.keepTimingAfterTarget) {
+          t.cancel();
+          setState(() {
+            _remaining = 0;
+            _running = false;
+          });
+          widget.onCompleted();
+        } else {
+          setState(() => _remaining = 0);
+        }
+      } else if (widget.keepTimingAfterTarget) {
+        setState(() => _overtimeSeconds++);
       }
     });
   }
@@ -671,19 +703,29 @@ class _WorkHoldTimerChipState extends State<_WorkHoldTimerChip> {
     setState(() => _running = false);
   }
 
+  void _finishHold() {
+    _timer?.cancel();
+    setState(() => _running = false);
+    widget.onCompleted();
+  }
+
   void _reset() {
     _timer?.cancel();
     setState(() {
       _running = false;
       _remaining = widget.targetSeconds;
+      _overtimeSeconds = 0;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final mm = (_remaining ~/ 60).toString().padLeft(2, '0');
-    final ss = (_remaining % 60).toString().padLeft(2, '0');
+    final inOvertime = _remaining == 0 && widget.keepTimingAfterTarget;
+    final displaySeconds = inOvertime ? _overtimeSeconds : _remaining;
+    final mm = (displaySeconds ~/ 60).toString().padLeft(2, '0');
+    final ss = (displaySeconds % 60).toString().padLeft(2, '0');
+    final label = inOvertime ? 'Hold +$mm:$ss' : 'Hold $mm:$ss';
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -694,10 +736,17 @@ class _WorkHoldTimerChipState extends State<_WorkHoldTimerChip> {
             size: 16,
             color: colorScheme.primary,
           ),
-          label: Text('Hold $mm:$ss'),
+          label: Text(label),
           onPressed: _running ? _pause : _start,
         ),
-        if (_remaining != widget.targetSeconds)
+        if (inOvertime)
+          IconButton(
+            tooltip: 'Finish hold',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.check, size: 16, color: colorScheme.primary),
+            onPressed: _finishHold,
+          ),
+        if (_remaining != widget.targetSeconds || _overtimeSeconds > 0)
           IconButton(
             tooltip: 'Reset hold timer',
             visualDensity: VisualDensity.compact,

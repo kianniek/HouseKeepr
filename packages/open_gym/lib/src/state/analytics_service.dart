@@ -503,13 +503,14 @@ class OpenGymAnalyticsService {
   }) {
     if (history.isEmpty) return (currentWeeks: 0, longestWeeks: 0);
 
-    DateTime parseWeekKey(String key) {
+    DateTime? parseWeekKey(String key) {
       final parts = key.split('-');
-      return DateTime.utc(
-        int.parse(parts[0]),
-        int.parse(parts[1]),
-        int.parse(parts[2]),
-      );
+      if (parts.length != 3) return null;
+      final year = int.tryParse(parts[0]);
+      final month = int.tryParse(parts[1]);
+      final day = int.tryParse(parts[2]);
+      if (year == null || month == null || day == null) return null;
+      return DateTime.utc(year, month, day);
     }
 
     String formatKey(DateTime dt) =>
@@ -524,7 +525,10 @@ class OpenGymAnalyticsService {
     }
     if (trainedWeeks.isEmpty) return (currentWeeks: 0, longestWeeks: 0);
 
-    final protectedWeeks = <String>{...streakFreezes, ...sickTravelWeeks};
+    final protectedWeeks = <String>{
+      ...streakFreezes.where((k) => parseWeekKey(k) != null),
+      ...sickTravelWeeks.where((k) => parseWeekKey(k) != null),
+    };
     final activeWeeks = <String>{...trainedWeeks, ...protectedWeeks};
 
     final sorted = activeWeeks.toList()..sort();
@@ -533,6 +537,7 @@ class OpenGymAnalyticsService {
     DateTime? prevDate;
     for (final key in sorted) {
       final curr = parseWeekKey(key);
+      if (curr == null) continue;
       final isTrained = trainedWeeks.contains(key);
       if (prevDate == null || curr.difference(prevDate).inDays == 7) {
         if (isTrained) run++;
@@ -557,7 +562,7 @@ class OpenGymAnalyticsService {
       var cursor = activeWeeks.contains(thisWeek)
           ? parseWeekKey(thisWeek)
           : parseWeekKey(lastWeek);
-      while (activeWeeks.contains(formatKey(cursor))) {
+      while (cursor != null && activeWeeks.contains(formatKey(cursor))) {
         if (trainedWeeks.contains(formatKey(cursor))) {
           current++;
         }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:health_keepr/health_keepr.dart';
 
 import '../state/open_gym_controller.dart';
 import '../sync/open_gym_server_client.dart';
@@ -194,7 +195,7 @@ class _ServerConnectScreenState extends State<ServerConnectScreen> {
                 ),
               ] else ...<Widget>[
                 Text(
-                  'Connect to a Self-Hosted openGym Server',
+                  'Connect to a Self-Hosted ${OpenGymStrings.moduleName} Server',
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
@@ -239,7 +240,8 @@ class _ServerConnectScreenState extends State<ServerConnectScreen> {
                     controller: _codeCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Pairing Code',
-                      hintText: 'Enter code from your openGym web settings',
+                      hintText:
+                          'Enter code from your ${OpenGymStrings.moduleName} web settings',
                       border: OutlineInputBorder(),
                     ),
                   )

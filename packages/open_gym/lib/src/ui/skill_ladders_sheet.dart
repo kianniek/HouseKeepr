@@ -73,6 +73,11 @@ Future<void> showSkillLaddersSheet(
                       highestDone = r;
                     }
                   }
+                  final savedRung =
+                      controller.preferences.skillLadderRungs[ladder.title];
+                  if (savedRung != null && savedRung > highestDone) {
+                    highestDone = savedRung.clamp(-1, ladder.rungs.length - 1);
+                  }
                   final currentRung = (highestDone + 1).clamp(
                     0,
                     ladder.rungs.length - 1,
@@ -115,47 +120,67 @@ Future<void> showSkillLaddersSheet(
                             final idx = entry.key;
                             final isDone = idx <= highestDone;
                             final isCurrent = idx == currentRung;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: Row(
-                                children: <Widget>[
-                                  Icon(
-                                    isDone
-                                        ? Icons.check_circle
-                                        : Icons.circle_outlined,
-                                    size: 20,
-                                    color: isDone || isCurrent
-                                        ? colorScheme.primary
-                                        : colorScheme.outline,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      entry.value,
-                                      style: isCurrent
-                                          ? theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w600,
-                                                )
-                                          : theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                                  color: colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () async {
+                                final prefs = controller.preferences;
+                                final nextRungs =
+                                    Map<String, int>.from(
+                                        prefs.skillLadderRungs,
+                                      )
+                                      ..[ladder.title] = idx == highestDone
+                                          ? idx - 1
+                                          : idx;
+                                await controller.savePreferences(
+                                  prefs.copyWith(skillLadderRungs: nextRungs),
+                                );
+                                setSheetState(() {});
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                  horizontal: 4,
+                                ),
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(
+                                      isDone
+                                          ? Icons.check_circle
+                                          : Icons.circle_outlined,
+                                      size: 20,
+                                      color: isDone || isCurrent
+                                          ? colorScheme.primary
+                                          : colorScheme.outline,
                                     ),
-                                  ),
-                                  if (isCurrent)
-                                    Text(
-                                      highestDone < 0
-                                          ? 'Start here'
-                                          : 'Up next',
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(
-                                            color: colorScheme.primary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        entry.value,
+                                        style: isCurrent
+                                            ? theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  )
+                                            : theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                      ),
                                     ),
-                                ],
+                                    if (isCurrent)
+                                      Text(
+                                        highestDone < 0
+                                            ? 'Start here'
+                                            : 'Up next',
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                              color: colorScheme.primary,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                  ],
+                                ),
                               ),
                             );
                           }),

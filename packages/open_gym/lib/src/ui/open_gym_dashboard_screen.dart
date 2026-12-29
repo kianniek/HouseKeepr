@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:health_keepr/health_keepr.dart';
 
 import '../models/body_measurement.dart';
 import '../models/workout_template.dart';
@@ -191,50 +192,11 @@ class _OpenGymDashboardScreenState extends State<OpenGymDashboardScreen> {
                     ],
                   ),
           ),
-          bottomNavigationBar: BottomAppBar(
-            height: 76,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: <Widget>[
-                _NavTabItem(
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home,
-                  label: 'Home',
-                  selected: _tabIndex == 0,
-                  onTap: () => setState(() => _tabIndex = 0),
-                ),
-                _NavTabItem(
-                  icon: Icons.calendar_today_outlined,
-                  activeIcon: Icons.calendar_today,
-                  label: 'Plan',
-                  selected: _tabIndex == 1,
-                  onTap: () => setState(() => _tabIndex = 1),
-                ),
-                _CenterStartButton(
-                  isActive: widget.controller.hasActiveWorkout,
-                  onTap: _onStartTap,
-                  onLongPress: _showWorkoutPickerSheet,
-                ),
-                _NavTabItem(
-                  icon: Icons.bar_chart_outlined,
-                  activeIcon: Icons.bar_chart_rounded,
-                  label: 'Stats',
-                  selected: _tabIndex == 2,
-                  onTap: () => setState(() => _tabIndex = 2),
-                ),
-                _NavTabItem(
-                  icon: Icons.fitness_center_outlined,
-                  activeIcon: Icons.fitness_center,
-                  label: 'Exercises',
-                  selected: _tabIndex == 3,
-                  onTap: () => setState(() => _tabIndex = 3),
-                ),
-              ],
-            ),
-          ),
-          bottomSheet: widget.controller.hasActiveWorkout
-              ? Material(
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (widget.controller.hasActiveWorkout)
+                Material(
                   color: colorScheme.primaryContainer,
                   child: ListTile(
                     leading: Icon(
@@ -254,8 +216,51 @@ class _OpenGymDashboardScreenState extends State<OpenGymDashboardScreen> {
                       child: const Text('Resume'),
                     ),
                   ),
-                )
-              : null,
+                ),
+              BottomAppBar(
+                height: 76,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: <Widget>[
+                    _NavTabItem(
+                      icon: Icons.home_outlined,
+                      activeIcon: Icons.home,
+                      label: 'Home',
+                      selected: _tabIndex == 0,
+                      onTap: () => setState(() => _tabIndex = 0),
+                    ),
+                    _NavTabItem(
+                      icon: Icons.calendar_today_outlined,
+                      activeIcon: Icons.calendar_today,
+                      label: 'Plan',
+                      selected: _tabIndex == 1,
+                      onTap: () => setState(() => _tabIndex = 1),
+                    ),
+                    _CenterStartButton(
+                      isActive: widget.controller.hasActiveWorkout,
+                      onTap: _onStartTap,
+                      onLongPress: _showWorkoutPickerSheet,
+                    ),
+                    _NavTabItem(
+                      icon: Icons.bar_chart_outlined,
+                      activeIcon: Icons.bar_chart_rounded,
+                      label: 'Stats',
+                      selected: _tabIndex == 2,
+                      onTap: () => setState(() => _tabIndex = 2),
+                    ),
+                    _NavTabItem(
+                      icon: Icons.fitness_center_outlined,
+                      activeIcon: Icons.fitness_center,
+                      label: 'Exercises',
+                      selected: _tabIndex == 3,
+                      onTap: () => setState(() => _tabIndex = 3),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

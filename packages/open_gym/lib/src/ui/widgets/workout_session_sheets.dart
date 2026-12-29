@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:health_keepr/health_keepr.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../models/exercise.dart';
@@ -1298,7 +1299,7 @@ Future<void> showWorkoutCompleteSummarySheet(
                     if (sheetCtx.mounted) {
                       showOpenGymUndoToast(
                         sheetCtx,
-                        message: 'Photo saved to OpenGym.',
+                        message: 'Photo saved to ${OpenGymStrings.moduleName}.',
                       );
                     }
                   },

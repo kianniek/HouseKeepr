@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/server_connection.dart';
+import '../../state/analytics_service.dart';
 import '../../state/open_gym_controller.dart';
 
 /// Look & Home settings: streak freezes, sick & travel weeks, motion,
@@ -10,22 +11,38 @@ class LookHomeSettingsPage extends StatelessWidget {
 
   final OpenGymController controller;
 
+  static const List<String> _defaultHomeCardOrder = <String>[
+    'body_weight',
+    'body_measurements',
+    'streak',
+  ];
+
   static const Map<String, String> _homeCardLabels = <String, String>{
-    'todayWorkout': "Today's workout card",
-    'weeklyMuscles': 'Weekly muscle volume summary',
-    'streakCard': 'Streak & consistency card',
-    'bodyWeight': 'Body weight trend card',
-    'quickTools': 'Quick tools shortcut',
+    'body_weight': 'Body weight trend card',
+    'body_measurements': 'Body measurements card',
+    'streak': 'Streak & consistency card',
   };
 
-  Map<String, bool> _homeCards(OpenGymPreferences prefs) {
+  List<({String id, String state})> _homeCardConfigs(OpenGymPreferences prefs) {
     final raw = prefs.liveWidgetConfig['homeCards'];
-    final result = <String, bool>{for (final k in _homeCardLabels.keys) k: true};
-    if (raw is Map) {
-      for (final entry in raw.entries) {
-        if (entry.value is bool) {
-          result[entry.key.toString()] = entry.value as bool;
+    final seen = <String>{};
+    final result = <({String id, String state})>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) {
+          final id = item['id'] as String?;
+          final state = (item['state'] as String?) ?? 'shown';
+          if (id != null &&
+              _defaultHomeCardOrder.contains(id) &&
+              seen.add(id)) {
+            result.add((id: id, state: state));
+          }
         }
+      }
+    }
+    for (final id in _defaultHomeCardOrder) {
+      if (seen.add(id)) {
+        result.add((id: id, state: 'shown'));
       }
     }
     return result;
@@ -34,21 +51,22 @@ class LookHomeSettingsPage extends StatelessWidget {
   Future<void> _setHomeCard(
     OpenGymPreferences prefs,
     String key,
-    bool value,
+    bool visible,
   ) async {
-    final nextCards = _homeCards(prefs)..[key] = value;
+    final configs = _homeCardConfigs(prefs);
+    final updated = configs
+        .map(
+          (c) =>
+              c.id == key ? (id: c.id, state: visible ? 'shown' : 'hidden') : c,
+        )
+        .toList();
     final nextConfig = Map<String, dynamic>.from(prefs.liveWidgetConfig)
-      ..['homeCards'] = nextCards;
+      ..['homeCards'] = updated
+          .map((c) => <String, String>{'id': c.id, 'state': c.state})
+          .toList();
     await controller.savePreferences(
       prefs.copyWith(liveWidgetConfig: nextConfig),
     );
-  }
-
-  String _isoWeekKey(DateTime date) {
-    final thursday = date.add(Duration(days: 4 - date.weekday));
-    final firstJan = DateTime(thursday.year, 1, 1);
-    final week = ((thursday.difference(firstJan).inDays) / 7).floor() + 1;
-    return '${thursday.year}-W${week.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -62,12 +80,18 @@ class LookHomeSettingsPage extends StatelessWidget {
         final diagramSex =
             (prefs.liveWidgetConfig['bodyDiagramSex'] as String?) ??
             (prefs.aboutYouSex == 'female' ? 'female' : 'male');
-        final sickCount = const <int>[0, 2, 4, 6].contains(
-          prefs.sickTravelWeeks.length,
-        )
+        final sickCount =
+            const <int>[0, 2, 4, 6].contains(prefs.sickTravelWeeks.length)
             ? prefs.sickTravelWeeks.length
             : (prefs.sickTravelWeeks.isEmpty ? 0 : 2);
-        final homeCards = _homeCards(prefs);
+        final homeCardConfigs = _homeCardConfigs(prefs);
+        final homeCardStates = <String, String>{
+          for (final c in homeCardConfigs) c.id: c.state,
+        };
+        final currentWeekKey = OpenGymAnalyticsService.weekKeyFor(
+          DateTime.now(),
+          weekStartsOn: prefs.weekStartsOn,
+        );
 
         return Scaffold(
           appBar: AppBar(title: const Text('Look & Home')),
@@ -83,22 +107,24 @@ class LookHomeSettingsPage extends StatelessWidget {
                 ),
                 trailing: TextButton(
                   onPressed: () {
-                    final wk = _isoWeekKey(DateTime.now());
-                    if (prefs.streakFreezes.contains(wk)) {
+                    if (prefs.streakFreezes.contains(currentWeekKey)) {
                       final next = List<String>.from(prefs.streakFreezes)
-                        ..remove(wk);
+                        ..remove(currentWeekKey);
                       controller.savePreferences(
                         prefs.copyWith(streakFreezes: next),
                       );
                     } else {
-                      final next = <String>[...prefs.streakFreezes, wk];
+                      final next = <String>[
+                        ...prefs.streakFreezes,
+                        currentWeekKey,
+                      ];
                       controller.savePreferences(
                         prefs.copyWith(streakFreezes: next),
                       );
                     }
                   },
                   child: Text(
-                    prefs.streakFreezes.contains(_isoWeekKey(DateTime.now()))
+                    prefs.streakFreezes.contains(currentWeekKey)
                         ? 'Unfreeze this week'
                         : 'Freeze this week',
                   ),
@@ -136,7 +162,10 @@ class LookHomeSettingsPage extends StatelessWidget {
                           final now = DateTime.now();
                           final weeks = List<String>.generate(
                             count,
-                            (i) => _isoWeekKey(now.add(Duration(days: i * 7))),
+                            (i) => OpenGymAnalyticsService.weekKeyFor(
+                              now.add(Duration(days: i * 7)),
+                              weekStartsOn: prefs.weekStartsOn,
+                            ),
                           );
                           controller.savePreferences(
                             prefs.copyWith(sickTravelWeeks: weeks),
@@ -213,7 +242,7 @@ class LookHomeSettingsPage extends StatelessWidget {
               for (final entry in _homeCardLabels.entries)
                 SwitchListTile(
                   title: Text(entry.value),
-                  value: homeCards[entry.key] ?? true,
+                  value: (homeCardStates[entry.key] ?? 'shown') != 'hidden',
                   onChanged: (v) => _setHomeCard(prefs, entry.key, v),
                 ),
             ],

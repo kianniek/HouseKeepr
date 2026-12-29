@@ -27,13 +27,13 @@ void main() {
   });
 
   group('Item 2: ExerciseCatalog starter plans', () {
-    test('home_bw uses Push-Up 0651, Pull-Up 0652, Plank 0464', () {
+    test('home_bw uses Push-Up 0662, Pull-Up 0652, Plank 0463', () {
       final plans = ExerciseCatalog.starterPlans();
       final homeBw = plans.firstWhere((p) => p.id == 'home_bw');
       final ids = homeBw.templates.first.entries
           .map((e) => e.exerciseId)
           .toList();
-      expect(ids, <String>['0651', '0652', '0464']);
+      expect(ids, <String>['0662', '0652', '0463']);
     });
 
     test('includes the 4 Away from the gym starter plans', () {
@@ -243,7 +243,7 @@ void main() {
 
     test('bodyweight rep ceiling adds set then suggests load', () {
       const entry = WorkoutTemplateEntry(
-        exerciseId: '0651',
+        exerciseId: '0662',
         exerciseName: 'Push-Up',
         bodyPart: 'chest',
         equipment: 'body weight',
@@ -256,7 +256,7 @@ void main() {
         makeLog(
           id: 'bw1',
           startedAt: '2026-01-01T10:00:00Z',
-          exerciseId: '0651',
+          exerciseId: '0662',
           sets: List<ExerciseSet>.generate(
             3,
             (_) => ExerciseSet.create(weight: 0, reps: 20, isCompleted: true),
@@ -275,7 +275,7 @@ void main() {
         makeLog(
           id: 'bw2',
           startedAt: '2026-01-02T10:00:00Z',
-          exerciseId: '0651',
+          exerciseId: '0662',
           sets: List<ExerciseSet>.generate(
             4,
             (_) => ExerciseSet.create(weight: 0, reps: 20, isCompleted: true),
@@ -292,7 +292,7 @@ void main() {
 
     test('perSide steps in twos and ladder tracks rungs', () {
       const entry = WorkoutTemplateEntry(
-        exerciseId: '0336',
+        exerciseId: '4295',
         exerciseName: 'Dumbbell Walking Lunge',
         bodyPart: 'upper legs',
         equipment: 'dumbbell',
@@ -305,7 +305,7 @@ void main() {
         makeLog(
           id: 'p1',
           startedAt: '2026-01-01T10:00:00Z',
-          exerciseId: '0336',
+          exerciseId: '4295',
           sets: <ExerciseSet>[
             ExerciseSet.create(weight: 20, reps: 8, isCompleted: true),
             ExerciseSet.create(weight: 20, reps: 8, isCompleted: true),
@@ -322,7 +322,7 @@ void main() {
       expect(rxPerSide.reps, 10); // 8 + 2
 
       const ladderEntry = WorkoutTemplateEntry(
-        exerciseId: '0651',
+        exerciseId: '0662',
         exerciseName: 'Push-Up',
         bodyPart: 'chest',
         equipment: 'body weight',
@@ -335,7 +335,7 @@ void main() {
         makeLog(
           id: 'l1',
           startedAt: '2026-01-01T10:00:00Z',
-          exerciseId: '0651',
+          exerciseId: '0662',
           sets: List<ExerciseSet>.generate(
             3,
             (_) => ExerciseSet.create(weight: 0, reps: 10, isCompleted: true),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:health_keepr/health_keepr.dart';
 
 import '../../models/server_connection.dart';
 import '../../state/open_gym_controller.dart';
@@ -233,7 +234,7 @@ class _LiveWidgetPreviewCard extends StatelessWidget {
                 Icon(Icons.fitness_center, size: 18, color: cs.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'OpenGym • $title',
+                  '${OpenGymStrings.moduleName} • $title',
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: cs.primary,
                   ),
@@ -251,10 +252,7 @@ class _LiveWidgetPreviewCard extends StatelessWidget {
               )
             else ...<Widget>[
               if (showExercise)
-                Text(
-                  'Barbell Bench Press',
-                  style: theme.textTheme.titleMedium,
-                ),
+                Text('Barbell Bench Press', style: theme.textTheme.titleMedium),
               if (showSetTarget)
                 Text(
                   'Set 3 of 4 • 80 $unit × 8 reps',

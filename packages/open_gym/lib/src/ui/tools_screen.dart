@@ -45,6 +45,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
     final plates = widget.controller.analytics.calculatePlatesPerSide(
       targetWeight: target,
       barWeight: barWeight,
+      availablePlates: widget.controller.preferences.ownedPlates,
     );
     final warmup = widget.controller.analytics.generateWarmupRamp(
       workingWeight: target,
@@ -64,53 +65,62 @@ class _ToolsScreenState extends State<ToolsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Barbell Plate Loader & Warm-Up',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _plateTargetCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+          if (widget.controller.isModuleEnabled(
+            'plate_calculator',
+          )) ...<Widget>[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Barbell Plate Loader & Warm-Up',
+                      style: theme.textTheme.titleMedium,
                     ),
-                    decoration: InputDecoration(
-                      labelText: 'Target Weight ($unit) • Bar $barWeight $unit',
-                      border: const OutlineInputBorder(),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _plateTargetCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText:
+                            'Target Weight ($unit) • Bar $barWeight $unit',
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => setState(() {}),
                     ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    plates.isEmpty
-                        ? 'Bar only (no plates needed)'
-                        : 'Per side: ${plates.entries.map((e) => '${e.value} × ${e.key}$unit').join(', ')}',
-                    style: theme.textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 12),
-                  Text('Warm-up Ramp:', style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 8,
-                    children: warmup
-                        .map(
-                          (w) => Chip(
-                            label: Text('${w.weight} $unit × ${w.reps}'),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Text(
+                      plates.isEmpty
+                          ? 'Bar only (no plates needed)'
+                          : 'Per side: ${plates.entries.map((e) => '${e.value} × ${e.key}$unit').join(', ')}',
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    if (widget.controller.isModuleEnabled(
+                      'warmup_sets',
+                    )) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Text('Warm-up Ramp:', style: theme.textTheme.labelLarge),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 8,
+                        children: warmup
+                            .map(
+                              (w) => Chip(
+                                label: Text('${w.weight} $unit × ${w.reps}'),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),

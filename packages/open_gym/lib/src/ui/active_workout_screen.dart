@@ -33,8 +33,25 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
   bool _showScreenFlash = false;
   final Set<String> _expandedAnimationIds = <String>{};
   final Set<String> _collapsedAnimationIds = <String>{};
+  final Set<String> _expandedCompletedEntryIds = <String>{};
   final Map<String, bool> _animationPlaying = <String, bool>{};
   int? _focusSetIndexOverride;
+
+  int? _adjacentEntryIndex(
+    List<WorkoutEntry> entries,
+    int current,
+    int delta,
+    bool skipCompleted,
+  ) {
+    for (var i = current + delta; i >= 0 && i < entries.length; i += delta) {
+      if (!skipCompleted) return i;
+      final complete =
+          entries[i].sets.isNotEmpty &&
+          entries[i].sets.every((s) => s.isCompleted);
+      if (!complete) return i;
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -351,39 +368,53 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                                 ),
                               if (layout != 'list') ...<Widget>[
                                 const SizedBox(height: 12),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: <Widget>[
-                                    TextButton.icon(
-                                      onPressed: selectedIndex > 0
-                                          ? () => controller
-                                                .setSelectedEntryIndex(
-                                                  selectedIndex - 1,
-                                                )
-                                          : null,
-                                      icon: const Icon(Icons.chevron_left),
-                                      label: const Text('Prev'),
-                                    ),
-                                    TextButton(
-                                      onPressed:
-                                          selectedIndex <
-                                              workout.entries.length - 1
-                                          ? () => controller
-                                                .setSelectedEntryIndex(
-                                                  selectedIndex + 1,
-                                                )
-                                          : null,
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: <Widget>[
-                                          Text('Next'),
-                                          SizedBox(width: 4),
-                                          Icon(Icons.chevron_right),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                                Builder(
+                                  builder: (context) {
+                                    final prevIdx = _adjacentEntryIndex(
+                                      workout.entries,
+                                      selectedIndex,
+                                      -1,
+                                      controller.preferences.skipCompleted,
+                                    );
+                                    final nextIdx = _adjacentEntryIndex(
+                                      workout.entries,
+                                      selectedIndex,
+                                      1,
+                                      controller.preferences.skipCompleted,
+                                    );
+                                    return Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: <Widget>[
+                                        TextButton.icon(
+                                          onPressed: prevIdx != null
+                                              ? () => controller
+                                                    .setSelectedEntryIndex(
+                                                      prevIdx,
+                                                    )
+                                              : null,
+                                          icon: const Icon(Icons.chevron_left),
+                                          label: const Text('Prev'),
+                                        ),
+                                        TextButton(
+                                          onPressed: nextIdx != null
+                                              ? () => controller
+                                                    .setSelectedEntryIndex(
+                                                      nextIdx,
+                                                    )
+                                              : null,
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              Text('Next'),
+                                              SizedBox(width: 4),
+                                              Icon(Icons.chevron_right),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               ],
                               const SizedBox(height: 8),
@@ -510,6 +541,25 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
     final animSize = prefs.exerciseAnimationSize;
     final effortMode = prefs.effortMode;
     final swipeEnabled = prefs.swipeActionsEnabled;
+    final isEntryComplete =
+        entry.sets.isNotEmpty && entry.sets.every((s) => s.isCompleted);
+
+    if (prefs.collapseCompleted &&
+        isEntryComplete &&
+        !_expandedCompletedEntryIds.contains(entry.exerciseId)) {
+      return Card(
+        child: ListTile(
+          leading: Icon(Icons.check_circle, color: colorScheme.primary),
+          title: Text(entry.exerciseName),
+          subtitle: Text(
+            '${entry.sets.where((s) => s.isCompleted).length}/${entry.sets.length} sets completed',
+          ),
+          trailing: const Icon(Icons.expand_more),
+          onTap: () =>
+              setState(() => _expandedCompletedEntryIds.add(entry.exerciseId)),
+        ),
+      );
+    }
 
     final isExpanded =
         animSize != 'hidden' &&
@@ -527,8 +577,10 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
         ? workSets.first.reps
         : prescription.reps;
     final showBarbellPlates =
-        entry.equipment.toLowerCase().contains('barbell') ||
-        entry.equipment.toLowerCase().contains('smith');
+        controller.isModuleEnabled('plate_calculator') &&
+        (entry.equipment.toLowerCase().contains('barbell') ||
+            entry.equipment.toLowerCase().contains('smith'));
+    final equipNote = controller.equipmentCompatibilityNote(entry);
 
     final supersetBanner = _buildSupersetBanner(
       context,
@@ -709,6 +761,11 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                 label: Text(entry.equipment),
                 visualDensity: VisualDensity.compact,
               ),
+              if (equipNote != null)
+                Chip(
+                  label: Text(equipNote),
+                  visualDensity: VisualDensity.compact,
+                ),
               if (baseline.bestWeight > 0)
                 Chip(
                   label: Text(
@@ -716,6 +773,35 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                   ),
                   visualDensity: VisualDensity.compact,
                 ),
+              if (prefs.howCloseToRecord &&
+                  baseline.bestWeight > 0) ...<Widget>[
+                Builder(
+                  builder: (context) {
+                    final maxCurrentWeight = workSets.fold<double>(
+                      0,
+                      (m, s) => s.weight > m ? s.weight : m,
+                    );
+                    if (maxCurrentWeight > 0 &&
+                        maxCurrentWeight < baseline.bestWeight) {
+                      final diff = baseline.bestWeight - maxCurrentWeight;
+                      final diffStr = diff % 1 == 0
+                          ? diff.toInt().toString()
+                          : diff.toStringAsFixed(1);
+                      return Chip(
+                        label: Text('$diffStr $unit to PR'),
+                        visualDensity: VisualDensity.compact,
+                      );
+                    }
+                    if (maxCurrentWeight == baseline.bestWeight) {
+                      return const Chip(
+                        label: Text('At PR weight'),
+                        visualDensity: VisualDensity.compact,
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ],
             ],
           ),
         ],
@@ -726,7 +812,8 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
             color: colorScheme.onSurfaceVariant,
           ),
         ),
-        if (prescription.lastSessionSummary != null) ...<Widget>[
+        if (prefs.compareSetsWithLastTime &&
+            prescription.lastSessionSummary != null) ...<Widget>[
           const SizedBox(height: 2),
           Text(
             'Last time (${prescription.lastSessionDate ?? ''}): ${prescription.lastSessionSummary}',
@@ -735,34 +822,40 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 6),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Icon(Icons.lightbulb_outline, size: 16, color: colorScheme.primary),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: <InlineSpan>[
-                    TextSpan(
-                      text: '${prescription.policyTitle} · ',
-                      style: TextStyle(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    TextSpan(
-                      text: prescription.insightReason,
-                      style: TextStyle(color: colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-                style: theme.textTheme.bodySmall,
+        if (controller.isModuleEnabled('progression')) ...<Widget>[
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(
+                Icons.lightbulb_outline,
+                size: 16,
+                color: colorScheme.primary,
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: <InlineSpan>[
+                      TextSpan(
+                        text: '${prescription.policyTitle} · ',
+                        style: TextStyle(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      TextSpan(
+                        text: prescription.insightReason,
+                        style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 8),
         Card(
           child: Padding(
@@ -777,7 +870,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                       child: Center(
                         child: Text(
                           entry.mode == ExerciseMode.cardio
-                              ? 'Speed'
+                              ? 'Speed (${prefs.speedUnit})'
                               : 'Weight ($unit)',
                           style: theme.textTheme.labelMedium,
                         ),
@@ -1061,6 +1154,8 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                             ? (set.durationSeconds ?? set.reps)
                             : 30,
                         autoStart: controller.preferences.timedHoldsAutoStart,
+                        keepTimingAfterTarget:
+                            controller.preferences.keepTimingAfterTarget,
                         onCompleted: () => controller.toggleSetCompleted(
                           entryIndex,
                           activeSetIdx,
@@ -1071,7 +1166,11 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                   const SizedBox(height: 16),
                   Row(
                     children: <Widget>[
-                      if (effortMode != 'off') ...<Widget>[
+                      if (effortMode != 'off' &&
+                          (!set.isWarmup ||
+                              controller
+                                  .preferences
+                                  .rateWarmupsToo)) ...<Widget>[
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () => _showEffortModal(
@@ -1103,7 +1202,19 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                   FilledButton.icon(
                     onPressed: () {
                       setState(() => _focusSetIndexOverride = null);
-                      controller.toggleSetCompleted(entryIndex, activeSetIdx);
+                      final earned = controller.toggleSetCompleted(
+                        entryIndex,
+                        activeSetIdx,
+                      );
+                      if (earned.isNotEmpty &&
+                          controller.preferences.cheerOnRecord) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('New PR on ${entry.exerciseName}!'),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      }
                     },
                     icon: Icon(
                       set.isCompleted ? Icons.check_circle : Icons.check,
@@ -1311,7 +1422,9 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
       }
 
       if (!set.isWarmup) workNum++;
-      final prs = controller.sessionPrs[set.id] ?? const <RecordKind>[];
+      final prs = prefs.recordTrophies
+          ? (controller.sessionPrs[set.id] ?? const <RecordKind>[])
+          : const <RecordKind>[];
       final prevSet = setIdx > 0 ? entry.sets[setIdx - 1] : null;
       final plateHint = showBarbellPlates
           ? _plateHintForSet(set, prevSet, unit)
@@ -1326,6 +1439,30 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
         effortMode: effortMode,
         plateHint: plateHint,
         autoStartTimer: prefs.timedHoldsAutoStart,
+        rateWarmupsToo: prefs.rateWarmupsToo,
+        keepTimingAfterTarget: prefs.keepTimingAfterTarget,
+        weightDecimals: prefs.weightDecimals,
+        onWeightMinus:
+            entry.equipment.toLowerCase().contains('dumbbell') &&
+                prefs.ownedDumbbells.isNotEmpty
+            ? () => controller.updateSet(
+                entryIndex,
+                setIdx,
+                weight: controller.nextDumbbellWeight(
+                  set.weight,
+                  direction: -1,
+                ),
+              )
+            : null,
+        onWeightPlus:
+            entry.equipment.toLowerCase().contains('dumbbell') &&
+                prefs.ownedDumbbells.isNotEmpty
+            ? () => controller.updateSet(
+                entryIndex,
+                setIdx,
+                weight: controller.nextDumbbellWeight(set.weight, direction: 1),
+              )
+            : null,
         onWeightChanged: (w) =>
             controller.updateSet(entryIndex, setIdx, weight: w),
         onRepsChanged: (r) => controller.updateSet(entryIndex, setIdx, reps: r),
@@ -1339,7 +1476,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
             controller.updateSet(entryIndex, setIdx, clusters: clusters),
         onToggleDone: () {
           final earned = controller.toggleSetCompleted(entryIndex, setIdx);
-          if (earned.isNotEmpty) {
+          if (earned.isNotEmpty && prefs.cheerOnRecord) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('New PR on ${entry.exerciseName}!'),
