@@ -62,13 +62,13 @@ extension _NotificationChannelSetup on NotificationService {
       await android.createNotificationChannelGroup(
         const AndroidNotificationChannelGroup(
           NotificationService.groupOpenGym,
-          '${OpenGymStrings.moduleName} Fitness',
+          '$openGymModuleName Fitness',
         ),
       );
       await android.createNotificationChannelGroup(
         const AndroidNotificationChannelGroup(
           NotificationService.groupFoodSnap,
-          FoodTrackerStrings.moduleName,
+          foodTrackerModuleName,
         ),
       );
 
@@ -89,9 +89,8 @@ extension _NotificationChannelSetup on NotificationService {
         await android.createNotificationChannel(
           AndroidNotificationChannel(
             'housekeepr_opengym_rest_$profile',
-            '${OpenGymStrings.moduleName} Rest Timer ($profile)',
-            description:
-                'Rest timer completion alerts for ${OpenGymStrings.moduleName}',
+            '$openGymModuleName Rest Timer ($profile)',
+            description: 'Rest timer completion alerts for $openGymModuleName',
             groupId: NotificationService.groupOpenGym,
             importance: Importance.high,
             playSound: true,
@@ -104,8 +103,9 @@ extension _NotificationChannelSetup on NotificationService {
       await android.createNotificationChannel(
         const AndroidNotificationChannel(
           'housekeepr_opengym_rest_silent',
-          '${OpenGymStrings.moduleName} Rest Timer (Silent)',
-          description: 'Silent rest timer completion alerts for OpenGym',
+          '$openGymModuleName Rest Timer (Silent)',
+          description:
+              'Silent rest timer completion alerts for $openGymModuleName',
           groupId: NotificationService.groupOpenGym,
           importance: Importance.high,
           playSound: false,

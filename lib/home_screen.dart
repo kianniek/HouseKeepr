@@ -9,7 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:housekeepr/ui/features/dashboard/dashboard_page.dart';
 import 'package:housekeepr/ui/features/shopping/pages/smart_shopping_list_page.dart';
 import 'package:housekeepr/ui/features/tasks/pages/tasks_page.dart';
-import 'package:housekeepr/ui/features/tools/pages/tools_library_page.dart';
+import 'package:housekeepr/ui/features/tools/pages/tools_library_page_stub.dart'
+    if (dart.library.io) 'package:housekeepr/ui/features/tools/pages/tools_library_page.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -68,6 +69,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class HomeScreenState extends State<HomeScreen> {
+  static const List<HomeTab> _visibleTabs = kIsWeb
+      ? [HomeTab.tasks, HomeTab.shopping]
+      : HomeTab.values;
+
   final _appActionHandler = AppActionHandler();
   bool _updateChecked = false;
   int _currentIndex = 0;
@@ -141,10 +146,11 @@ class HomeScreenState extends State<HomeScreen> {
     }
     user ??= FirebaseAuth.instance.currentUser;
     _pages = [
-      DashboardPage(currentUser: user, householdId: _cachedHouseholdId),
+      if (!kIsWeb)
+        DashboardPage(currentUser: user, householdId: _cachedHouseholdId),
       TasksPage(currentUser: user, householdId: _cachedHouseholdId),
       const SmartShoppingListPage(),
-      ToolsLibraryPage(householdId: _cachedHouseholdId),
+      if (!kIsWeb) ToolsLibraryPage(householdId: _cachedHouseholdId),
     ];
   }
 
@@ -245,7 +251,7 @@ class HomeScreenState extends State<HomeScreen> {
       _prefs ??= await SharedPreferences.getInstance();
       if (!mounted) return;
       final idx = _prefs?.getInt('last_home_tab');
-      if (idx != null && idx >= 0 && idx < HomeTab.values.length) {
+      if (idx != null && idx >= 0 && idx < _visibleTabs.length) {
         setState(() => _currentIndex = idx);
       }
     } catch (e) {
@@ -263,14 +269,16 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   void selectTab(HomeTab tab) {
-    _onNavTap(tab.index);
+    final idx = _visibleTabs.indexOf(tab);
+    if (idx == -1) return;
+    _onNavTap(idx);
   }
 
   Widget _buildClassicNav(BuildContext context) {
     return NavigationBar(
       selectedIndex: _currentIndex,
       onDestinationSelected: _onNavTap,
-      destinations: HomeTab.values
+      destinations: _visibleTabs
           .map(
             (tab) => NavigationDestination(
               icon: Icon(tab.icon),
@@ -285,7 +293,7 @@ class HomeScreenState extends State<HomeScreen> {
   Widget _buildFloatingNav(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isWide = MediaQuery.of(context).size.width >= 640;
-    final itemCount = HomeTab.values.length;
+    final itemCount = _visibleTabs.length;
 
     return SafeArea(
       top: false,
@@ -317,7 +325,10 @@ class HomeScreenState extends State<HomeScreen> {
                           duration: const Duration(milliseconds: 300),
                           curve: Curves.fastOutSlowIn,
                           alignment: Alignment(
-                            -1.0 + (_currentIndex * (2.0 / (itemCount - 1))),
+                            itemCount <= 1
+                                ? 0.0
+                                : -1.0 +
+                                      (_currentIndex * (2.0 / (itemCount - 1))),
                             0.0,
                           ),
                           child: FractionallySizedBox(
@@ -336,20 +347,19 @@ class HomeScreenState extends State<HomeScreen> {
                         ),
                         // Nav items
                         Row(
-                          children: HomeTab.values
-                              .map(
-                                (tab) => Expanded(
-                                  child: _buildFloatingNavItem(
-                                    tab: tab,
-                                    isWide: isWide,
-                                    selectedColor:
-                                        colorScheme.onSecondaryContainer,
-                                    unselectedColor:
-                                        colorScheme.onSurfaceVariant,
-                                  ),
+                          children: [
+                            for (var i = 0; i < _visibleTabs.length; i++)
+                              Expanded(
+                                child: _buildFloatingNavItem(
+                                  tab: _visibleTabs[i],
+                                  navIndex: i,
+                                  isWide: isWide,
+                                  selectedColor:
+                                      colorScheme.onSecondaryContainer,
+                                  unselectedColor: colorScheme.onSurfaceVariant,
                                 ),
-                              )
-                              .toList(),
+                              ),
+                          ],
                         ),
                       ],
                     );
@@ -365,11 +375,12 @@ class HomeScreenState extends State<HomeScreen> {
 
   Widget _buildFloatingNavItem({
     required HomeTab tab,
+    required int navIndex,
     required bool isWide,
     required Color selectedColor,
     required Color unselectedColor,
   }) {
-    final isSelected = _currentIndex == tab.index;
+    final isSelected = _currentIndex == navIndex;
     final color = isSelected ? selectedColor : unselectedColor;
     final iconData = isSelected ? tab.activeIcon : tab.icon;
     final labelWidget = Text(
@@ -399,7 +410,7 @@ class HomeScreenState extends State<HomeScreen> {
           );
 
     return InkWell(
-      onTap: () => _onNavTap(tab.index),
+      onTap: () => _onNavTap(navIndex),
       borderRadius: BorderRadius.circular(30),
       child: Center(child: content),
     );
@@ -421,7 +432,7 @@ class HomeScreenState extends State<HomeScreen> {
               labelType: NavigationRailLabelType.all,
               indicatorColor: colorScheme.secondaryContainer,
               indicatorShape: const StadiumBorder(),
-              destinations: HomeTab.values
+              destinations: _visibleTabs
                   .map(
                     (tab) => NavigationRailDestination(
                       icon: Icon(tab.icon),

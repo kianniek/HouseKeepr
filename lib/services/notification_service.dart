@@ -9,15 +9,16 @@ import 'package:flutter/services.dart';
 
 // Optional platform notifications
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:health_keepr/health_keepr.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+
 import '../core/settings_repository.dart';
 import '../core/sync_mode.dart';
 import '../models/medication.dart';
 import '../models/task.dart';
+import '../platform/health_keepr_bridge.dart';
 import '../repositories/local_medication_repository.dart';
 import '../repositories/task_repository.dart';
 import '../ui/features/tasks/utils/task_date_utils.dart';
@@ -68,8 +69,7 @@ Future<void> notificationTapBackground(NotificationResponse response) async {
   }
 }
 
-class NotificationService
-    implements WorkoutNotificationScheduler, FoodReminderScheduler {
+class NotificationService {
   NotificationService._private();
   static final NotificationService instance = NotificationService._private();
 
@@ -1285,7 +1285,6 @@ class NotificationService
     await _prefs!.setStringList(_kMedicationRemindersKey, medRemaining);
   }
 
-  @override
   Future<void> scheduleRestEnd({
     required DateTime endsAt,
     required String soundProfileId,
@@ -1303,15 +1302,15 @@ class NotificationService
         ? 'housekeepr_opengym_rest_$normalizedProfile'
         : 'housekeepr_opengym_rest_silent';
     final channelName = soundEnabled
-        ? '${OpenGymStrings.moduleName} Rest Timer ($normalizedProfile)'
-        : '${OpenGymStrings.moduleName} Rest Timer (Silent)';
+        ? '$openGymModuleName Rest Timer ($normalizedProfile)'
+        : '$openGymModuleName Rest Timer (Silent)';
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
         channelName,
         channelDescription:
-            'Rest timer completion alerts for ${OpenGymStrings.moduleName}',
+            'Rest timer completion alerts for $openGymModuleName',
         importance: Importance.high,
         priority: Priority.high,
         playSound: soundEnabled,
@@ -1344,7 +1343,6 @@ class NotificationService
     }
   }
 
-  @override
   Future<void> cancelRestEnd() async {
     if (!_pluginAvailable || _plugin == null || kIsWeb) return;
     try {
@@ -1352,35 +1350,30 @@ class NotificationService
     } catch (_) {}
   }
 
-  @override
   Future<bool> isFoodRemindersEnabled() async {
     final prefs = _prefs;
     if (prefs == null) return false;
     return SettingsRepository(prefs).foodLogRemindersEnabled();
   }
 
-  @override
   Future<void> setFoodRemindersEnabled(bool enabled) async {
     final prefs = _prefs;
     if (prefs == null) return;
     await SettingsRepository(prefs).setFoodLogRemindersEnabled(enabled);
   }
 
-  @override
   Future<bool> wasFoodRemindersPrompted() async {
     final prefs = _prefs;
     if (prefs == null) return true;
     return SettingsRepository(prefs).foodLogRemindersPrompted();
   }
 
-  @override
   Future<void> markFoodRemindersPrompted() async {
     final prefs = _prefs;
     if (prefs == null) return;
     await SettingsRepository(prefs).setFoodLogRemindersPrompted(true);
   }
 
-  @override
   Future<void> cancelAllFoodReminders() async {
     if (!_pluginAvailable || _plugin == null || kIsWeb) return;
     for (final id in const <int>[
@@ -1394,18 +1387,19 @@ class NotificationService
     }
   }
 
-  @override
-  Future<void> syncFoodReminders({
-    required FoodReminderSettings settings,
-    required Set<MealType> loggedMealTypesToday,
+  Future<void> syncFoodRemindersRaw({
+    required ({bool enabled, int hour, int minute}) breakfast,
+    required ({bool enabled, int hour, int minute}) lunch,
+    required ({bool enabled, int hour, int minute}) dinner,
+    required Set<String> loggedMealNamesToday,
   }) async {
     if (!_pluginAvailable || _plugin == null || kIsWeb) return;
     final enabled = await isFoodRemindersEnabled();
     final sig =
-        '$enabled|${settings.breakfast.enabled}:${settings.breakfast.hour}:${settings.breakfast.minute}|'
-        '${settings.lunch.enabled}:${settings.lunch.hour}:${settings.lunch.minute}|'
-        '${settings.dinner.enabled}:${settings.dinner.hour}:${settings.dinner.minute}|'
-        '${loggedMealTypesToday.map((e) => e.name).toList()..sort()}';
+        '$enabled|${breakfast.enabled}:${breakfast.hour}:${breakfast.minute}|'
+        '${lunch.enabled}:${lunch.hour}:${lunch.minute}|'
+        '${dinner.enabled}:${dinner.hour}:${dinner.minute}|'
+        '${loggedMealNamesToday.toList()..sort()}';
     if (sig == _lastFoodReminderConfigSig) return;
     _lastFoodReminderConfigSig = sig;
 
@@ -1413,32 +1407,23 @@ class NotificationService
     if (!enabled) return;
 
     final now = tz.TZDateTime.now(tz.local);
-    final slots = <(MealType, int, MealReminderConfig, String)>[
-      (
-        MealType.breakfast,
-        foodBreakfastNotificationId,
-        settings.breakfast,
-        'Time to log Breakfast',
-      ),
-      (
-        MealType.lunch,
-        foodLunchNotificationId,
-        settings.lunch,
-        'Time to log Lunch',
-      ),
-      (
-        MealType.dinner,
-        foodDinnerNotificationId,
-        settings.dinner,
-        'Time to log Dinner',
-      ),
-    ];
+    final slots =
+        <(String, int, ({bool enabled, int hour, int minute}), String)>[
+          (
+            'breakfast',
+            foodBreakfastNotificationId,
+            breakfast,
+            'Time to log Breakfast',
+          ),
+          ('lunch', foodLunchNotificationId, lunch, 'Time to log Lunch'),
+          ('dinner', foodDinnerNotificationId, dinner, 'Time to log Dinner'),
+        ];
 
     final details = buildNotificationDetails(
       NotificationChannelType.foodLogReminders,
     );
 
-    for (final (mealType, notifId, cfg, title) in slots) {
+    for (final (mealName, notifId, cfg, title) in slots) {
       if (!cfg.enabled) continue;
       var scheduled = tz.TZDateTime(
         tz.local,
@@ -1448,21 +1433,21 @@ class NotificationService
         cfg.hour,
         cfg.minute,
       );
-      if (loggedMealTypesToday.contains(mealType) || !scheduled.isAfter(now)) {
+      if (loggedMealNamesToday.contains(mealName) || !scheduled.isAfter(now)) {
         scheduled = scheduled.add(const Duration(days: 1));
       }
       try {
         await _zonedScheduleWithFallback(
           id: notifId,
           title: title,
-          body: 'Snap or add your meal in ${FoodTrackerStrings.moduleName}.',
+          body: 'Snap or add your meal in $foodTrackerModuleName.',
           scheduledDate: scheduled,
           notificationDetails: details,
           matchDateTimeComponents: DateTimeComponents.time,
           payload: _kPayloadOpenFoodTracker,
         );
       } catch (e) {
-        debugPrint('Failed to schedule food reminder ($mealType): $e');
+        debugPrint('Failed to schedule food reminder ($mealName): $e');
       }
     }
   }

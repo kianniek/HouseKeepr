@@ -3,9 +3,9 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:health_keepr/health_keepr.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:housekeepr/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +20,7 @@ import '../firestore/firestore_task_repository.dart';
 import '../models/completion_record.dart';
 import '../models/grocery_item.dart';
 import '../models/task.dart';
+import '../platform/health_keepr_bridge.dart';
 import '../repositories/grocery_repository.dart';
 import '../repositories/history_repository.dart';
 import '../repositories/local_medication_repository.dart';
@@ -31,7 +32,6 @@ import '../services/notification_service.dart';
 import '../services/shopping_products_service.dart';
 import '../services/widget_service.dart';
 import '../services/write_queue.dart';
-import '../ui/features/food_tracker/food_barcode_scanner_page.dart';
 import 'app_keys.dart';
 import 'household_app_content.dart';
 import 'stage_loading_scaffold.dart';
@@ -227,19 +227,9 @@ class _HouseholdAppState extends State<HouseholdApp> {
     final settingsRepo = SettingsRepository(prefs);
 
     _setInitStageLabel('Initializing notifications...');
-    OpenGymLauncher.registerDefaultNotificationScheduler(
-      NotificationService.instance,
-    );
-    FoodTrackerLauncher.registerDefaultReminderScheduler(
-      NotificationService.instance,
-    );
-    FoodTrackerLauncher.registerDefaultBarcodeScanner(
-      (ctx) => Navigator.of(ctx).push<String>(
-        MaterialPageRoute<String>(
-          builder: (_) => const FoodBarcodeScannerPage(),
-        ),
-      ),
-    );
+    if (!kIsWeb) {
+      registerHealthKeeprLaunchers(NotificationService.instance);
+    }
     await NotificationService.instance.init(
       prefs,
       scaffoldKey: scaffoldMessengerKey,
@@ -258,13 +248,12 @@ class _HouseholdAppState extends State<HouseholdApp> {
         }
       },
       onOpenFoodTracker: () {
+        if (kIsWeb) return;
         final ctx = navigatorKey.currentContext;
         if (ctx != null) {
           unawaited(
             Navigator.of(ctx).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => const FoodTrackerScreen(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => buildFoodTrackerScreen()),
             ),
           );
         }

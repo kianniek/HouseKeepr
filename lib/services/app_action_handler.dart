@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:health_keepr/health_keepr.dart';
 import 'package:housekeepr/core/grocery_parser.dart';
 import 'package:housekeepr/cubits/shopping_cubit.dart';
 import 'package:housekeepr/cubits/task_cubit.dart';
@@ -28,6 +27,8 @@ import 'package:housekeepr/ui/features/tasks/widgets/task_add_dialog.dart';
 import 'package:housekeepr/ui/features/tools/pages/medication_reminders_page.dart';
 import 'package:housekeepr/ui/features/tools/widgets/coffee_picker_page.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../platform/health_keepr_bridge.dart';
 
 enum ShareTargetAction {
   recipeUrl,
@@ -511,24 +512,13 @@ class AppActionHandler {
     BuildContext context, {
     bool autoStartNextWorkout = false,
     bool openActiveWorkout = false,
-  }) async {
-    if (OpenGymLauncher.isOpen) {
-      return;
-    }
-    final store = LocalHealthDataStore();
-    try {
-      await OpenGymLauncher.launch(
-        context,
-        store,
-        autoStartNextWorkout: autoStartNextWorkout,
-        openActiveWorkout: openActiveWorkout,
-        notificationScheduler: NotificationService.instance,
-        onWakeLockChanged: (enabled) => WakelockPlus.toggle(enable: enabled),
-      );
-    } finally {
-      await store.close();
-    }
-  }
+  }) => launchOpenGymModule(
+    context,
+    autoStartNextWorkout: autoStartNextWorkout,
+    openActiveWorkout: openActiveWorkout,
+    notificationService: NotificationService.instance,
+    onWakeLockChanged: (enabled) => WakelockPlus.toggle(enable: enabled),
+  );
 
   Future<void> _confirmAndAddShoppingItem(
     BuildContext context,

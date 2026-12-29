@@ -2,7 +2,6 @@ import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:health_keepr/health_keepr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/locale_provider.dart';
@@ -10,6 +9,7 @@ import '../../../../core/settings_repository.dart';
 import '../../../../cubits/task_cubit.dart';
 import '../../../../generated/app_localizations.dart';
 import '../../../../home_screen.dart';
+import '../../../../platform/health_keepr_bridge.dart';
 import '../../../../repositories/local_medication_repository.dart';
 import '../../../../repositories/task_repository.dart';
 import '../../../../services/app_haptics.dart';
@@ -159,19 +159,7 @@ class _SettingsPageState extends State<SettingsPage> {
       await NotificationService.instance.cancelAllFoodReminders();
       return;
     }
-    final store = LocalHealthDataStore();
-    try {
-      final repo = FoodTrackerRepository(store);
-      final reminderSettings = await repo.loadFoodReminderSettings();
-      final todayLogs = await repo.loadMealLogsForDate(DateTime.now());
-      final loggedTypes = todayLogs.map((l) => l.mealType).toSet();
-      await NotificationService.instance.syncFoodReminders(
-        settings: reminderSettings,
-        loggedMealTypesToday: loggedTypes,
-      );
-    } finally {
-      await store.close();
-    }
+    await syncFoodRemindersFromStore(NotificationService.instance);
   }
 
   Future<void> _toggleFoodLogReminders(bool v) async {

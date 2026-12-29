@@ -5,17 +5,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:health_keepr/health_keepr.dart';
 import 'package:housekeepr/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cubits/shopping_cubit.dart';
 import '../models/grocery_item.dart';
+import '../platform/health_keepr_bridge.dart';
 import '../repositories/grocery_repository.dart';
 import '../repositories/local_medication_repository.dart';
 import '../services/app_action_handler.dart';
 import '../services/firestore_sync_service.dart';
-import '../services/wear_sync_service.dart';
+import '../services/wear_sync_service_stub.dart'
+    if (dart.library.io) '../services/wear_sync_service.dart';
 import '../services/widget_service.dart';
 import 'app_keys.dart';
 
@@ -90,14 +91,8 @@ class _HouseholdAppContentState extends State<HouseholdAppContent>
     );
   }
 
-  Future<void> _syncHealthConnect({bool force = false}) async {
-    final store = LocalHealthDataStore();
-    try {
-      await OpenGymLauncher.syncHealthConnectIfEnabled(store, force: force);
-    } finally {
-      await store.close();
-    }
-  }
+  Future<void> _syncHealthConnect({bool force = false}) =>
+      syncHealthConnectIfEnabled(force: force);
 
   Future<void> checkWidgetAction() async {
     try {
