@@ -8,6 +8,7 @@ import 'package:open_gym/open_gym.dart' deferred as openGym;
 import '../contracts/health_data_store.dart';
 import '../contracts/workout_notification_scheduler.dart';
 import 'health_mini_app.dart';
+import 'open_gym_strings.dart';
 
 /// Progress payload emitted by the Android deferred-component manager.
 @visibleForTesting
@@ -47,19 +48,19 @@ class DeferredInstallProgress {
   String get statusLabel {
     switch (status) {
       case 'requesting':
-        return 'Requesting OpenGym from Google Play...';
+        return 'Requesting ${OpenGymStrings.moduleName} from Google Play...';
       case 'pending':
         return 'Waiting in Google Play queue...';
       case 'requiresUserConfirmation':
         return 'Waiting for Google Play confirmation...';
       case 'downloading':
-        return 'Downloading OpenGym...';
+        return 'Downloading ${OpenGymStrings.moduleName}...';
       case 'downloaded':
         return 'Download complete. Preparing install...';
       case 'installing':
-        return 'Installing OpenGym module...';
+        return 'Installing ${OpenGymStrings.moduleName} module...';
       case 'installed':
-        return 'Installed! Opening OpenGym...';
+        return 'Installed! Opening ${OpenGymStrings.moduleName}...';
       case 'canceling':
         return 'Cancelling installation...';
       case 'cancelled':
@@ -204,7 +205,7 @@ class OpenGymLauncher {
   static HealthMiniApp descriptor() {
     return HealthMiniApp(
       id: moduleId,
-      title: 'OpenGym',
+      title: OpenGymStrings.moduleName,
       subtitle: 'Workouts, sets, timers & PR tracking',
       iconAsset: 'assets/icons/open_gym.svg',
       iconAssetPackage: 'health_keepr',
@@ -312,7 +313,9 @@ class OpenGymLauncher {
           }
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Failed to install OpenGym: $error'),
+              content: Text(
+                'Failed to install ${OpenGymStrings.moduleName}: $error',
+              ),
               action: SnackBarAction(
                 label: 'Retry',
                 onPressed: () {
@@ -443,7 +446,7 @@ class _OpenGymInstallDialogState extends State<OpenGymInstallDialog> {
         _progress.status != 'failed';
 
     return AlertDialog(
-      title: const Text('Installing OpenGym'),
+      title: const Text('Installing ${OpenGymStrings.moduleName}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

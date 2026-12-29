@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../contracts/food_reminder_scheduler.dart';
 import '../contracts/health_data_store.dart';
 import '../registry/health_mini_app.dart';
+import 'food_tracker_strings.dart';
 import 'ml/food_classifier.dart';
 import 'ml/litert_food_classifier.dart';
 import 'sync/nutrition_health_connect_gateway.dart';
@@ -13,6 +14,9 @@ import 'ui/food_tracker_screen.dart';
 
 /// Image acquisition source for Food Snap.
 enum FoodImageOrigin { camera, gallery }
+
+/// Host-supplied live barcode scanner callback returning an EAN/UPC string or `null`.
+typedef FoodBarcodeScanner = Future<String?> Function(BuildContext context);
 
 /// Host-supplied cropper callback returning PNG/JPEG bytes or `null` if cancelled.
 typedef FoodPlateCropper =
@@ -31,6 +35,7 @@ class FoodTrackerLauncher {
   static FoodPlateCropper? _defaultCropper;
   static FoodClassifier Function()? _defaultClassifierFactory;
   static FoodImageSourcePicker? _defaultImagePicker;
+  static FoodBarcodeScanner? _defaultBarcodeScanner;
   static FoodReminderScheduler? _defaultReminderScheduler;
 
   /// Currently registered default plate cropper callback, if any.
@@ -42,6 +47,10 @@ class FoodTrackerLauncher {
 
   /// Currently registered default image picker callback, if any.
   static FoodImageSourcePicker? get defaultImagePicker => _defaultImagePicker;
+
+  /// Currently registered default live barcode scanner callback, if any.
+  static FoodBarcodeScanner? get defaultBarcodeScanner =>
+      _defaultBarcodeScanner;
 
   /// Currently registered default food log reminder scheduler, if any.
   static FoodReminderScheduler? get defaultReminderScheduler =>
@@ -62,6 +71,11 @@ class FoodTrackerLauncher {
   /// Registers a default image source picker (useful for host overrides/tests).
   static void registerDefaultImagePicker(FoodImageSourcePicker? picker) {
     _defaultImagePicker = picker;
+  }
+
+  /// Registers a host-provided live barcode scanner (e.g. `mobile_scanner`).
+  static void registerDefaultBarcodeScanner(FoodBarcodeScanner? scanner) {
+    _defaultBarcodeScanner = scanner;
   }
 
   /// Registers a default [FoodReminderScheduler] for meal log reminders.
@@ -103,7 +117,7 @@ class FoodTrackerLauncher {
   }) {
     return HealthMiniApp(
       id: moduleId,
-      title: 'Food Tracker',
+      title: FoodTrackerStrings.moduleName,
       subtitle: 'food scanner & daily macro log',
       icon: Icons.restaurant_rounded,
       isInstalled: true,

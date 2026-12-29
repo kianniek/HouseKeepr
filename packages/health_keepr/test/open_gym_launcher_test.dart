@@ -59,7 +59,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Installing OpenGym'), findsOneWidget);
+    expect(
+      find.text('Installing ${OpenGymStrings.moduleName}'),
+      findsOneWidget,
+    );
     expect(find.text('Connecting to Google Play...'), findsOneWidget);
     expect(find.text('0:00'), findsOneWidget);
 
@@ -78,7 +81,10 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Downloading OpenGym...'), findsOneWidget);
+    expect(
+      find.text('Downloading ${OpenGymStrings.moduleName}...'),
+      findsOneWidget,
+    );
     expect(find.text('5.0 MB / 10.0 MB (50%)'), findsOneWidget);
 
     final indicator = tester.widget<LinearProgressIndicator>(
@@ -93,7 +99,10 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Installing OpenGym module...'), findsOneWidget);
+    expect(
+      find.text('Installing ${OpenGymStrings.moduleName} module...'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Cancel'));
     await tester.pump();
@@ -172,13 +181,16 @@ void main() {
 
     await tester.tap(find.text('Launch'));
     await tester.pump();
-    expect(find.text('Installing OpenGym'), findsOneWidget);
+    expect(
+      find.text('Installing ${OpenGymStrings.moduleName}'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     expect(cancelCalled, isTrue);
-    expect(find.text('Installing OpenGym'), findsNothing);
+    expect(find.text('Installing ${OpenGymStrings.moduleName}'), findsNothing);
 
     // Late completion after cancel should be a no-op.
     completer.complete();
@@ -216,13 +228,19 @@ void main() {
 
     await tester.tap(find.text('Launch'));
     await tester.pump();
-    expect(find.text('Installing OpenGym'), findsOneWidget);
+    expect(
+      find.text('Installing ${OpenGymStrings.moduleName}'),
+      findsOneWidget,
+    );
 
     completer.completeError(Exception('Network error'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Installing OpenGym'), findsNothing);
-    expect(find.textContaining('Failed to install OpenGym'), findsOneWidget);
+    expect(find.text('Installing ${OpenGymStrings.moduleName}'), findsNothing);
+    expect(
+      find.textContaining('Failed to install ${OpenGymStrings.moduleName}'),
+      findsOneWidget,
+    );
     expect(find.text('Retry'), findsOneWidget);
 
     await progress.close();
