@@ -191,6 +191,42 @@ fun FoodQuickLogScreen(
                     )
                 }
 
+                // Hydration & caffeine quick-log chips
+                item(key = "hydration_quick_row") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CompactButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                repository.logWater(250)
+                            },
+                            label = {
+                                Text(
+                                    text = "+250ml",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                        CompactButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                repository.logCaffeine(95, "Coffee")
+                            },
+                            label = {
+                                Text(
+                                    text = "+Coffee",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                    }
+                }
+
                 // Favorites section
                 if (foodState.favorites.isNotEmpty()) {
                     item(key = "hdr_favorites") {

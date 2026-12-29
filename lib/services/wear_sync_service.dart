@@ -272,6 +272,7 @@ class WearSyncService {
       final repo = FoodTrackerRepository(store);
       final now = DateTime.now();
       final summary = await repo.loadDailySummary(now);
+      final hydration = await repo.loadDailyHydrationSummary(now);
       final targets = await repo.loadNutritionTargets();
       final favoriteIds = await repo.loadFavoriteFoodIds();
       final recentIds = await repo.loadRecentFoodIds(limit: 8);
@@ -319,6 +320,9 @@ class WearSyncService {
         'carbsGoalGrams': targets.carbsGoalGrams,
         'totalFatGrams': summary.totalFatGrams,
         'fatGoalGrams': targets.fatGoalGrams,
+        'totalWaterMl': hydration.totalWaterMl,
+        'waterGoalMl': hydration.waterGoalMl,
+        'totalCaffeineMg': hydration.totalCaffeineMg,
         'defaultMealType': MealType.defaultForLocalTime(now).name,
         'favorites': serializeFoods(favoriteIds.take(12).toList()),
         'recents': serializeFoods(recentIds),
@@ -457,6 +461,24 @@ class WearSyncService {
     final store = LocalHealthDataStore();
     try {
       final repo = FoodTrackerRepository(store);
+      if (action == 'log_water' || action == 'log_caffeine') {
+        final waterMl = (body['waterMl'] as num?)?.round() ?? 0;
+        final caffeineMg = (body['caffeineMg'] as num?)?.round() ?? 0;
+        final label = body['label'] as String?;
+        final loggedAtMs = (body['loggedAtMs'] as num?)?.toInt();
+        if (waterMl <= 0 && caffeineMg <= 0) return false;
+        await repo.saveHydrationEntry(
+          HydrationEntry.create(
+            waterMl: waterMl,
+            caffeineMg: caffeineMg,
+            label: label,
+            loggedAt: loggedAtMs != null && loggedAtMs > 0
+                ? DateTime.fromMillisecondsSinceEpoch(loggedAtMs, isUtc: true)
+                : null,
+          ),
+        );
+        return true;
+      }
       if (action == 'log_food' || action == 'quick_kcal') {
         final foodName = (body['foodName'] ?? 'Quick Calories').toString();
         final foodId = body['foodId'] as String?;

@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.kianhamidi.housekeepr.wear.R
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -178,7 +180,7 @@ fun HomeHubScreen(
                                         .background(HouseKeeprWearColors.OpenGymContainer),
                                 )
                                 Text(
-                                    text = "OpenGym",
+                                    text = stringResource(R.string.opengym_module_name),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -217,7 +219,7 @@ fun HomeHubScreen(
             if (activeWorkout == null) {
                 item(key = "opengym") {
                     HubModuleRow(
-                        title = "OpenGym",
+                        title = stringResource(R.string.opengym_module_name),
                         subtitle = openGymSubtitle,
                         subtitleColor = HouseKeeprWearColors.OpenGymPrimary,
                         icon = Icons.Rounded.FitnessCenter,
@@ -252,7 +254,7 @@ fun HomeHubScreen(
             // 4. Food Tracker
             item(key = "food") {
                 HubModuleRow(
-                    title = "Food Tracker",
+                    title = stringResource(R.string.food_tracker_module_name),
                     subtitle = foodSubtitle,
                     subtitleColor = if (foodState.isOverTarget) {
                         HouseKeeprWearColors.FoodOverTarget

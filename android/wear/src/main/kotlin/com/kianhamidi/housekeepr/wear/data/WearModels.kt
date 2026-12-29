@@ -686,6 +686,9 @@ data class WearFoodState(
     val carbsGoalGrams: Int = 225,
     val totalFatGrams: Int = 0,
     val fatGoalGrams: Int = 80,
+    val totalWaterMl: Int = 0,
+    val waterGoalMl: Int = 2000,
+    val totalCaffeineMg: Int = 0,
     val favorites: List<WearFoodItem> = emptyList(),
     val recents: List<WearFoodItem> = emptyList(),
     val selectedMealType: WearMealType = WearMealType.defaultForCurrentHour(),
@@ -705,6 +708,9 @@ data class WearFoodState(
         put("carbsGoalGrams", carbsGoalGrams)
         put("totalFatGrams", totalFatGrams)
         put("fatGoalGrams", fatGoalGrams)
+        put("totalWaterMl", totalWaterMl)
+        put("waterGoalMl", waterGoalMl)
+        put("totalCaffeineMg", totalCaffeineMg)
         put("selectedMealType", selectedMealType.wireValue)
         put("updatedAtMs", updatedAtMs)
         put("favorites", JSONArray().apply { favorites.forEach { put(it.toJson()) } })
@@ -733,6 +739,9 @@ data class WearFoodState(
                 carbsGoalGrams = json.optInt("carbsGoalGrams", 225),
                 totalFatGrams = json.optInt("totalFatGrams", 0),
                 fatGoalGrams = json.optInt("fatGoalGrams", 80),
+                totalWaterMl = json.optInt("totalWaterMl", 0),
+                waterGoalMl = json.optInt("waterGoalMl", 2000),
+                totalCaffeineMg = json.optInt("totalCaffeineMg", 0),
                 favorites = parseFoodList("favorites", favFlag = true),
                 recents = parseFoodList("recents", favFlag = false),
                 selectedMealType = WearMealType.fromWire(json.optString("selectedMealType", "")),

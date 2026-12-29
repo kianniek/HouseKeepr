@@ -598,6 +598,56 @@ class WearRepository private constructor(private val appContext: Context) {
         }
     }
 
+    fun logWater(waterMl: Int) {
+        val safeMl = waterMl.coerceIn(50, 2000)
+        val now = System.currentTimeMillis()
+        val current = _foodState.value
+        val nextState = current.copy(
+            totalWaterMl = current.totalWaterMl + safeMl,
+            updatedAtMs = now,
+        )
+        _foodState.value = nextState
+        scope.launch {
+            localStore.saveFood(nextState)
+            enqueueMutation(
+                module = "food",
+                pathPrefix = WearDataPaths.MUTATION_FOOD_PREFIX,
+                payload = JSONObject().apply {
+                    put("action", "log_water")
+                    put("waterMl", safeMl)
+                    put("label", "Water")
+                    put("loggedAtMs", now)
+                },
+            )
+            requestSurfaceRefresh("food")
+        }
+    }
+
+    fun logCaffeine(caffeineMg: Int, label: String = "Coffee") {
+        val safeMg = caffeineMg.coerceIn(10, 500)
+        val now = System.currentTimeMillis()
+        val current = _foodState.value
+        val nextState = current.copy(
+            totalCaffeineMg = current.totalCaffeineMg + safeMg,
+            updatedAtMs = now,
+        )
+        _foodState.value = nextState
+        scope.launch {
+            localStore.saveFood(nextState)
+            enqueueMutation(
+                module = "food",
+                pathPrefix = WearDataPaths.MUTATION_FOOD_PREFIX,
+                payload = JSONObject().apply {
+                    put("action", "log_caffeine")
+                    put("caffeineMg", safeMg)
+                    put("label", label)
+                    put("loggedAtMs", now)
+                },
+            )
+            requestSurfaceRefresh("food")
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Sync & Outbox Helpers
     // -----------------------------------------------------------------------

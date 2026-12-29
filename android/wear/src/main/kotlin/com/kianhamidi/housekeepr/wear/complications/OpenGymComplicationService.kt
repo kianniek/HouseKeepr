@@ -21,28 +21,32 @@ import java.util.Locale
  */
 class OpenGymComplicationService : SuspendingComplicationDataSourceService() {
 
-    override fun getPreviewData(type: ComplicationType): ComplicationData? = when (type) {
-        ComplicationType.SHORT_TEXT -> buildShortText(
-            text = "7/15",
-            title = "Sets",
-            description = "OpenGym 7 of 15 sets completed",
-            route = null,
-        )
+    override fun getPreviewData(type: ComplicationType): ComplicationData? {
+        val moduleName = getString(R.string.opengym_module_name)
+        return when (type) {
+            ComplicationType.SHORT_TEXT -> buildShortText(
+                text = "7/15",
+                title = "Sets",
+                description = "$moduleName 7 of 15 sets completed",
+                route = null,
+            )
 
-        ComplicationType.RANGED_VALUE -> buildRanged(
-            value = 7f,
-            min = 0f,
-            max = 15f,
-            text = "7/15",
-            title = "Sets",
-            description = "OpenGym 7 of 15 sets completed",
-            route = null,
-        )
+            ComplicationType.RANGED_VALUE -> buildRanged(
+                value = 7f,
+                min = 0f,
+                max = 15f,
+                text = "7/15",
+                title = "Sets",
+                description = "$moduleName 7 of 15 sets completed",
+                route = null,
+            )
 
-        else -> null
+            else -> null
+        }
     }
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
+        val moduleName = getString(R.string.opengym_module_name)
         val state = WearLocalStore(applicationContext).loadOpenGym()
         val active = state.activeWorkout
         val now = System.currentTimeMillis()
@@ -59,7 +63,7 @@ class OpenGymComplicationService : SuspendingComplicationDataSourceService() {
             val total = active.restTotalSeconds.coerceAtLeast(1)
             text = formatSeconds(remaining)
             title = "Rest"
-            description = "OpenGym rest timer $text remaining"
+            description = "$moduleName rest timer $text remaining"
             route = WearNavRoutes.OPENGYM_REST_TIMER
             value = remaining.toFloat().coerceIn(0f, total.toFloat())
             max = total.toFloat()
@@ -75,7 +79,7 @@ class OpenGymComplicationService : SuspendingComplicationDataSourceService() {
         } else {
             text = "Ready"
             title = "Gym"
-            description = "OpenGym ready to start workout"
+            description = "$moduleName ready to start workout"
             route = WearNavRoutes.OPENGYM_PICKER
             value = 0f
             max = 1f

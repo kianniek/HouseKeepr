@@ -1,6 +1,7 @@
 package com.kianhamidi.housekeepr.wear.tiles
 
 import androidx.wear.protolayout.DimensionBuilders.dp
+import com.kianhamidi.housekeepr.wear.R
 import androidx.wear.protolayout.DimensionBuilders.expand
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.ResourceBuilders
@@ -110,7 +111,7 @@ class FoodTrackerTileService : TileService() {
                     primaryLayout(
                         titleSlot = {
                             text(
-                                text = "Food Tracker".layoutString,
+                                text = getString(R.string.food_tracker_module_name).layoutString,
                                 typography = Typography.TITLE_SMALL,
                                 color = accentColor.argb,
                                 maxLines = 1,

@@ -23,6 +23,7 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
+import com.kianhamidi.housekeepr.wear.R
 import com.kianhamidi.housekeepr.wear.data.WearActiveWorkout
 import com.kianhamidi.housekeepr.wear.data.WearLocalStore
 import com.kianhamidi.housekeepr.wear.data.WearOpenGymState
@@ -118,7 +119,7 @@ class OpenGymTileService : TileService() {
             primaryLayout(
                 titleSlot = {
                     text(
-                        text = "OpenGym".layoutString,
+                        text = getString(R.string.opengym_module_name).layoutString,
                         typography = Typography.TITLE_SMALL,
                         color = ORANGE_PRIMARY.argb,
                         maxLines = 1,

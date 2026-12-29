@@ -2,11 +2,19 @@
 <resources>
     <string name="app_name">HouseKeepr</string>
     <string name="tile_shopping_label">Shopping List</string>
-    <string name="tile_opengym_label">OpenGym</string>
+    <!-- When renaming OpenGym, also update:
+         - packages/health_keepr/lib/src/registry/open_gym_strings.dart (OpenGymStrings.moduleName)
+         - android/app/src/main/res/values/strings.xml (title_open_gym, shortcut_open_gym_long)
+         - android/app/src/main/res/values-nl/strings.xml (title_open_gym, shortcut_open_gym_long) -->
+    <string name="opengym_module_name">Gym Trackr</string>
+    <string name="tile_opengym_label">@string/opengym_module_name</string>
     <string name="tile_coffee_label">Coffee Picker</string>
-    <string name="tile_food_label">Food Tracker</string>
+    <!-- When renaming Food Tracker, also update:
+         - packages/health_keepr/lib/src/food_tracker/food_tracker_strings.dart (FoodTrackerStrings.moduleName) -->
+    <string name="food_tracker_module_name">Food Trackr</string>
+    <string name="tile_food_label">@string/food_tracker_module_name</string>
     <string name="complication_shopping_label">Shopping Remaining</string>
-    <string name="complication_opengym_label">OpenGym Workout</string>
+    <string name="complication_opengym_label">Gym Trackr Workout</string>
     <string name="complication_coffee_label">Coffee Brew Timer</string>
     <string name="complication_food_label">Daily Calories</string>
 </resources>
