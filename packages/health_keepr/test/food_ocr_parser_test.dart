@@ -26,6 +26,10 @@ class _FakeTextRecognizer implements FoodTextRecognizer {
     calls++;
     return text;
   }
+
+  @override
+  Future<LabelBoundsDetection?> detectLabelBounds(Uint8List imageBytes) async =>
+      null;
 }
 
 class _FakeClassifier implements FoodClassifier {

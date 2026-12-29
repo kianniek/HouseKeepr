@@ -88,4 +88,51 @@ class ImagePreprocessor {
       height: size,
     );
   }
+
+  /// Crops a normalized (`0.0–1.0`) region with optional relative [padding]
+  /// and returns JPEG-encoded bytes suitable for re-running label OCR.
+  static Uint8List? cropNormalizedRegion(
+    Uint8List imageBytes, {
+    required double left,
+    required double top,
+    required double width,
+    required double height,
+    double padding = 0.06,
+  }) {
+    if (imageBytes.isEmpty) return null;
+    img.Image? decoded;
+    try {
+      decoded = img.decodeImage(imageBytes);
+    } catch (_) {
+      return null;
+    }
+    if (decoded == null) return null;
+    final oriented = img.bakeOrientation(decoded);
+
+    final pad = padding.clamp(0.0, 0.25);
+    final x1 = (left - pad).clamp(0.0, 1.0);
+    final y1 = (top - pad).clamp(0.0, 1.0);
+    final x2 = (left + width + pad).clamp(0.0, 1.0);
+    final y2 = (top + height + pad).clamp(0.0, 1.0);
+
+    final cropX = (x1 * oriented.width).round().clamp(0, oriented.width - 1);
+    final cropY = (y1 * oriented.height).round().clamp(0, oriented.height - 1);
+    final cropW = ((x2 - x1) * oriented.width).round().clamp(
+      1,
+      oriented.width - cropX,
+    );
+    final cropH = ((y2 - y1) * oriented.height).round().clamp(
+      1,
+      oriented.height - cropY,
+    );
+
+    final cropped = img.copyCrop(
+      oriented,
+      x: cropX,
+      y: cropY,
+      width: cropW,
+      height: cropH,
+    );
+    return Uint8List.fromList(img.encodeJpg(cropped, quality: 92));
+  }
 }

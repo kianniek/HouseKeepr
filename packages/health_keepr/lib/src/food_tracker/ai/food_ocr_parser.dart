@@ -17,9 +17,16 @@ class FoodOcrResult {
     required this.proteinGrams,
     required this.carbsGrams,
     required this.fatGrams,
+    this.fiberGrams,
+    this.sugarGrams,
+    this.sodiumMg,
     required this.rawText,
     this.matchedIngredients = const <String>[],
     this.servingsCount = 1,
+    this.isPer100g = false,
+    this.fieldConfidences = const <String, double>{},
+    this.overallConfidence = 1.0,
+    this.missingFields = const <String>[],
   });
 
   final FoodOcrResultType type;
@@ -29,9 +36,19 @@ class FoodOcrResult {
   final double proteinGrams;
   final double carbsGrams;
   final double fatGrams;
+  final double? fiberGrams;
+  final double? sugarGrams;
+  final double? sodiumMg;
   final String rawText;
   final List<String> matchedIngredients;
   final int servingsCount;
+  final bool isPer100g;
+  final Map<String, double> fieldConfidences;
+  final double overallConfidence;
+  final List<String> missingFields;
+
+  /// Whether all core energy & macronutrient fields were confidently extracted.
+  bool get isComplete => missingFields.isEmpty && overallConfidence >= 0.7;
 
   /// Returns a copy scaled down by [divisor] (used for per-serving recipe values).
   FoodOcrResult scaledForServings(int divisor) {
@@ -44,9 +61,16 @@ class FoodOcrResult {
       proteinGrams: proteinGrams / divisor,
       carbsGrams: carbsGrams / divisor,
       fatGrams: fatGrams / divisor,
+      fiberGrams: fiberGrams != null ? fiberGrams! / divisor : null,
+      sugarGrams: sugarGrams != null ? sugarGrams! / divisor : null,
+      sodiumMg: sodiumMg != null ? sodiumMg! / divisor : null,
       rawText: rawText,
       matchedIngredients: matchedIngredients,
       servingsCount: servingsCount,
+      isPer100g: isPer100g,
+      fieldConfidences: fieldConfidences,
+      overallConfidence: overallConfidence,
+      missingFields: missingFields,
     );
   }
 }
@@ -102,6 +126,38 @@ class FoodOcrParser {
   );
   static final RegExp _saturatedFatPattern = RegExp(
     r'\b(?:saturated|saturates|verzadigde?|onverzadigde?|waarvan\s+verzadigd)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _fiberPattern = RegExp(
+    r'\b(?:dietary\s+fib(?:er|re)|fib(?:er|re)|voedingsvezels?|vezels?)\b[^0-9]*(\d+(?:[.,]\d+)?)\s*g?\b',
+    caseSensitive: false,
+  );
+  static final RegExp _numberBeforeFiberPattern = RegExp(
+    r'(\d+(?:[.,]\d+)?)\s*g?\s*\b(?:dietary\s+fib(?:er|re)|fib(?:er|re)|voedingsvezels?|vezels?)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _sugarPattern = RegExp(
+    r'\b(?:waarvan\s+suikers?|of\s+which\s+sugars?|total\s+sugars?|sugars?|suikers?)\b[^0-9]*(\d+(?:[.,]\d+)?)\s*g?\b',
+    caseSensitive: false,
+  );
+  static final RegExp _numberBeforeSugarPattern = RegExp(
+    r'(\d+(?:[.,]\d+)?)\s*g?\s*\b(?:sugars?|suikers?)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _sodiumPattern = RegExp(
+    r'\b(?:sodium|natrium)\b[^0-9]*(\d+(?:[.,]\d+)?)\s*(mg|g)?\b',
+    caseSensitive: false,
+  );
+  static final RegExp _saltPattern = RegExp(
+    r'\b(?:salt|zout)\b[^0-9]*(\d+(?:[.,]\d+)?)\s*(mg|g)?\b',
+    caseSensitive: false,
+  );
+  static final RegExp _per100gPattern = RegExp(
+    r'\bper\s*100\s*(?:g|gr|gram|ml)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _perServingPattern = RegExp(
+    r'\b(?:per\s*(?:serving|portie|persoon|portion)|p\.p\.)\b',
     caseSensitive: false,
   );
   static final RegExp _columnarValuePattern = RegExp(
@@ -209,33 +265,83 @@ class FoodOcrParser {
     List<String> lines,
   ) {
     final hasHeader = _labelHeaderPattern.hasMatch(rawText);
+    final hasPer100g = _per100gPattern.hasMatch(rawText);
+    final hasPerServing = _perServingPattern.hasMatch(rawText);
     double? kcal;
     double? kj;
     double? protein;
     double? carbs;
     double? fat;
+    double? fiber;
+    double? sugar;
+    double? sodiumMg;
     double? servingGrams;
+    final confidences = <String, double>{};
 
     // Pass 1: single-line matches (number-before-label or label-before-number on the same line).
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
 
-      kcal ??=
+      final lineKcal =
           _extractNumber(_kcalPattern, line) ??
           _extractNumber(_caloriesLinePattern, line) ??
           _extractNumber(_energyKcalFallbackPattern, line);
+      if (kcal == null && lineKcal != null) {
+        kcal = lineKcal;
+        confidences['calories'] = 0.95;
+      }
       kj ??= _extractNumber(_kjPattern, line);
-      protein ??=
+
+      final lineProtein =
           _extractNumber(_numberBeforeProteinPattern, line) ??
           _extractNumber(_proteinPattern, line);
-      carbs ??=
+      if (protein == null && lineProtein != null) {
+        protein = lineProtein;
+        confidences['protein'] = 0.92;
+      }
+
+      final lineCarbs =
           _extractNumber(_numberBeforeCarbsPattern, line) ??
           _extractNumber(_carbsPattern, line);
+      if (carbs == null && lineCarbs != null) {
+        carbs = lineCarbs;
+        confidences['carbs'] = 0.92;
+      }
+
       if (fat == null && !_saturatedFatPattern.hasMatch(line)) {
-        fat =
+        final lineFat =
             _extractNumber(_numberBeforeFatPattern, line) ??
             _extractNumber(_fatPattern, line);
+        if (lineFat != null) {
+          fat = lineFat;
+          confidences['fat'] = 0.92;
+        }
       }
+
+      final lineFiber =
+          _extractNumber(_numberBeforeFiberPattern, line) ??
+          _extractNumber(_fiberPattern, line);
+      if (fiber == null && lineFiber != null) {
+        fiber = lineFiber;
+        confidences['fiber'] = 0.9;
+      }
+
+      final lineSugar =
+          _extractNumber(_numberBeforeSugarPattern, line) ??
+          _extractNumber(_sugarPattern, line);
+      if (sugar == null && lineSugar != null) {
+        sugar = lineSugar;
+        confidences['sugar'] = 0.9;
+      }
+
+      if (sodiumMg == null) {
+        final lineSodium = _extractSodiumMg(line);
+        if (lineSodium != null) {
+          sodiumMg = lineSodium.value;
+          confidences['sodium'] = lineSodium.fromSalt ? 0.85 : 0.92;
+        }
+      }
+
       servingGrams ??=
           _extractNumber(_servingUnitInLabelPattern, line) ??
           _extractNumber(_servingPattern, line);
@@ -246,39 +352,116 @@ class FoodOcrParser {
         protein == null ||
         carbs == null ||
         fat == null ||
+        fiber == null ||
+        sugar == null ||
+        sodiumMg == null ||
         servingGrams == null) {
       for (var i = 0; i + 1 < lines.length; i++) {
         final line = lines[i];
         final next = lines[i + 1];
         final combined = '$line $next';
 
-        kcal ??=
-            _extractNumber(_caloriesLinePattern, combined) ??
-            _extractNumber(_energyKcalFallbackPattern, combined);
-        protein ??= _extractNumber(_proteinPattern, combined);
-        carbs ??= _extractNumber(_carbsPattern, combined);
+        if (kcal == null) {
+          final v =
+              _extractNumber(_caloriesLinePattern, combined) ??
+              _extractNumber(_energyKcalFallbackPattern, combined);
+          if (v != null) {
+            kcal = v;
+            confidences['calories'] = 0.8;
+          }
+        }
+        if (protein == null) {
+          final v = _extractNumber(_proteinPattern, combined);
+          if (v != null) {
+            protein = v;
+            confidences['protein'] = 0.78;
+          }
+        }
+        if (carbs == null) {
+          final v = _extractNumber(_carbsPattern, combined);
+          if (v != null) {
+            carbs = v;
+            confidences['carbs'] = 0.78;
+          }
+        }
         if (fat == null &&
             !_saturatedFatPattern.hasMatch(line) &&
             !_saturatedFatPattern.hasMatch(next)) {
-          fat = _extractNumber(_fatPattern, combined);
+          final v = _extractNumber(_fatPattern, combined);
+          if (v != null) {
+            fat = v;
+            confidences['fat'] = 0.78;
+          }
+        }
+        if (fiber == null) {
+          final v = _extractNumber(_fiberPattern, combined);
+          if (v != null) {
+            fiber = v;
+            confidences['fiber'] = 0.78;
+          }
+        }
+        if (sugar == null) {
+          final v = _extractNumber(_sugarPattern, combined);
+          if (v != null) {
+            sugar = v;
+            confidences['sugar'] = 0.78;
+          }
+        }
+        if (sodiumMg == null) {
+          final s = _extractSodiumMg(combined);
+          if (s != null) {
+            sodiumMg = s.value;
+            confidences['sodium'] = s.fromSalt ? 0.72 : 0.78;
+          }
         }
         servingGrams ??= _extractNumber(_servingUnitInLabelPattern, combined);
       }
     }
 
-    if (kcal == null || protein == null || carbs == null || fat == null) {
+    if (kcal == null ||
+        protein == null ||
+        carbs == null ||
+        fat == null ||
+        fiber == null ||
+        sugar == null ||
+        sodiumMg == null) {
       final columnar = _extractColumnarMacros(lines);
-      kcal ??= columnar.kcal;
+      if (kcal == null && columnar.kcal != null) {
+        kcal = columnar.kcal;
+        confidences['calories'] = 0.75;
+      }
       kj ??= columnar.kj;
-      protein ??= columnar.protein;
-      carbs ??= columnar.carbs;
-      fat ??= columnar.fat;
+      if (protein == null && columnar.protein != null) {
+        protein = columnar.protein;
+        confidences['protein'] = 0.75;
+      }
+      if (carbs == null && columnar.carbs != null) {
+        carbs = columnar.carbs;
+        confidences['carbs'] = 0.75;
+      }
+      if (fat == null && columnar.fat != null) {
+        fat = columnar.fat;
+        confidences['fat'] = 0.75;
+      }
+      if (fiber == null && columnar.fiber != null) {
+        fiber = columnar.fiber;
+        confidences['fiber'] = 0.72;
+      }
+      if (sugar == null && columnar.sugar != null) {
+        sugar = columnar.sugar;
+        confidences['sugar'] = 0.72;
+      }
+      if (sodiumMg == null && columnar.sodiumMg != null) {
+        sodiumMg = columnar.sodiumMg;
+        confidences['sodium'] = 0.72;
+      }
     }
 
     servingGrams ??= _extractNumber(_parentheticalGramsPattern, rawText);
 
     if (kcal == null && kj != null && kj > 0) {
       kcal = kj / 4.184;
+      confidences['calories'] = 0.85;
     }
 
     final macroCount = [protein, carbs, fat].where((v) => v != null).length;
@@ -286,28 +469,52 @@ class FoodOcrParser {
       return null;
     }
 
+    final missingFields = <String>[
+      if (protein == null) 'protein',
+      if (carbs == null) 'carbs',
+      if (fat == null) 'fat',
+    ];
+    final coreConfValues = <double>[
+      confidences['calories'] ?? 0.0,
+      confidences['protein'] ?? 0.0,
+      confidences['carbs'] ?? 0.0,
+      confidences['fat'] ?? 0.0,
+    ];
+    final overallConfidence =
+        coreConfValues.fold<double>(0.0, (a, b) => a + b) /
+        coreConfValues.length;
+
     final title =
         _extractExplicitFoodName(lines) ??
         _pickTitle(
           lines,
           skipPattern: RegExp(
-            r'^(\s*(?:nutrition(?:\s*(?:facts|information))?|voedingswaarden?|energy|energie|calories|calorie[eë]n|kcal|total\s+fat|saturated\s+fat|saturates|fat|vetten|vet|total\s+carbohydrates?|carbohydrates?|carbs|koolhydraten|koolh\.?|sugars?|suikers?|fiber|fibre|vezels|protein|eiwitten|eiwit|salt|sodium|zout|per\s*100\s*(?:g|ml)?|per\s*(?:serving|portie|persoon)|serving\s*size|serving|portie|manual\s+entry.*)\s*:?\s*$|.*\d)',
+            r'^(\s*(?:nutrition(?:\s*(?:facts|information))?|voedingswaarden?|energy|energie|calories|calorie[eë]n|kcal|total\s+fat|saturated\s+fat|saturates|fat|vetten|vet|total\s+carbohydrates?|carbohydrates?|carbs|koolhydraten|koolh\.?|sugars?|suikers?|fiber|fibre|vezels|protein|eiwitten|eiwit|salt|sodium|natrium|zout|per\s*100\s*(?:g|ml)?|per\s*(?:serving|portie|persoon)|serving\s*size|serving|portie|manual\s+entry.*)\s*:?\s*$|.*\d)',
             caseSensitive: false,
           ),
         ) ??
         'Nutrition Label';
 
+    final effectiveServingGrams = (servingGrams != null && servingGrams > 0)
+        ? servingGrams
+        : 100.0;
+
     return FoodOcrResult(
       type: FoodOcrResultType.nutritionLabel,
       title: title,
-      servingGrams: (servingGrams != null && servingGrams > 0)
-          ? servingGrams
-          : 100.0,
+      servingGrams: effectiveServingGrams,
       kcal: kcal,
       proteinGrams: protein ?? 0.0,
       carbsGrams: carbs ?? 0.0,
       fatGrams: fat ?? 0.0,
+      fiberGrams: fiber,
+      sugarGrams: sugar,
+      sodiumMg: sodiumMg,
       rawText: rawText,
+      isPer100g: hasPer100g && !hasPerServing,
+      fieldConfidences: Map<String, double>.unmodifiable(confidences),
+      overallConfidence: overallConfidence.clamp(0.0, 1.0),
+      missingFields: List<String>.unmodifiable(missingFields),
     );
   }
 
@@ -543,6 +750,9 @@ class FoodOcrParser {
     double? protein,
     double? carbs,
     double? fat,
+    double? fiber,
+    double? sugar,
+    double? sodiumMg,
   })
   _extractColumnarMacros(List<String> lines) {
     double? kcal;
@@ -550,6 +760,9 @@ class FoodOcrParser {
     double? protein;
     double? carbs;
     double? fat;
+    double? fiber;
+    double? sugar;
+    double? sodiumMg;
 
     var i = 0;
     while (i < lines.length) {
@@ -611,13 +824,57 @@ class FoodOcrParser {
                   label == 'total fat') &&
               !_saturatedFatPattern.hasMatch(label)) {
             fat ??= entry.val;
+          } else if (label.contains('vezel') ||
+              label == 'fiber' ||
+              label == 'fibre') {
+            fiber ??= entry.val;
+          } else if (label.contains('suiker') || label.contains('sugar')) {
+            sugar ??= entry.val;
+          } else if (label == 'sodium' || label == 'natrium') {
+            sodiumMg ??= entry.unit == 'g' ? entry.val * 1000.0 : entry.val;
+          } else if (label == 'salt' || label == 'zout') {
+            sodiumMg ??= entry.unit == 'mg'
+                ? entry.val * 0.4
+                : entry.val * 400.0;
           }
         }
         i = j;
       }
     }
 
-    return (kcal: kcal, kj: kj, protein: protein, carbs: carbs, fat: fat);
+    return (
+      kcal: kcal,
+      kj: kj,
+      protein: protein,
+      carbs: carbs,
+      fat: fat,
+      fiber: fiber,
+      sugar: sugar,
+      sodiumMg: sodiumMg,
+    );
+  }
+
+  static ({double value, bool fromSalt})? _extractSodiumMg(String text) {
+    final sodiumMatch = _sodiumPattern.firstMatch(text);
+    if (sodiumMatch != null) {
+      final raw = sodiumMatch.group(1)?.replaceAll(',', '.');
+      final val = raw != null ? double.tryParse(raw) : null;
+      if (val != null && val.isFinite && val >= 0) {
+        final unit = (sodiumMatch.group(2) ?? 'mg').toLowerCase();
+        return (value: unit == 'g' ? val * 1000.0 : val, fromSalt: false);
+      }
+    }
+    final saltMatch = _saltPattern.firstMatch(text);
+    if (saltMatch != null) {
+      final raw = saltMatch.group(1)?.replaceAll(',', '.');
+      final val = raw != null ? double.tryParse(raw) : null;
+      if (val != null && val.isFinite && val >= 0) {
+        final unit = (saltMatch.group(2) ?? 'g').toLowerCase();
+        // 1 g salt ≈ 400 mg sodium (NaCl molar mass ratio ~0.3934).
+        return (value: unit == 'mg' ? val * 0.4 : val * 400.0, fromSalt: true);
+      }
+    }
+    return null;
   }
 
   static double? _extractNumber(RegExp pattern, String text) {
