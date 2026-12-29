@@ -1,6 +1,5 @@
 # Run Flutter with device/mode selection and env defines
 # Usage: .\run_flutter_with_env.ps1 [-stepbystep] [-d <device>]
-
 Param(
     [Alias("h", "help", "s")]
     [Switch]$stepbystep,
