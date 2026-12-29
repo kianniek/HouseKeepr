@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../contracts/food_reminder_scheduler.dart';
 import '../ai/on_device_llm_model_manager.dart';
 import '../models/food_reminder_settings.dart';
 import '../models/meal_type.dart';
 import '../models/nutrition_targets.dart';
+import '../pipeline/food_recognition_settings.dart';
+import '../storage/food_data_exporter.dart';
 import '../storage/food_tracker_repository.dart';
 import '../sync/nutrition_health_connect_gateway.dart';
 import 'food_snap_theme.dart';
@@ -30,6 +33,7 @@ class FoodSettingsScreen extends StatefulWidget {
     this.initialReminderSettings = const FoodReminderSettings(),
     this.initialRemindersEnabled = false,
     this.loggedMealTypesToday = const <MealType>{},
+    this.initialRecognitionSettings = const FoodRecognitionSettings(),
   });
 
   final FoodTrackerRepository repository;
@@ -47,6 +51,7 @@ class FoodSettingsScreen extends StatefulWidget {
   final FoodReminderSettings initialReminderSettings;
   final bool initialRemindersEnabled;
   final Set<MealType> loggedMealTypesToday;
+  final FoodRecognitionSettings initialRecognitionSettings;
 
   @override
   State<FoodSettingsScreen> createState() => _FoodSettingsScreenState();
@@ -60,6 +65,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
   late final TextEditingController _carbsController;
   late final TextEditingController _fatController;
   late final TextEditingController _proteinController;
+  late final TextEditingController _fiberController;
+  late final TextEditingController _sugarController;
+  late final TextEditingController _sodiumController;
 
   late NutritionHealthConnectStatus _hcStatus;
   late bool _hcSyncEnabled;
@@ -68,6 +76,7 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
   late bool _adjustGoalWithActiveCalories;
   late bool _remindersEnabled;
   late FoodReminderSettings _reminderSettings;
+  late FoodRecognitionSettings _recognitionSettings;
   String? _targetsError;
   bool _isSavingTargets = false;
 
@@ -93,6 +102,15 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     _proteinController = TextEditingController(
       text: t.proteinGoalGrams.round().toString(),
     );
+    _fiberController = TextEditingController(
+      text: t.fiberGoalGrams.round().toString(),
+    );
+    _sugarController = TextEditingController(
+      text: t.sugarLimitGrams.round().toString(),
+    );
+    _sodiumController = TextEditingController(
+      text: t.sodiumLimitMg.round().toString(),
+    );
 
     _hcStatus = widget.hcStatus;
     _hcSyncEnabled = widget.hcSyncEnabled;
@@ -101,6 +119,7 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     _adjustGoalWithActiveCalories = widget.initialAdjustGoalWithActiveCalories;
     _remindersEnabled = widget.initialRemindersEnabled;
     _reminderSettings = widget.initialReminderSettings;
+    _recognitionSettings = widget.initialRecognitionSettings;
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -136,6 +155,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     _carbsController.dispose();
     _fatController.dispose();
     _proteinController.dispose();
+    _fiberController.dispose();
+    _sugarController.dispose();
+    _sodiumController.dispose();
     super.dispose();
   }
 
@@ -152,13 +174,19 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
     final carbs = _parsePositive(_carbsController.text);
     final fat = _parsePositive(_fatController.text);
     final protein = _parsePositive(_proteinController.text);
+    final fiber = _parsePositive(_fiberController.text);
+    final sugar = _parsePositive(_sugarController.text);
+    final sodium = _parsePositive(_sodiumController.text);
 
     if (kcal == null ||
         zoneMin == null ||
         zoneMax == null ||
         carbs == null ||
         fat == null ||
-        protein == null) {
+        protein == null ||
+        fiber == null ||
+        sugar == null ||
+        sodium == null) {
       setState(() {
         _targetsError = 'All target values must be positive numbers.';
       });
@@ -185,6 +213,9 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
           carbsGoalGrams: carbs,
           fatGoalGrams: fat,
           proteinGoalGrams: protein,
+          fiberGoalGrams: fiber,
+          sugarLimitGrams: sugar,
+          sodiumLimitMg: sodium,
         ),
       );
       if (!mounted) return;
@@ -223,12 +254,274 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
           const SizedBox(height: 16),
           _buildOnDeviceAiCard(theme, colorScheme, brightness),
           const SizedBox(height: 16),
+          _buildRecognitionSettingsCard(theme, colorScheme),
+          const SizedBox(height: 16),
           _buildFoodRemindersCard(theme, colorScheme),
           const SizedBox(height: 16),
           _buildHealthConnectCard(theme, colorScheme, brightness),
+          const SizedBox(height: 16),
+          _buildDataExportCard(theme, colorScheme),
         ],
       ),
     );
+  }
+
+  Future<void> _updateRecognitionSettings(
+    FoodRecognitionSettings updated,
+  ) async {
+    setState(() => _recognitionSettings = updated);
+    await widget.repository.saveFoodRecognitionSettings(updated);
+  }
+
+  Widget _buildRecognitionSettingsCard(
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
+    final s = _recognitionSettings;
+    final plateValue = <double>{22.0, 26.0, 30.0}.contains(s.plateDiameterCm)
+        ? s.plateDiameterCm
+        : 26.0;
+
+    return Container(
+      decoration: FoodSnapTheme.cardDecoration(colorScheme, elevated: true),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.center_focus_strong_rounded,
+                color: colorScheme.primary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Recognition & Cloud Lookup',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: <Widget>[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Online barcode & USDA lookup'),
+                  subtitle: const Text(
+                    'Query Open Food Facts & USDA FDC when online',
+                  ),
+                  value: s.cloudLookupEnabled,
+                  onChanged: (value) => unawaited(
+                    _updateRecognitionSettings(
+                      s.copyWith(cloudLookupEnabled: value),
+                    ),
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Prefer remote vision'),
+                  subtitle: const Text(
+                    'Use configured VLM/detector before offline LiteRT',
+                  ),
+                  value: s.preferVlmVision,
+                  onChanged: (value) => unawaited(
+                    _updateRecognitionSettings(
+                      s.copyWith(preferVlmVision: value),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Confirmation threshold: ${(s.confirmationConfidenceThreshold * 100).round()}%',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          Slider(
+            min: 0.50,
+            max: 0.95,
+            divisions: 9,
+            value: s.confirmationConfidenceThreshold.clamp(0.50, 0.95),
+            label: '${(s.confirmationConfidenceThreshold * 100).round()}%',
+            onChanged: (value) {
+              setState(
+                () => _recognitionSettings = s.copyWith(
+                  confirmationConfidenceThreshold: value,
+                ),
+              );
+            },
+            onChangeEnd: (value) => unawaited(
+              _updateRecognitionSettings(
+                s.copyWith(confirmationConfidenceThreshold: value),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Reference plate size (portion calibration)',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<double>(
+            segments: const <ButtonSegment<double>>[
+              ButtonSegment<double>(value: 22.0, label: Text('22 cm')),
+              ButtonSegment<double>(value: 26.0, label: Text('26 cm')),
+              ButtonSegment<double>(value: 30.0, label: Text('30 cm')),
+            ],
+            selected: <double>{plateValue},
+            onSelectionChanged: (selection) => unawaited(
+              _updateRecognitionSettings(
+                s.copyWith(plateDiameterCm: selection.first),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDataExportCard(ThemeData theme, ColorScheme colorScheme) {
+    return Container(
+      decoration: FoodSnapTheme.cardDecoration(colorScheme, elevated: true),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.download_rounded,
+                color: colorScheme.primary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Data Export & Backup',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              OutlinedButton.icon(
+                icon: const Icon(Icons.table_chart_outlined, size: 18),
+                label: const Text('Copy CSV'),
+                onPressed: () async {
+                  final logs = await widget.repository.loadMealLogs();
+                  final csv = FoodDataExporter.exportMealLogsCsv(logs);
+                  await Clipboard.setData(ClipboardData(text: csv));
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Copied ${logs.length} meal(s) as CSV to clipboard.',
+                      ),
+                    ),
+                  );
+                },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.data_object_rounded, size: 18),
+                label: const Text('Copy JSON Backup'),
+                onPressed: () async {
+                  final logs = await widget.repository.loadMealLogs();
+                  final foods = await widget.repository.loadCustomFoods();
+                  final templates = await widget.repository.loadMealTemplates();
+                  final targets = await widget.repository
+                      .loadNutritionTargets();
+                  final hydration = await widget.repository
+                      .loadHydrationEntries();
+                  final json = FoodDataExporter.exportFullBackupJson(
+                    logs: logs,
+                    customFoods: foods,
+                    templates: templates,
+                    targets: targets,
+                    hydration: hydration,
+                  );
+                  await Clipboard.setData(ClipboardData(text: json));
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Copied JSON backup to clipboard.'),
+                    ),
+                  );
+                },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.upload_rounded, size: 18),
+                label: const Text('Restore JSON'),
+                onPressed: _showRestoreBackupDialog,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showRestoreBackupDialog() async {
+    final controller = TextEditingController();
+    String? error;
+    final restored = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Restore JSON Backup'),
+          content: TextField(
+            controller: controller,
+            maxLines: 6,
+            decoration: InputDecoration(
+              hintText: 'Paste exported JSON backup...',
+              border: const OutlineInputBorder(),
+              errorText: error,
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  final bundle = FoodDataExporter.importFullBackupJson(
+                    controller.text,
+                  );
+                  await widget.repository.restoreBackup(bundle);
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop(true);
+                  }
+                } catch (e) {
+                  setDialogState(() => error = 'Invalid backup JSON: $e');
+                }
+              },
+              child: const Text('Restore'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (restored == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Backup restored.')));
+    }
   }
 
   Future<void> _toggleRemindersEnabled(bool value) async {
@@ -481,6 +774,52 @@ class _FoodSettingsScreenState extends State<FoodSettingsScreen>
                   decoration: const InputDecoration(
                     labelText: 'Protein',
                     suffixText: 'g',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  controller: _fiberController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Fiber',
+                    suffixText: 'g',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _sugarController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Sugar max',
+                    suffixText: 'g',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _sodiumController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Sodium',
+                    suffixText: 'mg',
                     border: OutlineInputBorder(),
                   ),
                 ),

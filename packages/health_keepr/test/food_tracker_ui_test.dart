@@ -11,6 +11,10 @@ import 'package:health_keepr/src/food_tracker/ml/food_text_recognizer.dart';
 class _NoOpTextRecognizer implements FoodTextRecognizer {
   @override
   Future<String?> extractText(Uint8List imageBytes) async => null;
+
+  @override
+  Future<LabelBoundsDetection?> detectLabelBounds(Uint8List imageBytes) async =>
+      null;
 }
 
 class _InMemoryHealthDataStore implements HealthDataStore {
@@ -586,6 +590,9 @@ void main() {
     testWidgets(
       'Health Connect unavailable disables switch and still saves locally; available + granted syncs',
       (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
@@ -611,6 +618,11 @@ void main() {
         expect(find.text('Settings & On-Device AI'), findsOneWidget);
         await tester.scrollUntilVisible(
           find.text('Health Connect Sync'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.scrollUntilVisible(
+          find.text('Permissions: Nutrition & active calories'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
@@ -645,6 +657,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.ensureVisible(find.byType(Switch).last);
         await tester.tap(find.byType(Switch).last);
         await tester.pumpAndSettle();
 
@@ -727,6 +740,9 @@ void main() {
     testWidgets(
       'backfills unsynced meals on enable, syncs edits, and refreshes permission on resume',
       (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
@@ -770,6 +786,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.ensureVisible(find.byType(Switch).last);
         await tester.tap(find.byType(Switch).last);
         await tester.pumpAndSettle();
 
@@ -782,6 +799,11 @@ void main() {
         expect(afterEnable.first.healthConnectId, isNotNull);
 
         // Edit the meal -> should push updated record to Health Connect.
+        await tester.scrollUntilVisible(
+          find.text('Oatmeal'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.tap(find.text('Oatmeal'));
         await tester.pumpAndSettle();
         await tester.enterText(
@@ -955,6 +977,9 @@ void main() {
 
   group('FoodTrackerScreen edit/delete and custom/favorites', () {
     testWidgets('edits a logged meal and deletes with Undo', (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       final store = _InMemoryHealthDataStore();
       final repo = FoodTrackerRepository(store);
       await repo.saveMealLog(
@@ -981,6 +1006,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('Oatmeal'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Oatmeal'), findsOneWidget);
       expect(find.text('150 / 2000 kcal'), findsOneWidget);
 
@@ -1439,6 +1469,9 @@ void main() {
     testWidgets(
       'On-Device AI Model dialog starts ready, supports delete and re-download',
       (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
         final manager = OnDeviceLlmModelManager(
           backend: _FakeLlmStorageBackend(),
         );
@@ -1464,6 +1497,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.ensureVisible(find.text('Delete Model'));
         expect(find.text('Delete Model'), findsOneWidget);
 
         await tester.tap(find.text('Delete Model'));
@@ -1866,6 +1900,9 @@ void main() {
         });
 
         final fakeStore = _InMemoryHealthDataStore();
+        tester.view.physicalSize = const Size(800, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
         final repo = FoodTrackerRepository(fakeStore);
         await repo.saveHealthConnectSyncEnabled(true);
         await repo.saveDailyKcalGoal(2000);
@@ -1951,7 +1988,7 @@ void main() {
 
         final completer = Completer<HealthConnectDailySyncData?>();
         gateway.pendingInboundRead = completer;
-        await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+        await tester.fling(find.text('Today'), const Offset(0, 350), 1000);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

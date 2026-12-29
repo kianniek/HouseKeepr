@@ -2,9 +2,15 @@ import '../../contracts/health_data_store.dart';
 import '../../contracts/health_record_metadata.dart';
 import '../models/daily_nutrition_summary.dart';
 import '../models/food_reminder_settings.dart';
+import '../models/hydration_entry.dart';
 import '../models/meal_log.dart';
+import '../models/meal_type.dart';
 import '../models/nutrition_food.dart';
 import '../models/nutrition_targets.dart';
+import '../models/saved_meal_template.dart';
+import '../pipeline/food_recognition_settings.dart';
+import '../pipeline/nutrition_database_client.dart';
+import 'food_data_exporter.dart';
 
 /// Repository for local-first Food Tracker meal logs and settings.
 ///
@@ -17,13 +23,18 @@ class FoodTrackerRepository {
   static const String moduleId = 'food_tracker';
   static const String mealLogsCollection = 'meal_logs';
   static const String customFoodsCollection = 'custom_foods';
+  static const String savedTemplatesCollection = 'saved_meal_templates';
+  static const String hydrationLogsCollection = 'hydration_logs';
   static const String activeCaloriesCacheCollection = 'active_calories_cache';
   static const String settingsCollection = 'settings';
   static const String dailyGoalRecordId = 'daily_goal';
+  static const String hydrationGoalsRecordId = 'hydration_goals';
   static const String favoriteFoodIdsRecordId = 'favorite_food_ids';
   static const String healthConnectSettingsRecordId = 'health_connect_settings';
   static const String dismissedHcIdsRecordId = 'dismissed_health_connect_ids';
   static const String foodReminderSettingsRecordId = 'food_reminder_settings';
+  static const String foodRecognitionSettingsRecordId =
+      'food_recognition_settings';
   static const double defaultDailyKcalGoal = 2000.0;
 
   final HealthDataStore _store;
@@ -63,6 +74,159 @@ class FoodTrackerRepository {
   Future<List<MealLog>> loadMealLogsForDate(DateTime date) async {
     final logs = await loadMealLogs();
     return logs.where((log) => log.isOnLocalDate(date)).toList();
+  }
+
+  /// Loads [MealLog] records for a specific [mealType] on [date].
+  Future<List<MealLog>> loadMealLogsForMealTypeOnDate(
+    DateTime date,
+    MealType mealType,
+  ) async {
+    final logs = await loadMealLogsForDate(date);
+    return logs.where((log) => log.mealType == mealType).toList();
+  }
+
+  /// Loads non-expired, non-negative cached barcode/USDA foods from Hive.
+  Future<List<NutritionFood>> loadCachedDatabaseFoods({DateTime? now}) async {
+    final current = (now ?? DateTime.now()).toUtc();
+    final rawRecords = await _store.readCollection(
+      moduleId,
+      HybridNutritionDatabaseClient.cacheCollection,
+    );
+    final foods = <NutritionFood>[];
+    final seenIds = <String>{};
+    for (final record in rawRecords) {
+      if (record['negative'] == true) continue;
+      final rawExpiresAt = record['expiresAt']?.toString();
+      final expiresAt = rawExpiresAt != null
+          ? DateTime.tryParse(rawExpiresAt)?.toUtc()
+          : null;
+      if (expiresAt != null && !current.isBefore(expiresAt)) continue;
+      final rawFood = record['food'];
+      if (rawFood is! Map) continue;
+      final food = NutritionFood.fromJson(Map<String, dynamic>.from(rawFood));
+      if (food.id.isNotEmpty && seenIds.add(food.id)) {
+        foods.add(food);
+      }
+    }
+    return foods;
+  }
+
+  /// Saves a reusable [SavedMealTemplate].
+  Future<void> saveMealTemplate(SavedMealTemplate template) {
+    return _store.upsertRecord(
+      moduleId,
+      savedTemplatesCollection,
+      template.toJson(),
+    );
+  }
+
+  /// Loads all saved meal templates sorted alphabetically by name.
+  Future<List<SavedMealTemplate>> loadMealTemplates() async {
+    final raw = await _store.readCollection(moduleId, savedTemplatesCollection);
+    final templates = raw.map(SavedMealTemplate.fromJson).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return templates;
+  }
+
+  /// Deletes a saved meal template by [id].
+  Future<void> deleteMealTemplate(String id) {
+    return _store.deleteRecord(moduleId, savedTemplatesCollection, id);
+  }
+
+  /// Saves a [HydrationEntry] (water/caffeine).
+  Future<void> saveHydrationEntry(HydrationEntry entry) {
+    return _store.upsertRecord(
+      moduleId,
+      hydrationLogsCollection,
+      entry.toJson(),
+    );
+  }
+
+  /// Loads all hydration entries.
+  Future<List<HydrationEntry>> loadHydrationEntries() async {
+    final raw = await _store.readCollection(moduleId, hydrationLogsCollection);
+    return raw.map(HydrationEntry.fromJson).toList();
+  }
+
+  /// Loads hydration entries for [date]'s local calendar day.
+  Future<List<HydrationEntry>> loadHydrationEntriesForDate(
+    DateTime date,
+  ) async {
+    final all = await loadHydrationEntries();
+    return all.where((e) => e.isOnLocalDate(date)).toList();
+  }
+
+  /// Deletes a hydration entry by [id].
+  Future<void> deleteHydrationEntry(String id) {
+    return _store.deleteRecord(moduleId, hydrationLogsCollection, id);
+  }
+
+  /// Persists daily water goal (ml) and caffeine limit (mg).
+  Future<void> saveHydrationGoals({
+    required int waterGoalMl,
+    required int caffeineLimitMg,
+  }) {
+    return _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      'id': hydrationGoalsRecordId,
+      'waterGoalMl': waterGoalMl > 0
+          ? waterGoalMl
+          : DailyHydrationSummary.defaultWaterGoalMl,
+      'caffeineLimitMg': caffeineLimitMg > 0
+          ? caffeineLimitMg
+          : DailyHydrationSummary.defaultCaffeineLimitMg,
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
+  }
+
+  /// Loads daily hydration goals, falling back to defaults when unset.
+  Future<({int waterGoalMl, int caffeineLimitMg})> loadHydrationGoals() async {
+    final raw = await _store.readRecord(
+      moduleId,
+      settingsCollection,
+      hydrationGoalsRecordId,
+    );
+    final water = (raw?['waterGoalMl'] as num?)?.round();
+    final caffeine = (raw?['caffeineLimitMg'] as num?)?.round();
+    return (
+      waterGoalMl: water != null && water > 0
+          ? water
+          : DailyHydrationSummary.defaultWaterGoalMl,
+      caffeineLimitMg: caffeine != null && caffeine > 0
+          ? caffeine
+          : DailyHydrationSummary.defaultCaffeineLimitMg,
+    );
+  }
+
+  /// Loads aggregated hydration & caffeine summary for [date].
+  Future<DailyHydrationSummary> loadDailyHydrationSummary(DateTime date) async {
+    final entries = await loadHydrationEntriesForDate(date);
+    final goals = await loadHydrationGoals();
+    return DailyHydrationSummary.fromEntries(
+      date: date,
+      entries: entries,
+      waterGoalMl: goals.waterGoalMl,
+      caffeineLimitMg: goals.caffeineLimitMg,
+    );
+  }
+
+  /// Restores records from a parsed [FoodTrackerBackupBundle].
+  Future<void> restoreBackup(FoodTrackerBackupBundle bundle) async {
+    if (bundle.targets != null) {
+      await saveNutritionTargets(bundle.targets!);
+    }
+    for (final food in bundle.customFoods) {
+      await saveCustomFood(food);
+    }
+    for (final template in bundle.templates) {
+      await saveMealTemplate(template);
+    }
+    for (final log in bundle.mealLogs) {
+      await saveMealLog(log);
+    }
+    for (final entry in bundle.hydrationEntries) {
+      await saveHydrationEntry(entry);
+    }
   }
 
   /// Deletes the [MealLog] record with [id].
@@ -348,6 +512,27 @@ class FoodTrackerRepository {
     );
     if (raw == null) return const FoodReminderSettings();
     return FoodReminderSettings.fromJson(raw);
+  }
+
+  /// Persists [FoodRecognitionSettings] controlling cloud lookup and thresholds.
+  Future<void> saveFoodRecognitionSettings(FoodRecognitionSettings settings) {
+    return _store.upsertRecord(moduleId, settingsCollection, <String, dynamic>{
+      'id': foodRecognitionSettingsRecordId,
+      ...settings.toJson(),
+      'updatedAt': HealthRecordMetadata.nowUtcIso(),
+      'isSynced': false,
+    });
+  }
+
+  /// Loads [FoodRecognitionSettings], defaulting to [FoodRecognitionSettings()].
+  Future<FoodRecognitionSettings> loadFoodRecognitionSettings() async {
+    final raw = await _store.readRecord(
+      moduleId,
+      settingsCollection,
+      foodRecognitionSettingsRecordId,
+    );
+    if (raw == null) return const FoodRecognitionSettings();
+    return FoodRecognitionSettings.fromJson(raw);
   }
 
   /// Clears all locally stored Food Tracker data.

@@ -514,14 +514,16 @@ void main() {
             ),
           ],
           action: () async {
-            expect(find.text('HealthKeepr'), findsOneWidget);
+            expect(find.text('Health Keepr'), findsOneWidget);
             expect(find.text('Food Snap & Tracker'), findsOneWidget);
 
             await tester.tap(find.text('Food Snap & Tracker'));
             await tester.pump();
             expect(launched, isTrue);
 
-            await tester.longPress(find.text('Food Snap & Tracker'));
+            await tester.tap(find.byIcon(Icons.more_vert_rounded));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Clear Food Snap & Tracker local data'));
             await tester.pumpAndSettle();
             expect(
               find.text('Clear Food Snap & Tracker data?'),

@@ -6,6 +6,7 @@ import '../ai/food_ocr_parser.dart';
 import '../ai/nutrition_estimator.dart';
 import '../ml/nutrition_catalog.dart';
 import '../ml/nutrition_mapper.dart';
+import '../models/food_recognition_result.dart';
 import '../models/meal_log.dart';
 import '../models/meal_type.dart';
 import '../models/nutrition_food.dart';
@@ -29,6 +30,7 @@ class FoodConfirmationSheet extends StatefulWidget {
     this.isAiModelReady = false,
     this.onOpenAiModelManager,
     this.ocrResult,
+    this.recognitionResult,
     this.onSaveCustomFood,
   });
 
@@ -42,6 +44,7 @@ class FoodConfirmationSheet extends StatefulWidget {
   final bool isAiModelReady;
   final VoidCallback? onOpenAiModelManager;
   final FoodOcrResult? ocrResult;
+  final FoodRecognitionResult? recognitionResult;
   final ValueChanged<NutritionFood>? onSaveCustomFood;
 
   @override
@@ -80,7 +83,50 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
   bool _saveOcrToMyFoods = false;
   double? _ocrBaseGrams;
   final List<MealLog> _plateItems = <MealLog>[];
+  final Set<String> _appliedAdjustmentIds = <String>{};
   late final NutritionEstimator _estimator;
+
+  RecognizedFoodItem? get _primaryRecognizedItem {
+    final items = widget.recognitionResult?.items;
+    if (items == null || items.isEmpty) return null;
+    return items.first;
+  }
+
+  List<SuggestedAdjustment> get _availableAdjustments {
+    final item = _primaryRecognizedItem;
+    if (item == null) return const <SuggestedAdjustment>[];
+    return item.suggestedAdjustments;
+  }
+
+  NutritionMacrosProfile _appliedAdjustmentDeltaMacros() {
+    var total = NutritionMacrosProfile.zero;
+    for (final adj in _availableAdjustments) {
+      if (_appliedAdjustmentIds.contains(adj.id)) {
+        total = total + adj.deltaMacros;
+      }
+    }
+    return total;
+  }
+
+  double _appliedAdjustmentDeltaGrams() {
+    var total = 0.0;
+    for (final adj in _availableAdjustments) {
+      if (_appliedAdjustmentIds.contains(adj.id)) {
+        total += adj.deltaGrams;
+      }
+    }
+    return total;
+  }
+
+  List<String> _activeHiddenIngredientFlags() {
+    final flags = <String>{...?_primaryRecognizedItem?.hiddenIngredientFlags};
+    for (final adj in _availableAdjustments) {
+      if (_appliedAdjustmentIds.contains(adj.id) && adj.flag != null) {
+        flags.add(adj.flag!);
+      }
+    }
+    return List<String>.unmodifiable(flags);
+  }
 
   @override
   void initState() {
@@ -113,6 +159,11 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
     if (widget.ocrResult != null) {
       _isCustomMode = true;
       _applyOcrResult(widget.ocrResult!);
+    }
+    for (final adj in _availableAdjustments) {
+      if (adj.defaultApplied) {
+        _appliedAdjustmentIds.add(adj.id);
+      }
     }
   }
 
@@ -309,6 +360,21 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
     }
 
     final loggedAt = _resolveLoggedAt();
+    final adjMacros = _appliedAdjustmentDeltaMacros();
+    final adjGrams = _appliedAdjustmentDeltaGrams();
+    final primaryItem = _primaryRecognizedItem;
+    final activeFlags = _activeHiddenIngredientFlags();
+    final effectiveGrams = grams + adjGrams;
+    final effectiveFiber =
+        (widget.ocrResult?.fiberGrams ?? primaryItem?.macros.fiberG ?? 0.0) +
+        adjMacros.fiberG;
+    final effectiveSugar =
+        (widget.ocrResult?.sugarGrams ?? primaryItem?.macros.sugarG ?? 0.0) +
+        adjMacros.sugarG;
+    final effectiveSodium =
+        (widget.ocrResult?.sodiumMg ?? primaryItem?.macros.sodiumMg ?? 0.0) +
+        adjMacros.sodiumMg;
+
     if (_isCustomMode) {
       final name = _customNameController.text.trim();
       if (name.isEmpty) {
@@ -329,20 +395,44 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
       return MealLog.create(
         foodName: name,
         mealType: _selectedMealType,
-        servingGrams: grams,
-        kcal: kcal,
-        proteinGrams: _parseNonNegativeOrZero(_customProteinController.text),
-        carbsGrams: _parseNonNegativeOrZero(_customCarbsController.text),
-        fatGrams: _parseNonNegativeOrZero(_customFatController.text),
+        servingGrams: effectiveGrams,
+        kcal: kcal + adjMacros.calories,
+        proteinGrams:
+            _parseNonNegativeOrZero(_customProteinController.text) +
+            adjMacros.proteinG,
+        carbsGrams:
+            _parseNonNegativeOrZero(_customCarbsController.text) +
+            adjMacros.carbsG,
+        fatGrams:
+            _parseNonNegativeOrZero(_customFatController.text) + adjMacros.fatG,
+        fiberGrams: effectiveFiber > 0 ? effectiveFiber : null,
+        sugarGrams: effectiveSugar > 0 ? effectiveSugar : null,
+        sodiumMg: effectiveSodium > 0 ? effectiveSodium : null,
+        canonicalDbId: primaryItem?.canonicalDbId,
+        confidenceScore: primaryItem?.confidenceScore,
+        hiddenIngredientFlags: activeFlags,
         loggedAt: loggedAt,
       );
     }
 
-    return MealLog.fromNutritionFood(
+    final baseLog = MealLog.fromNutritionFood(
       food: _selectedFood,
       mealType: _selectedMealType,
       servingGrams: grams,
       loggedAt: loggedAt,
+    );
+    return baseLog.copyWith(
+      servingGrams: effectiveGrams,
+      kcal: baseLog.kcal + adjMacros.calories,
+      proteinGrams: baseLog.proteinGrams + adjMacros.proteinG,
+      carbsGrams: baseLog.carbsGrams + adjMacros.carbsG,
+      fatGrams: baseLog.fatGrams + adjMacros.fatG,
+      fiberGrams: effectiveFiber > 0 ? effectiveFiber : baseLog.fiberGrams,
+      sugarGrams: effectiveSugar > 0 ? effectiveSugar : baseLog.sugarGrams,
+      sodiumMg: effectiveSodium > 0 ? effectiveSodium : baseLog.sodiumMg,
+      canonicalDbId: primaryItem?.canonicalDbId ?? baseLog.canonicalDbId,
+      confidenceScore: primaryItem?.confidenceScore,
+      hiddenIngredientFlags: activeFlags,
     );
   }
 
@@ -647,6 +737,70 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                   ),
                 ],
               ],
+              if (widget.recognitionResult != null &&
+                  (widget.recognitionResult!.needsUserConfirmation ||
+                      _availableAdjustments.isNotEmpty)) ...<Widget>[
+                const SizedBox(height: 12),
+                if (widget.recognitionResult!.needsUserConfirmation)
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: colorScheme.errorContainer.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 18,
+                          color: colorScheme.onErrorContainer,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Please verify portion & macros '
+                            '(${widget.recognitionResult!.confirmationReasons.join(', ').replaceAll('_', ' ')})',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onErrorContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_availableAdjustments.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Quick adjustments (hidden ingredients & portion)',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _availableAdjustments.map((adj) {
+                      final selected = _appliedAdjustmentIds.contains(adj.id);
+                      return FilterChip(
+                        label: Text(
+                          '${adj.label} (+${adj.deltaMacros.calories.round()} kcal)',
+                        ),
+                        selected: selected,
+                        onSelected: (value) {
+                          setState(() {
+                            if (value) {
+                              _appliedAdjustmentIds.add(adj.id);
+                            } else {
+                              _appliedAdjustmentIds.remove(adj.id);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ],
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
@@ -800,6 +954,42 @@ class _FoodConfirmationSheetState extends State<FoodConfirmationSheet> {
                   onChanged: (_) => setState(() {
                     _validationError = null;
                   }),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    for (final mult in const <double>[0.5, 1.0, 1.5, 2.0])
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(
+                          '${mult == mult.roundToDouble() ? mult.round() : mult}×',
+                        ),
+                        onPressed: () {
+                          final g = _selectedFood.defaultServingGrams * mult;
+                          setState(() {
+                            _gramsController.text = _formatNumber(g);
+                            _validationError = null;
+                          });
+                        },
+                      ),
+                    for (final preset in const <(String, double)>[
+                      ('1 tbsp (15g)', 15.0),
+                      ('1 cup (240g)', 240.0),
+                      ('1 bowl (300g)', 300.0),
+                    ])
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(preset.$1),
+                        onPressed: () {
+                          setState(() {
+                            _gramsController.text = _formatNumber(preset.$2);
+                            _validationError = null;
+                          });
+                        },
+                      ),
+                  ],
                 ),
               ] else ...<Widget>[
                 TextField(

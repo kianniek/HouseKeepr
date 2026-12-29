@@ -9,6 +9,9 @@ class NutritionMacros {
     required this.proteinGrams,
     required this.carbsGrams,
     required this.fatGrams,
+    this.fiberGrams = 0.0,
+    this.sugarGrams = 0.0,
+    this.sodiumMg = 0.0,
   });
 
   static const NutritionMacros zero = NutritionMacros(
@@ -17,6 +20,9 @@ class NutritionMacros {
     proteinGrams: 0.0,
     carbsGrams: 0.0,
     fatGrams: 0.0,
+    fiberGrams: 0.0,
+    sugarGrams: 0.0,
+    sodiumMg: 0.0,
   );
 
   final double servingGrams;
@@ -24,6 +30,9 @@ class NutritionMacros {
   final double proteinGrams;
   final double carbsGrams;
   final double fatGrams;
+  final double fiberGrams;
+  final double sugarGrams;
+  final double sodiumMg;
 
   @override
   bool operator ==(Object other) {
@@ -33,12 +42,23 @@ class NutritionMacros {
         other.kcal == kcal &&
         other.proteinGrams == proteinGrams &&
         other.carbsGrams == carbsGrams &&
-        other.fatGrams == fatGrams;
+        other.fatGrams == fatGrams &&
+        other.fiberGrams == fiberGrams &&
+        other.sugarGrams == sugarGrams &&
+        other.sodiumMg == sodiumMg;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(servingGrams, kcal, proteinGrams, carbsGrams, fatGrams);
+  int get hashCode => Object.hash(
+    servingGrams,
+    kcal,
+    proteinGrams,
+    carbsGrams,
+    fatGrams,
+    fiberGrams,
+    sugarGrams,
+    sodiumMg,
+  );
 }
 
 /// A bundled food or prepared dish nutrition profile (per 100g).
@@ -54,6 +74,10 @@ class NutritionFood {
     required this.proteinPer100g,
     required this.carbsPer100g,
     required this.fatPer100g,
+    this.fiberPer100g = 0.0,
+    this.sugarPer100g = 0.0,
+    this.sodiumMgPer100g = 0.0,
+    this.canonicalDbId,
     required this.defaultServingGrams,
     required this.servingLabel,
   });
@@ -77,6 +101,7 @@ class NutritionFood {
     final rawId = json['id'];
     final rawName = json['name'];
     final rawCategory = json['category'];
+    final rawCanonicalDbId = json['canonicalDbId'];
 
     return NutritionFood(
       id: (rawId is String ? rawId : '').trim(),
@@ -92,6 +117,19 @@ class NutritionFood {
         json['carbsPer100g'] ?? json['carbs'],
       ),
       fatPer100g: _readNonNegativeDouble(json['fatPer100g'] ?? json['fat']),
+      fiberPer100g: _readNonNegativeDouble(
+        json['fiberPer100g'] ?? json['fiber'],
+      ),
+      sugarPer100g: _readNonNegativeDouble(
+        json['sugarPer100g'] ?? json['sugar'],
+      ),
+      sodiumMgPer100g: _readNonNegativeDouble(
+        json['sodiumMgPer100g'] ?? json['sodiumMg'],
+      ),
+      canonicalDbId:
+          rawCanonicalDbId is String && rawCanonicalDbId.trim().isNotEmpty
+          ? rawCanonicalDbId.trim()
+          : null,
       defaultServingGrams: defaultServingGrams,
       servingLabel: servingLabel,
     );
@@ -106,8 +144,16 @@ class NutritionFood {
   final double proteinPer100g;
   final double carbsPer100g;
   final double fatPer100g;
+  final double fiberPer100g;
+  final double sugarPer100g;
+  final double sodiumMgPer100g;
+  final String? canonicalDbId;
   final double defaultServingGrams;
   final String servingLabel;
+
+  /// Canonical database identifier, defaulting to `catalog:<id>`.
+  String get effectiveCanonicalDbId =>
+      canonicalDbId ?? (id.isNotEmpty ? 'catalog:$id' : 'catalog:unknown');
 
   /// Alias getter for [proteinPer100g].
   double get protein => proteinPer100g;
@@ -130,6 +176,9 @@ class NutritionFood {
       proteinGrams: _clampFiniteNonNegative(proteinPer100g * factor),
       carbsGrams: _clampFiniteNonNegative(carbsPer100g * factor),
       fatGrams: _clampFiniteNonNegative(fatPer100g * factor),
+      fiberGrams: _clampFiniteNonNegative(fiberPer100g * factor),
+      sugarGrams: _clampFiniteNonNegative(sugarPer100g * factor),
+      sodiumMg: _clampFiniteNonNegative(sodiumMgPer100g * factor),
     );
   }
 
@@ -156,6 +205,10 @@ class NutritionFood {
     double? proteinPer100g,
     double? carbsPer100g,
     double? fatPer100g,
+    double? fiberPer100g,
+    double? sugarPer100g,
+    double? sodiumMgPer100g,
+    String? canonicalDbId,
     double? defaultServingGrams,
     String? servingLabel,
   }) {
@@ -177,6 +230,16 @@ class NutritionFood {
       fatPer100g: fatPer100g != null
           ? _clampFiniteNonNegative(fatPer100g)
           : this.fatPer100g,
+      fiberPer100g: fiberPer100g != null
+          ? _clampFiniteNonNegative(fiberPer100g)
+          : this.fiberPer100g,
+      sugarPer100g: sugarPer100g != null
+          ? _clampFiniteNonNegative(sugarPer100g)
+          : this.sugarPer100g,
+      sodiumMgPer100g: sodiumMgPer100g != null
+          ? _clampFiniteNonNegative(sodiumMgPer100g)
+          : this.sodiumMgPer100g,
+      canonicalDbId: canonicalDbId ?? this.canonicalDbId,
       defaultServingGrams:
           (defaultServingGrams != null &&
               defaultServingGrams.isFinite &&
@@ -197,6 +260,10 @@ class NutritionFood {
     'proteinPer100g': proteinPer100g,
     'carbsPer100g': carbsPer100g,
     'fatPer100g': fatPer100g,
+    if (fiberPer100g > 0) 'fiberPer100g': fiberPer100g,
+    if (sugarPer100g > 0) 'sugarPer100g': sugarPer100g,
+    if (sodiumMgPer100g > 0) 'sodiumMgPer100g': sodiumMgPer100g,
+    if (canonicalDbId != null) 'canonicalDbId': canonicalDbId,
     'defaultServingGrams': defaultServingGrams,
     'servingLabel': servingLabel,
   };

@@ -17,6 +17,12 @@ class MealLog with HealthRecordMetadata {
     required this.proteinGrams,
     required this.carbsGrams,
     required this.fatGrams,
+    this.fiberGrams,
+    this.sugarGrams,
+    this.sodiumMg,
+    this.canonicalDbId,
+    this.confidenceScore,
+    this.hiddenIngredientFlags = const <String>[],
     required this.loggedAt,
     this.healthConnectId,
     this.sourcePackage,
@@ -36,6 +42,12 @@ class MealLog with HealthRecordMetadata {
     required double proteinGrams,
     required double carbsGrams,
     required double fatGrams,
+    double? fiberGrams,
+    double? sugarGrams,
+    double? sodiumMg,
+    String? canonicalDbId,
+    double? confidenceScore,
+    List<String> hiddenIngredientFlags = const <String>[],
     DateTime? loggedAt,
     String? healthConnectId,
     String? sourcePackage,
@@ -54,6 +66,22 @@ class MealLog with HealthRecordMetadata {
       proteinGrams: _sanitizeNonNegativeFinite(proteinGrams),
       carbsGrams: _sanitizeNonNegativeFinite(carbsGrams),
       fatGrams: _sanitizeNonNegativeFinite(fatGrams),
+      fiberGrams: fiberGrams != null
+          ? _sanitizeNonNegativeFinite(fiberGrams)
+          : null,
+      sugarGrams: sugarGrams != null
+          ? _sanitizeNonNegativeFinite(sugarGrams)
+          : null,
+      sodiumMg: sodiumMg != null ? _sanitizeNonNegativeFinite(sodiumMg) : null,
+      canonicalDbId: canonicalDbId != null && canonicalDbId.trim().isNotEmpty
+          ? canonicalDbId.trim()
+          : null,
+      confidenceScore: confidenceScore != null && confidenceScore.isFinite
+          ? confidenceScore.clamp(0.0, 1.0)
+          : null,
+      hiddenIngredientFlags: hiddenIngredientFlags.isEmpty
+          ? const <String>[]
+          : List<String>.unmodifiable(hiddenIngredientFlags),
       loggedAt: loggedIso,
       healthConnectId: healthConnectId,
       sourcePackage: sourcePackage,
@@ -86,6 +114,10 @@ class MealLog with HealthRecordMetadata {
       proteinGrams: _sanitizeNonNegativeFinite(macros.proteinGrams),
       carbsGrams: _sanitizeNonNegativeFinite(macros.carbsGrams),
       fatGrams: _sanitizeNonNegativeFinite(macros.fatGrams),
+      fiberGrams: macros.fiberGrams > 0 ? macros.fiberGrams : null,
+      sugarGrams: macros.sugarGrams > 0 ? macros.sugarGrams : null,
+      sodiumMg: macros.sodiumMg > 0 ? macros.sodiumMg : null,
+      canonicalDbId: food.canonicalDbId,
       loggedAt: loggedAt,
       healthConnectId: healthConnectId,
     );
@@ -111,6 +143,9 @@ class MealLog with HealthRecordMetadata {
     final rawSourcePackage = json['sourcePackage'];
     final rawNoteText = json['rawNoteText'];
     final rawEstimationSource = json['estimationSource'];
+    final rawCanonicalDbId = json['canonicalDbId'];
+    final rawConfidenceScore = json['confidenceScore'];
+    final rawHiddenFlags = json['hiddenIngredientFlags'];
     final rawIsSynced = json['isSynced'];
 
     return MealLog(
@@ -123,6 +158,29 @@ class MealLog with HealthRecordMetadata {
       proteinGrams: _readDouble(json['proteinGrams']),
       carbsGrams: _readDouble(json['carbsGrams']),
       fatGrams: _readDouble(json['fatGrams']),
+      fiberGrams: json.containsKey('fiberGrams')
+          ? _readOptionalDouble(json['fiberGrams'])
+          : null,
+      sugarGrams: json.containsKey('sugarGrams')
+          ? _readOptionalDouble(json['sugarGrams'])
+          : null,
+      sodiumMg: json.containsKey('sodiumMg')
+          ? _readOptionalDouble(json['sodiumMg'])
+          : null,
+      canonicalDbId:
+          rawCanonicalDbId is String && rawCanonicalDbId.trim().isNotEmpty
+          ? rawCanonicalDbId.trim()
+          : null,
+      confidenceScore: rawConfidenceScore is num && rawConfidenceScore.isFinite
+          ? rawConfidenceScore.toDouble().clamp(0.0, 1.0)
+          : null,
+      hiddenIngredientFlags: rawHiddenFlags is List
+          ? List<String>.unmodifiable(
+              rawHiddenFlags
+                  .map((e) => e.toString().trim())
+                  .where((e) => e.isNotEmpty),
+            )
+          : const <String>[],
       loggedAt: loggedAt,
       healthConnectId: rawHealthConnectId is String ? rawHealthConnectId : null,
       sourcePackage: rawSourcePackage is String && rawSourcePackage.isNotEmpty
@@ -147,6 +205,12 @@ class MealLog with HealthRecordMetadata {
   final double proteinGrams;
   final double carbsGrams;
   final double fatGrams;
+  final double? fiberGrams;
+  final double? sugarGrams;
+  final double? sodiumMg;
+  final String? canonicalDbId;
+  final double? confidenceScore;
+  final List<String> hiddenIngredientFlags;
   final String loggedAt;
   final String? healthConnectId;
   final String? sourcePackage;
@@ -185,6 +249,14 @@ class MealLog with HealthRecordMetadata {
     double? proteinGrams,
     double? carbsGrams,
     double? fatGrams,
+    double? fiberGrams,
+    double? sugarGrams,
+    double? sodiumMg,
+    String? canonicalDbId,
+    bool clearCanonicalDbId = false,
+    double? confidenceScore,
+    bool clearConfidenceScore = false,
+    List<String>? hiddenIngredientFlags,
     String? loggedAt,
     String? healthConnectId,
     bool clearHealthConnectId = false,
@@ -230,6 +302,26 @@ class MealLog with HealthRecordMetadata {
       fatGrams: fatGrams != null
           ? _sanitizeNonNegativeFinite(fatGrams)
           : this.fatGrams,
+      fiberGrams: fiberGrams != null
+          ? _sanitizeNonNegativeFinite(fiberGrams)
+          : this.fiberGrams,
+      sugarGrams: sugarGrams != null
+          ? _sanitizeNonNegativeFinite(sugarGrams)
+          : this.sugarGrams,
+      sodiumMg: sodiumMg != null
+          ? _sanitizeNonNegativeFinite(sodiumMg)
+          : this.sodiumMg,
+      canonicalDbId: clearCanonicalDbId
+          ? null
+          : (canonicalDbId ?? this.canonicalDbId),
+      confidenceScore: clearConfidenceScore
+          ? null
+          : (confidenceScore != null && confidenceScore.isFinite
+                ? confidenceScore.clamp(0.0, 1.0)
+                : this.confidenceScore),
+      hiddenIngredientFlags: hiddenIngredientFlags != null
+          ? List<String>.unmodifiable(hiddenIngredientFlags)
+          : this.hiddenIngredientFlags,
       loggedAt: loggedAt ?? this.loggedAt,
       healthConnectId: clearHealthConnectId
           ? null
@@ -256,6 +348,13 @@ class MealLog with HealthRecordMetadata {
     'proteinGrams': proteinGrams,
     'carbsGrams': carbsGrams,
     'fatGrams': fatGrams,
+    if (fiberGrams != null) 'fiberGrams': fiberGrams,
+    if (sugarGrams != null) 'sugarGrams': sugarGrams,
+    if (sodiumMg != null) 'sodiumMg': sodiumMg,
+    if (canonicalDbId != null) 'canonicalDbId': canonicalDbId,
+    if (confidenceScore != null) 'confidenceScore': confidenceScore,
+    if (hiddenIngredientFlags.isNotEmpty)
+      'hiddenIngredientFlags': hiddenIngredientFlags,
     'loggedAt': loggedAt,
     if (healthConnectId != null) 'healthConnectId': healthConnectId,
     if (sourcePackage != null) 'sourcePackage': sourcePackage,
@@ -280,6 +379,19 @@ class MealLog with HealthRecordMetadata {
     return 0.0;
   }
 
+  static double? _readOptionalDouble(Object? raw) {
+    if (raw == null) return null;
+    if (raw is num) {
+      final value = raw.toDouble();
+      return (value.isFinite && value >= 0) ? value : null;
+    }
+    if (raw is String) {
+      final parsed = double.tryParse(raw.trim());
+      if (parsed != null && parsed.isFinite && parsed >= 0) return parsed;
+    }
+    return null;
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -293,6 +405,12 @@ class MealLog with HealthRecordMetadata {
         other.proteinGrams == proteinGrams &&
         other.carbsGrams == carbsGrams &&
         other.fatGrams == fatGrams &&
+        other.fiberGrams == fiberGrams &&
+        other.sugarGrams == sugarGrams &&
+        other.sodiumMg == sodiumMg &&
+        other.canonicalDbId == canonicalDbId &&
+        other.confidenceScore == confidenceScore &&
+        listEquals(other.hiddenIngredientFlags, hiddenIngredientFlags) &&
         other.loggedAt == loggedAt &&
         other.healthConnectId == healthConnectId &&
         other.sourcePackage == sourcePackage &&
@@ -303,7 +421,7 @@ class MealLog with HealthRecordMetadata {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll(<Object?>[
     id,
     foodName,
     foodId,
@@ -313,6 +431,12 @@ class MealLog with HealthRecordMetadata {
     proteinGrams,
     carbsGrams,
     fatGrams,
+    fiberGrams,
+    sugarGrams,
+    sodiumMg,
+    canonicalDbId,
+    confidenceScore,
+    Object.hashAll(hiddenIngredientFlags),
     loggedAt,
     healthConnectId,
     sourcePackage,
@@ -320,5 +444,5 @@ class MealLog with HealthRecordMetadata {
     estimationSource,
     updatedAt,
     isSynced,
-  );
+  ]);
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Daily calorie target, on-target calorie zone, and macronutrient goals.
+/// Daily calorie target, on-target calorie zone, macronutrient, and micronutrient goals.
 @immutable
 class NutritionTargets {
   const NutritionTargets({
@@ -10,6 +10,9 @@ class NutritionTargets {
     this.carbsGoalGrams = defaultCarbsGoalGrams,
     this.fatGoalGrams = defaultFatGoalGrams,
     this.proteinGoalGrams = defaultProteinGoalGrams,
+    this.fiberGoalGrams = defaultFiberGoalGrams,
+    this.sugarLimitGrams = defaultSugarLimitGrams,
+    this.sodiumLimitMg = defaultSodiumLimitMg,
   }) : kcalZoneMin =
            kcalZoneMin ??
            (dailyKcalGoal > 100.0 ? dailyKcalGoal - 100.0 : dailyKcalGoal),
@@ -19,6 +22,9 @@ class NutritionTargets {
   static const double defaultCarbsGoalGrams = 225.0;
   static const double defaultFatGoalGrams = 80.0;
   static const double defaultProteinGoalGrams = 160.0;
+  static const double defaultFiberGoalGrams = 28.0;
+  static const double defaultSugarLimitGrams = 50.0;
+  static const double defaultSodiumLimitMg = 2300.0;
 
   final double dailyKcalGoal;
   final double kcalZoneMin;
@@ -26,6 +32,9 @@ class NutritionTargets {
   final double carbsGoalGrams;
   final double fatGoalGrams;
   final double proteinGoalGrams;
+  final double fiberGoalGrams;
+  final double sugarLimitGrams;
+  final double sodiumLimitMg;
 
   NutritionTargets copyWith({
     double? dailyKcalGoal,
@@ -34,6 +43,9 @@ class NutritionTargets {
     double? carbsGoalGrams,
     double? fatGoalGrams,
     double? proteinGoalGrams,
+    double? fiberGoalGrams,
+    double? sugarLimitGrams,
+    double? sodiumLimitMg,
   }) {
     return NutritionTargets(
       dailyKcalGoal: dailyKcalGoal ?? this.dailyKcalGoal,
@@ -42,6 +54,9 @@ class NutritionTargets {
       carbsGoalGrams: carbsGoalGrams ?? this.carbsGoalGrams,
       fatGoalGrams: fatGoalGrams ?? this.fatGoalGrams,
       proteinGoalGrams: proteinGoalGrams ?? this.proteinGoalGrams,
+      fiberGoalGrams: fiberGoalGrams ?? this.fiberGoalGrams,
+      sugarLimitGrams: sugarLimitGrams ?? this.sugarLimitGrams,
+      sodiumLimitMg: sodiumLimitMg ?? this.sodiumLimitMg,
     );
   }
 
@@ -62,6 +77,12 @@ class NutritionTargets {
       fatGoalGrams: _readPositive(json['fatGoalGrams']) ?? defaultFatGoalGrams,
       proteinGoalGrams:
           _readPositive(json['proteinGoalGrams']) ?? defaultProteinGoalGrams,
+      fiberGoalGrams:
+          _readPositive(json['fiberGoalGrams']) ?? defaultFiberGoalGrams,
+      sugarLimitGrams:
+          _readPositive(json['sugarLimitGrams']) ?? defaultSugarLimitGrams,
+      sodiumLimitMg:
+          _readPositive(json['sodiumLimitMg']) ?? defaultSodiumLimitMg,
     );
   }
 
@@ -73,6 +94,9 @@ class NutritionTargets {
       'carbsGoalGrams': carbsGoalGrams,
       'fatGoalGrams': fatGoalGrams,
       'proteinGoalGrams': proteinGoalGrams,
+      'fiberGoalGrams': fiberGoalGrams,
+      'sugarLimitGrams': sugarLimitGrams,
+      'sodiumLimitMg': sodiumLimitMg,
     };
   }
 
@@ -92,7 +116,10 @@ class NutritionTargets {
         other.kcalZoneMax == kcalZoneMax &&
         other.carbsGoalGrams == carbsGoalGrams &&
         other.fatGoalGrams == fatGoalGrams &&
-        other.proteinGoalGrams == proteinGoalGrams;
+        other.proteinGoalGrams == proteinGoalGrams &&
+        other.fiberGoalGrams == fiberGoalGrams &&
+        other.sugarLimitGrams == sugarLimitGrams &&
+        other.sodiumLimitMg == sodiumLimitMg;
   }
 
   @override
@@ -103,5 +130,8 @@ class NutritionTargets {
     carbsGoalGrams,
     fatGoalGrams,
     proteinGoalGrams,
+    fiberGoalGrams,
+    sugarLimitGrams,
+    sodiumLimitMg,
   );
 }

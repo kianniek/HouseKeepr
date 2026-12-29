@@ -15,6 +15,9 @@ class DailyNutritionSummary {
     required this.totalProteinGrams,
     required this.totalCarbsGrams,
     required this.totalFatGrams,
+    this.totalFiberGrams = 0.0,
+    this.totalSugarGrams = 0.0,
+    this.totalSodiumMg = 0.0,
     required this.mealsByType,
     required this.kcalByMealType,
     this.activeBurnedKcal = 0.0,
@@ -48,6 +51,9 @@ class DailyNutritionSummary {
     var totalProtein = 0.0;
     var totalCarbs = 0.0;
     var totalFat = 0.0;
+    var totalFiber = 0.0;
+    var totalSugar = 0.0;
+    var totalSodium = 0.0;
 
     for (final log in logs) {
       if (!log.isOnLocalDate(normalizedDay)) continue;
@@ -57,6 +63,9 @@ class DailyNutritionSummary {
       totalProtein += log.proteinGrams;
       totalCarbs += log.carbsGrams;
       totalFat += log.fatGrams;
+      totalFiber += log.fiberGrams ?? 0.0;
+      totalSugar += log.sugarGrams ?? 0.0;
+      totalSodium += log.sodiumMg ?? 0.0;
     }
 
     for (final type in MealType.values) {
@@ -96,6 +105,9 @@ class DailyNutritionSummary {
       totalProteinGrams: totalProtein,
       totalCarbsGrams: totalCarbs,
       totalFatGrams: totalFat,
+      totalFiberGrams: totalFiber,
+      totalSugarGrams: totalSugar,
+      totalSodiumMg: totalSodium,
       mealsByType:
           Map<MealType, List<MealLog>>.unmodifiable(<MealType, List<MealLog>>{
             for (final type in MealType.values)
@@ -114,6 +126,9 @@ class DailyNutritionSummary {
   final double totalProteinGrams;
   final double totalCarbsGrams;
   final double totalFatGrams;
+  final double totalFiberGrams;
+  final double totalSugarGrams;
+  final double totalSodiumMg;
   final Map<MealType, List<MealLog>> mealsByType;
   final Map<MealType, double> kcalByMealType;
   final double activeBurnedKcal;

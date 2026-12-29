@@ -743,6 +743,42 @@ class _ManualFoodAddSheetState extends State<ManualFoodAddSheet> {
                     ),
                     onChanged: (_) => setState(() => _validationError = null),
                   ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (final mult in const <double>[0.5, 1.0, 1.5, 2.0])
+                        ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(
+                            '${mult == mult.roundToDouble() ? mult.round() : mult}×',
+                          ),
+                          onPressed: () {
+                            final g = _selectedFood!.defaultServingGrams * mult;
+                            setState(() {
+                              _gramsController.text = _formatNumber(g);
+                              _validationError = null;
+                            });
+                          },
+                        ),
+                      for (final preset in const <(String, double)>[
+                        ('1 tbsp (15g)', 15.0),
+                        ('1 cup (240g)', 240.0),
+                        ('1 bowl (300g)', 300.0),
+                      ])
+                        ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(preset.$1),
+                          onPressed: () {
+                            setState(() {
+                              _gramsController.text = _formatNumber(preset.$2);
+                              _validationError = null;
+                            });
+                          },
+                        ),
+                    ],
+                  ),
                 ],
               ] else ...<Widget>[
                 TextField(

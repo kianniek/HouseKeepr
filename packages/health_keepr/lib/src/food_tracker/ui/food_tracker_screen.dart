@@ -11,22 +11,36 @@ import '../ai/food_ocr_parser.dart';
 import '../ai/nutrition_estimator.dart';
 import '../ai/on_device_llm_model_manager.dart';
 import '../food_tracker_launcher.dart';
+import '../food_tracker_strings.dart';
 import '../ml/food_classifier.dart';
 import '../ml/food_text_recognizer.dart';
+import '../ml/image_preprocessor.dart';
 import '../ml/nutrition_catalog.dart';
 import '../ml/nutrition_mapper.dart';
 import '../models/daily_nutrition_summary.dart';
+import '../models/food_prediction.dart';
+import '../models/food_recognition_result.dart';
 import '../models/food_reminder_settings.dart';
+import '../models/hydration_entry.dart';
 import '../models/meal_log.dart';
 import '../models/meal_type.dart';
 import '../models/nutrition_food.dart';
 import '../models/nutrition_targets.dart';
+import '../models/saved_meal_template.dart';
+import '../pipeline/depth_map_provider.dart';
+import '../pipeline/food_input_router.dart';
+import '../pipeline/label_ocr_provider.dart';
+import '../pipeline/nutrition_database_client.dart';
+import '../pipeline/portion_estimator.dart';
+import '../pipeline/vision_provider.dart';
 import '../storage/food_tracker_repository.dart';
 import '../sync/nutrition_health_connect_gateway.dart';
 import 'food_confirmation_sheet.dart';
 import 'food_settings_screen.dart';
 import 'food_snap_theme.dart';
+import 'food_trends_screen.dart';
 import 'manual_food_add_sheet.dart';
+import 'saved_meal_templates_sheet.dart';
 
 part 'food_tracker_dialogs.dart';
 part 'food_tracker_progress_bars.dart';
@@ -44,6 +58,9 @@ class FoodTrackerScreen extends StatefulWidget {
     this.cropper,
     this.classifier,
     this.imagePicker,
+    this.barcodeScanner,
+    this.databaseClient,
+    this.depthMapProvider,
     this.healthConnectGateway,
     this.catalog,
     this.estimator,
@@ -57,6 +74,9 @@ class FoodTrackerScreen extends StatefulWidget {
   final FoodPlateCropper? cropper;
   final FoodClassifier? classifier;
   final FoodImageSourcePicker? imagePicker;
+  final FoodBarcodeScanner? barcodeScanner;
+  final NutritionDatabaseClient? databaseClient;
+  final DepthMapProvider? depthMapProvider;
   final NutritionHealthConnectGateway? healthConnectGateway;
   final NutritionCatalog? catalog;
   final NutritionEstimator? estimator;
@@ -90,6 +110,10 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
   DateTime _selectedDate = _dateOnly(DateTime.now());
   int _dateTransitionDirection = 1;
   DailyNutritionSummary? _summary;
+  DailyHydrationSummary? _hydrationSummary;
+  HydrationEntry? _lastHydrationEntry;
+  final TextEditingController _quickLogController = TextEditingController();
+  bool _isQuickLogging = false;
   bool _isLoading = true;
   bool _isSnapping = false;
   String? _loadError;
@@ -154,6 +178,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _quickLogController.dispose();
     final ownedClassifier = _ownedClassifier;
     _ownedClassifier = null;
     if (ownedClassifier != null) {
@@ -189,6 +214,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
 
       final catalog = await catalogFuture;
       final summary = await summaryFuture;
+      final hydration = await _repository.loadDailyHydrationSummary(
+        _selectedDate,
+      );
       final syncEnabled = await syncEnabledFuture;
       final adjustGoal = await adjustGoalFuture;
       final hcStatus = await hcStatusFuture;
@@ -210,6 +238,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       setState(() {
         _catalog = catalog;
         _summary = summary;
+        _hydrationSummary = hydration;
         _hcSyncEnabled = syncEnabled;
         _adjustGoalWithActiveCalories = adjustGoal;
         _hcStatus = hcStatus;
@@ -240,13 +269,20 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     if (existing != null) return existing;
     final loaded = await NutritionCatalog.loadFromAsset();
     final customFoods = await _repository.loadCustomFoods();
-    final merged = loaded.mergeFoods(customFoods);
+    final cachedFoods = await _repository.loadCachedDatabaseFoods();
+    final merged = loaded.mergeFoods(<NutritionFood>[
+      ...customFoods,
+      ...cachedFoods,
+    ]);
     _catalog = merged;
     return merged;
   }
 
   Future<void> _reloadSummary() async {
     final summary = await _repository.loadDailySummary(_selectedDate);
+    final hydration = await _repository.loadDailyHydrationSummary(
+      _selectedDate,
+    );
     final recents = await _repository.loadRecentFoodIds();
     final reminderSettings = await _repository.loadFoodReminderSettings();
     final remindersEnabled =
@@ -255,6 +291,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     if (!mounted) return;
     setState(() {
       _summary = summary;
+      _hydrationSummary = hydration;
       _recentFoodIds = recents;
       _reminderSettings = reminderSettings;
       _remindersEnabled = remindersEnabled;
@@ -341,9 +378,11 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       _selectedDate = next;
     });
     final summary = await _repository.loadDailySummary(next);
+    final hydration = await _repository.loadDailyHydrationSummary(next);
     if (!mounted || seq != _dateLoadSeq) return;
     setState(() {
       _summary = summary;
+      _hydrationSummary = hydration;
     });
     if (_canReadFromHealthConnect) {
       unawaited(_syncInboundForDate(next));
@@ -360,9 +399,11 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       _selectedDate = today;
     });
     final summary = await _repository.loadDailySummary(today);
+    final hydration = await _repository.loadDailyHydrationSummary(today);
     if (!mounted || seq != _dateLoadSeq) return;
     setState(() {
       _summary = summary;
+      _hydrationSummary = hydration;
     });
     if (_canReadFromHealthConnect) {
       unawaited(_syncInboundForDate(today));
@@ -754,8 +795,16 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
   Future<void> _startSnapFlow() async {
     if (_isSnapping) return;
 
-    final origin = await _pickImageOrigin();
-    if (origin == null || !mounted) return;
+    final choice = await _pickImageOrigin();
+    if (choice == null || !mounted) return;
+
+    if (choice == _SnapFlowChoice.barcode) {
+      await _startBarcodeScanFlow();
+      return;
+    }
+    final origin = choice == _SnapFlowChoice.camera
+        ? FoodImageOrigin.camera
+        : FoodImageOrigin.gallery;
 
     setState(() {
       _isSnapping = true;
@@ -810,22 +859,83 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       );
 
       final catalog = await _ensureCatalog();
+      final recognitionSettings = await _repository
+          .loadFoodRecognitionSettings();
       final estimator =
           widget.estimator ??
           HybridNutritionEstimator(
             catalog: catalog,
             isBuiltInAiEnabled: _llmModelManager.isReady,
           );
-      final ocrText =
-          await (widget.textRecognizer ?? MethodChannelFoodTextRecognizer())
-              .extractText(imageBytes);
-      final ocrResult = (ocrText != null && ocrText.trim().isNotEmpty)
-          ? await FoodOcrParser.parse(ocrText, estimator: estimator)
+      final rawRecognizer =
+          widget.textRecognizer ?? MethodChannelFoodTextRecognizer();
+      final ocrProvider = DefaultLabelOCRProvider(
+        textRecognizer: rawRecognizer,
+      );
+      final ocrText = await ocrProvider.extractRawText(imageBytes);
+      var ocrResult = (ocrText != null && ocrText.trim().isNotEmpty)
+          ? await ocrProvider.parseText(ocrText, estimator: estimator)
           : null;
 
+      // Label auto-crop & live guidance fallback before vision classification.
+      if (ocrResult == null) {
+        final bounds = await rawRecognizer.detectLabelBounds(imageBytes);
+        if (bounds != null && bounds.found) {
+          final cropped = ImagePreprocessor.cropNormalizedRegion(
+            imageBytes,
+            left: bounds.left,
+            top: bounds.top,
+            width: bounds.width,
+            height: bounds.height,
+          );
+          if (cropped != null) {
+            ocrResult = await ocrProvider.parseImageBytes(
+              cropped,
+              estimator: estimator,
+            );
+          }
+        }
+      }
+
       final List<MappedFoodPrediction> mapped;
+      FoodRecognitionResult? recognitionResult;
       if (ocrResult != null) {
         mapped = const <MappedFoodPrediction>[];
+        final reasons = <String>[
+          if (!ocrResult.isComplete) 'incomplete_ocr',
+          if (ocrResult.overallConfidence <
+              recognitionSettings.confirmationConfidenceThreshold)
+            'low_confidence',
+        ];
+        recognitionResult = FoodRecognitionResult(
+          inputType: ocrResult.type == FoodOcrResultType.recipe
+              ? FoodScanInputType.recipe
+              : FoodScanInputType.nutritionLabel,
+          rawOcrText: ocrResult.rawText,
+          servingsCount: ocrResult.servingsCount,
+          items: <RecognizedFoodItem>[
+            RecognizedFoodItem(
+              name: ocrResult.title,
+              canonicalDbId: 'ocr:${ocrResult.type.name}',
+              estimatedMassG: ocrResult.servingGrams,
+              portionUnit: ocrResult.isPer100g
+                  ? '100g'
+                  : '${ocrResult.servingGrams.round()}g',
+              confidenceScore: ocrResult.overallConfidence,
+              macros: NutritionMacrosProfile(
+                calories: ocrResult.kcal,
+                proteinG: ocrResult.proteinGrams,
+                carbsG: ocrResult.carbsGrams,
+                fatG: ocrResult.fatGrams,
+                fiberG: ocrResult.fiberGrams ?? 0.0,
+                sugarG: ocrResult.sugarGrams ?? 0.0,
+                sodiumMg: ocrResult.sodiumMg ?? 0.0,
+              ),
+            ),
+          ],
+          needsUserConfirmation: reasons.isNotEmpty,
+          confirmationReasons: reasons,
+        );
       } else {
         final classifier =
             widget.classifier ??
@@ -836,6 +946,21 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
           topK: 5,
         );
         mapped = NutritionMapper(catalog).mapPredictions(predictions);
+        final dbClient =
+            widget.databaseClient ??
+            HybridNutritionDatabaseClient(catalog: catalog, cacheStore: _store);
+        final router = FoodInputRouter(
+          visionProvider: _PrecomputedVisionProvider(predictions),
+          portionEstimator: HeuristicPortionEstimator(
+            plateDiameterCm: recognitionSettings.plateDiameterCm,
+          ),
+          labelOcrProvider: _NoOpLabelOcrProvider(),
+          databaseClient: dbClient,
+          nutritionEstimator: estimator,
+          depthMapProvider: widget.depthMapProvider,
+          settings: recognitionSettings,
+        );
+        recognitionResult = await router.routeImage(imageBytes);
       }
 
       if (mounted && loadingDialogOpen) {
@@ -856,6 +981,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
           previewBytes: imageBytes,
           targetDate: _selectedDate,
           ocrResult: ocrResult,
+          recognitionResult: recognitionResult,
           estimator: estimator,
           isAiModelReady: _llmModelManager.isReady,
           onOpenAiModelManager: () {
@@ -902,19 +1028,186 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     }
   }
 
-  Future<FoodImageOrigin?> _pickImageOrigin() {
-    return showModalBottomSheet<FoodImageOrigin>(
+  Future<void> _startBarcodeScanFlow() async {
+    final scanner =
+        widget.barcodeScanner ?? FoodTrackerLauncher.defaultBarcodeScanner;
+    if (scanner == null) return;
+
+    setState(() {
+      _isSnapping = true;
+    });
+
+    var loadingDialogOpen = false;
+    try {
+      final rawBarcode = await scanner(context);
+      if (rawBarcode == null || rawBarcode.trim().isEmpty || !mounted) {
+        return;
+      }
+
+      loadingDialogOpen = true;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const PopScope(
+            canPop: false,
+            child: AlertDialog(
+              content: Row(
+                children: <Widget>[
+                  CircularProgressIndicator(),
+                  SizedBox(width: 20),
+                  Expanded(child: Text('Looking up barcode...')),
+                ],
+              ),
+            ),
+          ),
+        ).whenComplete(() {
+          loadingDialogOpen = false;
+        }),
+      );
+
+      final catalog = await _ensureCatalog();
+      final recognitionSettings = await _repository
+          .loadFoodRecognitionSettings();
+      final estimator =
+          widget.estimator ??
+          HybridNutritionEstimator(
+            catalog: catalog,
+            isBuiltInAiEnabled: _llmModelManager.isReady,
+          );
+      final dbClient =
+          widget.databaseClient ??
+          HybridNutritionDatabaseClient(catalog: catalog, cacheStore: _store);
+      final router = FoodInputRouter(
+        visionProvider: _NoOpVisionProvider(),
+        portionEstimator: const HeuristicPortionEstimator(),
+        labelOcrProvider: _NoOpLabelOcrProvider(),
+        databaseClient: dbClient,
+        nutritionEstimator: estimator,
+        settings: recognitionSettings,
+      );
+
+      final result = await router.routeBarcode(rawBarcode);
+
+      if (mounted && loadingDialogOpen) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingDialogOpen = false;
+      }
+      if (!mounted) return;
+
+      if (result.items.isEmpty || result.items.first.matchedFood == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Product not found for barcode ${rawBarcode.trim()}. '
+              'Try snapping the nutrition label instead.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final item = result.items.first;
+      final product = item.matchedFood!;
+      final mapped = <MappedFoodPrediction>[
+        MappedFoodPrediction(
+          prediction: FoodPrediction(
+            label: product.name,
+            confidence: item.confidenceScore,
+            matchedFood: product,
+            matchSource: 'barcode',
+          ),
+          match: NutritionMatch(
+            food: product,
+            kind: NutritionMatchKind.exact,
+            matchedTerm: result.barcode,
+          ),
+        ),
+      ];
+
+      List<MealLog>? confirmedPlate;
+      final confirmedLog = await showModalBottomSheet<MealLog>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => FoodConfirmationSheet(
+          mappedPredictions: mapped,
+          catalog: catalog,
+          initialMealType: MealType.defaultForLocalTime(DateTime.now()),
+          targetDate: _selectedDate,
+          recognitionResult: result,
+          estimator: estimator,
+          isAiModelReady: _llmModelManager.isReady,
+          onOpenAiModelManager: () {
+            Navigator.of(context).pop();
+            unawaited(_openSettingsScreen());
+          },
+          onConfirmPlate: (items) {
+            confirmedPlate = items;
+          },
+          onSaveCustomFood: (customFood) {
+            unawaited(() async {
+              await _repository.saveCustomFood(customFood);
+              final current = _catalog;
+              if (current != null && mounted) {
+                setState(() {
+                  _catalog = current.mergeFoods(<NutritionFood>[customFood]);
+                });
+              }
+            }());
+          },
+        ),
+      );
+      if (confirmedPlate != null && mounted) {
+        await _persistAndMaybeSyncPlate(confirmedPlate!);
+      } else if (confirmedLog != null && mounted) {
+        await _persistAndMaybeSyncMeal(confirmedLog);
+      }
+    } catch (error) {
+      if (mounted && loadingDialogOpen) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingDialogOpen = false;
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not scan barcode: $error')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSnapping = false;
+        });
+      }
+    }
+  }
+
+  Future<_SnapFlowChoice?> _pickImageOrigin() {
+    final hasBarcodeScanner =
+        (widget.barcodeScanner ?? FoodTrackerLauncher.defaultBarcodeScanner) !=
+        null;
+    return showModalBottomSheet<_SnapFlowChoice>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (hasBarcodeScanner)
+              ListTile(
+                leading: const Icon(Icons.qr_code_scanner_rounded),
+                title: const Text('Scan Barcode'),
+                subtitle: const Text(
+                  'Look up packaged food via Open Food Facts',
+                ),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_SnapFlowChoice.barcode),
+              ),
             ListTile(
               leading: const Icon(Icons.camera_alt_rounded),
               title: const Text('Take Photo'),
               subtitle: const Text('Snap a meal, nutrition label, or recipe'),
               onTap: () =>
-                  Navigator.of(sheetContext).pop(FoodImageOrigin.camera),
+                  Navigator.of(sheetContext).pop(_SnapFlowChoice.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_rounded),
@@ -923,7 +1216,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
                 'Pick a meal photo, label, or recipe screenshot',
               ),
               onTap: () =>
-                  Navigator.of(sheetContext).pop(FoodImageOrigin.gallery),
+                  Navigator.of(sheetContext).pop(_SnapFlowChoice.gallery),
             ),
           ],
         ),
@@ -1022,6 +1315,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
   Future<void> _openSettingsScreen() async {
     final targets = _summary?.targets ?? const NutritionTargets();
     final loggedToday = await _loggedMealTypesToday();
+    final recognitionSettings = await _repository.loadFoodRecognitionSettings();
     if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -1041,6 +1335,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
           initialReminderSettings: _reminderSettings,
           initialRemindersEnabled: _remindersEnabled,
           loggedMealTypesToday: loggedToday,
+          initialRecognitionSettings: recognitionSettings,
         ),
       ),
     );
@@ -1049,17 +1344,285 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     await _refreshHealthConnectAndSync();
   }
 
+  Future<void> _openTrendsScreen() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            FoodTrendsScreen(repository: _repository, endDate: _selectedDate),
+      ),
+    );
+  }
+
+  Future<void> _openTemplatesSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SavedMealTemplatesSheet(
+        repository: _repository,
+        initialMealType: MealType.defaultForLocalTime(DateTime.now()),
+        onLogTemplate: (template) async {
+          final now = DateTime.now();
+          final target = _selectedDate.toLocal();
+          final loggedAt = DateTime(
+            target.year,
+            target.month,
+            target.day,
+            now.hour,
+            now.minute,
+            now.second,
+          );
+          final logs = template.toMealLogs(loggedAt: loggedAt);
+          await _persistAndMaybeSyncPlate(logs);
+        },
+      ),
+    );
+  }
+
+  Future<void> _saveMealBucketAsTemplate(
+    MealType mealType,
+    List<MealLog> logs,
+  ) async {
+    if (logs.isEmpty) return;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _SaveTemplateNameDialog(defaultName: 'My ${mealType.label}'),
+    );
+    if (name == null || name.isEmpty || !mounted) return;
+    final template = SavedMealTemplate.fromMealLogs(
+      name: name,
+      mealType: mealType,
+      logs: logs,
+    );
+    await _repository.saveMealTemplate(template);
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Saved template "$name".')));
+  }
+
+  Future<void> _copyYesterdayForMealType(MealType mealType) async {
+    final yesterday = _selectedDate.subtract(const Duration(days: 1));
+    final previous = await _repository.loadMealLogsForMealTypeOnDate(
+      yesterday,
+      mealType,
+    );
+    if (!mounted) return;
+    if (previous.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No ${mealType.label.toLowerCase()} logged yesterday.'),
+        ),
+      );
+      return;
+    }
+    final now = DateTime.now();
+    final target = _selectedDate.toLocal();
+    final loggedAt = DateTime(
+      target.year,
+      target.month,
+      target.day,
+      now.hour,
+      now.minute,
+      now.second,
+    );
+    final copies = previous
+        .map(
+          (l) => MealLog.create(
+            foodName: l.foodName,
+            foodId: l.foodId,
+            mealType: mealType,
+            servingGrams: l.servingGrams,
+            kcal: l.kcal,
+            proteinGrams: l.proteinGrams,
+            carbsGrams: l.carbsGrams,
+            fatGrams: l.fatGrams,
+            fiberGrams: l.fiberGrams,
+            sugarGrams: l.sugarGrams,
+            sodiumMg: l.sodiumMg,
+            canonicalDbId: l.canonicalDbId,
+            loggedAt: loggedAt,
+            estimationSource: 'copy_yesterday',
+          ),
+        )
+        .toList(growable: false);
+    await _persistAndMaybeSyncPlate(copies);
+  }
+
+  Future<void> _openQuickAddMacros() async {
+    final log = await showDialog<MealLog>(
+      context: context,
+      builder: (_) => _QuickAddMacrosDialog(
+        initialMealType: MealType.defaultForLocalTime(DateTime.now()),
+        targetDate: _selectedDate,
+      ),
+    );
+    if (log == null || !mounted) return;
+    await _persistAndMaybeSyncMeal(log);
+  }
+
+  Future<void> _submitQuickLogText() async {
+    final text = _quickLogController.text.trim();
+    if (text.isEmpty || _isQuickLogging) return;
+    setState(() => _isQuickLogging = true);
+    try {
+      final catalog = await _ensureCatalog();
+      final recognitionSettings = await _repository
+          .loadFoodRecognitionSettings();
+      final estimator =
+          widget.estimator ??
+          HybridNutritionEstimator(
+            catalog: catalog,
+            isBuiltInAiEnabled: _llmModelManager.isReady,
+          );
+      final dbClient =
+          widget.databaseClient ??
+          HybridNutritionDatabaseClient(catalog: catalog, cacheStore: _store);
+      final router = FoodInputRouter(
+        visionProvider: _NoOpVisionProvider(),
+        portionEstimator: HeuristicPortionEstimator(
+          plateDiameterCm: recognitionSettings.plateDiameterCm,
+        ),
+        labelOcrProvider: _NoOpLabelOcrProvider(),
+        databaseClient: dbClient,
+        nutritionEstimator: estimator,
+        settings: recognitionSettings,
+      );
+      final result = await router.routeText(text);
+      if (!mounted) return;
+      _quickLogController.clear();
+      if (result.items.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not parse "$text". Try Manual Add.')),
+        );
+        return;
+      }
+      final item = result.items.first;
+      final matchedFood = item.matchedFood;
+      final mapped = matchedFood == null
+          ? const <MappedFoodPrediction>[]
+          : <MappedFoodPrediction>[
+              MappedFoodPrediction(
+                prediction: FoodPrediction(
+                  label: item.name,
+                  confidence: item.confidenceScore,
+                  matchedFood: matchedFood,
+                  matchSource: 'text',
+                ),
+                match: NutritionMatch(
+                  food: matchedFood,
+                  kind: NutritionMatchKind.exact,
+                  matchedTerm: item.name,
+                ),
+              ),
+            ];
+      final ocrFallback = FoodOcrResult(
+        type: FoodOcrResultType.nutritionLabel,
+        title: item.name,
+        servingGrams: item.estimatedMassG,
+        kcal: item.macros.calories,
+        proteinGrams: item.macros.proteinG,
+        carbsGrams: item.macros.carbsG,
+        fatGrams: item.macros.fatG,
+        fiberGrams: item.macros.fiberG > 0 ? item.macros.fiberG : null,
+        sugarGrams: item.macros.sugarG > 0 ? item.macros.sugarG : null,
+        sodiumMg: item.macros.sodiumMg > 0 ? item.macros.sodiumMg : null,
+        rawText: text,
+      );
+      List<MealLog>? confirmedPlate;
+      final confirmedLog = await showModalBottomSheet<MealLog>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => FoodConfirmationSheet(
+          mappedPredictions: mapped,
+          catalog: catalog,
+          initialMealType: MealType.defaultForLocalTime(DateTime.now()),
+          targetDate: _selectedDate,
+          ocrResult: matchedFood == null ? ocrFallback : null,
+          recognitionResult: result,
+          estimator: estimator,
+          isAiModelReady: _llmModelManager.isReady,
+          onConfirmPlate: (items) => confirmedPlate = items,
+        ),
+      );
+      if (confirmedPlate != null && mounted) {
+        await _persistAndMaybeSyncPlate(confirmedPlate!);
+      } else if (confirmedLog != null && mounted) {
+        await _persistAndMaybeSyncMeal(confirmedLog);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isQuickLogging = false);
+      }
+    }
+  }
+
+  Future<void> _logHydration({
+    int waterMl = 0,
+    int caffeineMg = 0,
+    String? label,
+  }) async {
+    final now = DateTime.now();
+    final target = _selectedDate.toLocal();
+    final loggedAt = DateTime(
+      target.year,
+      target.month,
+      target.day,
+      now.hour,
+      now.minute,
+      now.second,
+    );
+    final entry = HydrationEntry.create(
+      waterMl: waterMl,
+      caffeineMg: caffeineMg,
+      label: label,
+      loggedAt: loggedAt,
+    );
+    await _repository.saveHydrationEntry(entry);
+    final summary = await _repository.loadDailyHydrationSummary(_selectedDate);
+    if (!mounted) return;
+    setState(() {
+      _lastHydrationEntry = entry;
+      _hydrationSummary = summary;
+    });
+  }
+
+  Future<void> _undoLastHydration() async {
+    final last = _lastHydrationEntry;
+    if (last == null) return;
+    await _repository.deleteHydrationEntry(last.id);
+    final summary = await _repository.loadDailyHydrationSummary(_selectedDate);
+    if (!mounted) return;
+    setState(() {
+      _lastHydrationEntry = null;
+      _hydrationSummary = summary;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = FoodTrackerL10n.of(context);
     final today = _dateOnly(DateTime.now());
     final summary = _summary;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Food Tracker'),
+        title: const Text(FoodTrackerStrings.moduleName),
         actions: <Widget>[
+          IconButton(
+            tooltip: l10n.trends,
+            onPressed: _openTrendsScreen,
+            icon: const Icon(Icons.insights_rounded),
+          ),
+          IconButton(
+            tooltip: l10n.templates,
+            onPressed: _openTemplatesSheet,
+            icon: const Icon(Icons.bookmarks_outlined),
+          ),
           IconButton(
             tooltip: 'Settings',
             onPressed: _openSettingsScreen,
@@ -1196,6 +1759,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
                               _buildSummaryCard(theme, colorScheme, summary),
                             const SizedBox(height: 12),
                             _buildQuickActionsRow(),
+                            const SizedBox(height: 10),
+                            _buildQuickLogBar(theme, colorScheme, l10n),
                             const SizedBox(height: 16),
                             if (summary != null)
                               ...MealType.values.map(
@@ -1209,6 +1774,15 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
                                   ),
                                 ),
                               ),
+                            if (_hydrationSummary != null) ...<Widget>[
+                              const SizedBox(height: 4),
+                              _buildHydrationCard(
+                                theme,
+                                colorScheme,
+                                l10n,
+                                _hydrationSummary!,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1355,6 +1929,152 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
             zoneEnd: 0.35,
             color: FoodSnapTheme.macroProtein,
           ),
+          if (summary.totalFiberGrams > 0 ||
+              summary.totalSugarGrams > 0 ||
+              summary.totalSodiumMg > 0) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(
+              'Fiber ${summary.totalFiberGrams.toStringAsFixed(0)}/${summary.targets.fiberGoalGrams.round()}g · '
+              'Sugar ${summary.totalSugarGrams.toStringAsFixed(0)}/${summary.targets.sugarLimitGrams.round()}g · '
+              'Sodium ${summary.totalSodiumMg.round()}/${summary.targets.sodiumLimitMg.round()}mg',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickLogBar(
+    ThemeData theme,
+    ColorScheme colorScheme,
+    FoodTrackerL10n l10n,
+  ) {
+    return TextField(
+      controller: _quickLogController,
+      textInputAction: TextInputAction.send,
+      onSubmitted: (_) => unawaited(_submitQuickLogText()),
+      decoration: InputDecoration(
+        hintText: l10n.quickLogHint,
+        prefixIcon: const Icon(Icons.auto_awesome_rounded, size: 18),
+        isDense: true,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+        suffixIcon: _isQuickLogging
+            ? const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : IconButton(
+                tooltip: 'Quick log text',
+                icon: const Icon(Icons.send_rounded, size: 18),
+                onPressed: () => unawaited(_submitQuickLogText()),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildHydrationCard(
+    ThemeData theme,
+    ColorScheme colorScheme,
+    FoodTrackerL10n l10n,
+    DailyHydrationSummary hydration,
+  ) {
+    return Container(
+      decoration: FoodSnapTheme.cardDecoration(colorScheme, elevated: false),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                l10n.hydrationTitle,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                '${hydration.totalWaterMl} / ${hydration.waterGoalMl} ml · '
+                '${hydration.totalCaffeineMg} mg',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: hydration.isOverCaffeineLimit
+                      ? colorScheme.error
+                      : colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            height: 6,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: hydration.waterProgress,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.water_drop_outlined, size: 15),
+                label: const Text('+250 ml'),
+                onPressed: () =>
+                    unawaited(_logHydration(waterMl: 250, label: 'Water')),
+              ),
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.local_drink_outlined, size: 15),
+                label: const Text('+500 ml'),
+                onPressed: () =>
+                    unawaited(_logHydration(waterMl: 500, label: 'Water')),
+              ),
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.coffee_outlined, size: 15),
+                label: const Text('Espresso +63mg'),
+                onPressed: () =>
+                    unawaited(_logHydration(caffeineMg: 63, label: 'Espresso')),
+              ),
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.coffee_rounded, size: 15),
+                label: const Text('Coffee +95mg'),
+                onPressed: () =>
+                    unawaited(_logHydration(caffeineMg: 95, label: 'Coffee')),
+              ),
+              if (_lastHydrationEntry != null)
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Icons.undo_rounded, size: 15),
+                  label: const Text('Undo'),
+                  onPressed: () => unawaited(_undoLastHydration()),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -1364,6 +2084,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
     final pillShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(999),
     );
+    final hasBarcodeScanner =
+        (widget.barcodeScanner ?? FoodTrackerLauncher.defaultBarcodeScanner) !=
+        null;
     return Row(
       children: <Widget>[
         Expanded(
@@ -1377,7 +2100,15 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
             label: const Text('Snap Food'),
           ),
         ),
-        const SizedBox(width: 12),
+        if (hasBarcodeScanner) ...<Widget>[
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            tooltip: 'Scan Barcode',
+            onPressed: _isSnapping ? null : _startBarcodeScanFlow,
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+          ),
+        ],
+        const SizedBox(width: 8),
         Expanded(
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -1388,6 +2119,12 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
             icon: const Icon(Icons.add_rounded),
             label: const Text('Manual Add'),
           ),
+        ),
+        const SizedBox(width: 6),
+        IconButton.outlined(
+          tooltip: 'Quick kcal',
+          onPressed: _isSnapping ? null : _openQuickAddMacros,
+          icon: const Icon(Icons.bolt_rounded),
         ),
       ],
     );
@@ -1417,12 +2154,40 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              Text(
-                '$subtotal kcal',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  IconButton(
+                    tooltip: 'Copy yesterday',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.history_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    onPressed: () =>
+                        unawaited(_copyYesterdayForMealType(mealType)),
+                  ),
+                  if (logs.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Save template',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.bookmark_add_outlined,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      onPressed: () =>
+                          unawaited(_saveMealBucketAsTemplate(mealType, logs)),
+                    ),
+                  Text(
+                    '$subtotal kcal',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1474,6 +2239,46 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
+                                if (log.canonicalDbId != null ||
+                                    log.confidenceScore != null ||
+                                    log
+                                        .hiddenIngredientFlags
+                                        .isNotEmpty) ...<Widget>[
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 4,
+                                    runSpacing: 2,
+                                    children: <Widget>[
+                                      if (log.canonicalDbId != null)
+                                        _MetadataBadge(
+                                          label:
+                                              log.canonicalDbId!.startsWith(
+                                                'off:',
+                                              )
+                                              ? 'OFF'
+                                              : log.canonicalDbId!.startsWith(
+                                                  'usda_fdc:',
+                                                )
+                                              ? 'USDA'
+                                              : log.canonicalDbId!.startsWith(
+                                                  'ocr:',
+                                                )
+                                              ? 'OCR'
+                                              : 'Catalog',
+                                        ),
+                                      if (log.confidenceScore != null)
+                                        _MetadataBadge(
+                                          label:
+                                              '${(log.confidenceScore! * 100).round()}%',
+                                        ),
+                                      if (log.hiddenIngredientFlags.isNotEmpty)
+                                        _MetadataBadge(
+                                          label:
+                                              '${log.hiddenIngredientFlags.length} adj',
+                                        ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1513,4 +2318,81 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen>
       ),
     );
   }
+}
+
+class _MetadataBadge extends StatelessWidget {
+  const _MetadataBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontSize: 10,
+          color: colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}
+
+class _PrecomputedVisionProvider implements VisionProvider {
+  _PrecomputedVisionProvider(this._predictions);
+
+  final List<FoodPrediction> _predictions;
+
+  @override
+  Future<List<DetectedFoodRegion>> detectFoods(
+    Uint8List imageBytes, {
+    int maxItems = 5,
+  }) async {
+    if (_predictions.isEmpty) return const <DetectedFoodRegion>[];
+    final top = _predictions.first;
+    return <DetectedFoodRegion>[
+      DetectedFoodRegion(
+        label: top.label,
+        confidence: top.confidence,
+        source: 'litert',
+        rawIndex: top.rawIndex,
+        alternatives: _predictions,
+      ),
+    ];
+  }
+}
+
+enum _SnapFlowChoice { camera, gallery, barcode }
+
+class _NoOpVisionProvider implements VisionProvider {
+  @override
+  Future<List<DetectedFoodRegion>> detectFoods(
+    Uint8List imageBytes, {
+    int maxItems = 5,
+  }) async => const <DetectedFoodRegion>[];
+}
+
+class _NoOpLabelOcrProvider implements LabelOCRProvider {
+  @override
+  Future<String?> extractRawText(Uint8List imageBytes) async => null;
+
+  @override
+  Future<FoodOcrResult?> parseImageBytes(
+    Uint8List imageBytes, {
+    required NutritionEstimator estimator,
+  }) async => null;
+
+  @override
+  Future<FoodOcrResult?> parseText(
+    String rawText, {
+    required NutritionEstimator estimator,
+  }) async => null;
 }
