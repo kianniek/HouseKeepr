@@ -19,6 +19,7 @@ import '../widgets/settings/settings_diagnostics_section.dart';
 import '../widgets/settings/settings_notifications_section.dart';
 import '../widgets/settings/settings_preferences_section.dart';
 import '../widgets/settings/settings_section_card.dart';
+import 'new_years_fireworks_page.dart';
 
 /// Settings page exposing account actions, UI preferences, notification
 /// controls, and diagnostics. Changes are persisted via [SettingsRepository]
@@ -237,7 +238,24 @@ class _SettingsPageState extends State<SettingsPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsTitle)),
+      appBar: AppBar(
+        title: Text(l10n.settingsTitle),
+        actions: [
+          IconButton(
+            key: const Key('settings_fireworks_button'),
+            tooltip: 'New Year Fireworks',
+            icon: const Icon(Icons.auto_awesome),
+            iconSize: 20,
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const NewYearsFireworksPage(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
