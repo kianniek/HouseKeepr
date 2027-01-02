@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../challenges/challenge_launcher.dart';
 import '../contracts/health_data_store.dart';
 import '../food_tracker/food_tracker_launcher.dart';
 import '../food_tracker/food_tracker_strings.dart';
@@ -128,6 +129,7 @@ class _HealthKeeprHubScreenState extends State<HealthKeeprHubScreen> {
     }
     return <HealthMiniApp>[
       OpenGymLauncher.descriptor(),
+      ChallengeLauncher.descriptor(),
       if (_isAndroid)
         FoodTrackerLauncher.descriptor(
           cropper: widget.foodPlateCropper,

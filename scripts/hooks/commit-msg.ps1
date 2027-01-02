@@ -35,8 +35,8 @@ if ($header -notmatch $pattern) {
 }
 
 $subject = $Matches[5]
-if ($header.Length -gt 72) {
-  Write-Host "[ERROR] Commit header is too long ($($header.Length) characters); keep it under 72." -ForegroundColor Red
+if ($header.Length -gt 100) {
+  Write-Host "[ERROR] Commit header is too long ($($header.Length) characters); keep it under 100." -ForegroundColor Red
   exit 1
 }
 

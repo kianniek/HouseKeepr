@@ -50,7 +50,9 @@ Future<void> notificationTapBackground(NotificationResponse response) async {
   if (response.actionId != NotificationService._kActionRemindLater &&
       response.actionId != NotificationService._kActionMarkTaken &&
       response.actionId != NotificationService._kActionTaskDone &&
-      response.actionId != NotificationService._kActionTaskSmartReschedule) {
+      response.actionId != NotificationService._kActionTaskSmartReschedule &&
+      response.actionId != NotificationService._kActionChallengeMarkDone &&
+      response.actionId != NotificationService._kActionChallengeSnooze30m) {
     return;
   }
   if (!NotificationService.instance.isInitialized) {
@@ -66,6 +68,12 @@ Future<void> notificationTapBackground(NotificationResponse response) async {
   } else if (response.actionId ==
       NotificationService._kActionTaskSmartReschedule) {
     await NotificationService.instance.handleTaskSmartReschedule(response);
+  } else if (response.actionId ==
+      NotificationService._kActionChallengeMarkDone) {
+    await NotificationService.instance.handleChallengeMarkDone(response);
+  } else if (response.actionId ==
+      NotificationService._kActionChallengeSnooze30m) {
+    await NotificationService.instance.handleChallengeSnooze30m(response);
   }
 }
 
@@ -97,10 +105,15 @@ class NotificationService {
   static const _kPayloadOpenMedications = 'open_medications';
   static const _kPayloadOpenOpenGym = 'open_gym_active';
   static const _kPayloadOpenFoodTracker = 'food_tracker';
+  static const _kPayloadOpenChallenges = 'open_challenges';
   static const int openGymRestNotificationId = 2001;
   static const int foodBreakfastNotificationId = 3101;
   static const int foodLunchNotificationId = 3102;
   static const int foodDinnerNotificationId = 3103;
+  static const int challengeReminderNotificationId = 3201;
+  static const int _challengeGoalReminderBaseId = 3210;
+  static const int _challengeGoalReminderMaxSlots = 40;
+  static const int _challengeGoalSnoozeBaseId = 3260;
   static const List<String> _openGymRestProfiles = <String>[
     'chime',
     'classic',
@@ -113,6 +126,8 @@ class NotificationService {
   static const _kActionMarkTaken = 'mark_taken';
   static const _kActionTaskDone = 'task_done';
   static const _kActionTaskSmartReschedule = 'task_smart_reschedule';
+  static const _kActionChallengeMarkDone = 'challenge_mark_done';
+  static const _kActionChallengeSnooze30m = 'challenge_snooze_30m';
   static const _kAndroidIntentChannel = 'housekeepr/notification_intents';
   static const _kActiveUserIdKey = 'notif_active_user_id_v1';
 
@@ -187,6 +202,14 @@ class NotificationService {
       name: 'Food Log Reminders',
       description: 'Daily meal-time reminders to log your food',
       groupId: groupFoodSnap,
+      androidImportance: Importance.defaultImportance,
+      androidPriority: Priority.defaultPriority,
+    ),
+    NotificationChannelType.challengeReminders: NotificationChannelConfig(
+      id: 'housekeepr_challenge_reminders',
+      name: 'Challenge Check-in Reminders',
+      description: 'Single daily reminder to check in active challenges',
+      groupId: groupOpenGym,
       androidImportance: Importance.defaultImportance,
       androidPriority: Priority.defaultPriority,
     ),
@@ -295,19 +318,39 @@ class NotificationService {
           onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
         );
         await _createNotificationChannels();
-        // initialize timezone data
+        // initialize timezone data (prefer exact IANA ID from Android bridge)
         try {
           tzdata.initializeTimeZones();
-          final tzName = DateTime.now().timeZoneName;
+          String? ianaZone;
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+            try {
+              const channel = MethodChannel(_kAndroidIntentChannel);
+              ianaZone = await channel.invokeMethod<String>(
+                'getDeviceTimeZone',
+              );
+            } catch (_) {
+              ianaZone = null;
+            }
+          }
           tz.Location? local;
-          try {
-            local = tz.getLocation(tzName);
-          } catch (_) {
-            final nowOffset = DateTime.now().timeZoneOffset;
-            for (final loc in tz.timeZoneDatabase.locations.values) {
-              if (loc.currentTimeZone.offset == nowOffset) {
-                local = loc;
-                break;
+          if (ianaZone != null && ianaZone.isNotEmpty) {
+            try {
+              local = tz.getLocation(ianaZone);
+            } catch (_) {
+              local = null;
+            }
+          }
+          if (local == null) {
+            final tzName = DateTime.now().timeZoneName;
+            try {
+              local = tz.getLocation(tzName);
+            } catch (_) {
+              final nowOffset = DateTime.now().timeZoneOffset;
+              for (final loc in tz.timeZoneDatabase.locations.values) {
+                if (loc.currentTimeZone.offset == nowOffset) {
+                  local = loc;
+                  break;
+                }
               }
             }
           }
@@ -368,6 +411,14 @@ class NotificationService {
     }
     if (response.actionId == _kActionTaskSmartReschedule) {
       handleTaskSmartReschedule(response);
+      return;
+    }
+    if (response.actionId == _kActionChallengeMarkDone) {
+      handleChallengeMarkDone(response);
+      return;
+    }
+    if (response.actionId == _kActionChallengeSnooze30m) {
+      handleChallengeSnooze30m(response);
       return;
     }
     _handleNotificationPayload(response.payload);
@@ -1449,6 +1500,277 @@ class NotificationService {
       } catch (e) {
         debugPrint('Failed to schedule food reminder ($mealName): $e');
       }
+    }
+  }
+
+  String? _lastChallengeReminderConfigSig;
+
+  @visibleForTesting
+  static String buildChallengeReminderSignature({
+    required bool enabled,
+    required int hour,
+    required int minute,
+    required bool allActiveCompletedToday,
+    required int activeRunCount,
+  }) =>
+      '$enabled|${hour.clamp(0, 23)}:${minute.clamp(0, 59)}|'
+      '$allActiveCompletedToday|$activeRunCount';
+
+  Future<void> cancelChallengeReminder() async {
+    if (!_pluginAvailable || _plugin == null || kIsWeb) return;
+    _lastChallengeReminderConfigSig = null;
+    try {
+      await _plugin!.cancel(id: challengeReminderNotificationId);
+    } catch (_) {}
+  }
+
+  Future<void> syncChallengeReminderRaw({
+    required bool enabled,
+    required int hour,
+    required int minute,
+    required bool allActiveCompletedToday,
+    required int activeRunCount,
+  }) async {
+    if (!_pluginAvailable || _plugin == null || kIsWeb) return;
+    final sig = buildChallengeReminderSignature(
+      enabled: enabled,
+      hour: hour,
+      minute: minute,
+      allActiveCompletedToday: allActiveCompletedToday,
+      activeRunCount: activeRunCount,
+    );
+    if (sig == _lastChallengeReminderConfigSig) return;
+    _lastChallengeReminderConfigSig = sig;
+
+    try {
+      await _plugin!.cancel(id: challengeReminderNotificationId);
+    } catch (_) {}
+    if (!enabled || activeRunCount <= 0) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour.clamp(0, 23),
+      minute.clamp(0, 59),
+    );
+    if (allActiveCompletedToday || !scheduled.isAfter(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
+    }
+
+    final details = buildNotificationDetails(
+      NotificationChannelType.challengeReminders,
+    );
+    final body = activeRunCount == 1
+        ? 'Check in your daily challenge goals.'
+        : 'Check in your $activeRunCount active challenges.';
+    try {
+      await _zonedScheduleWithFallback(
+        id: challengeReminderNotificationId,
+        title: 'Daily challenge check-in',
+        body: body,
+        scheduledDate: scheduled,
+        notificationDetails: details,
+        matchDateTimeComponents: DateTimeComponents.time,
+        payload: _kPayloadOpenChallenges,
+      );
+    } catch (e) {
+      debugPrint('Failed to schedule challenge reminder: $e');
+    }
+  }
+
+  String? _lastChallengeGoalRemindersSig;
+
+  @visibleForTesting
+  static String buildChallengeGoalRemindersSignature(
+    List<
+      ({
+        int hour,
+        int minute,
+        bool skipToday,
+        List<String> displayLabels,
+        List<({String runId, String goalId})> booleanTargets,
+      })
+    >
+    slots,
+  ) {
+    final parts = <String>[];
+    for (final s in slots) {
+      final targets = s.booleanTargets
+          .map((t) => '${t.runId}:${t.goalId}')
+          .join(',');
+      final labels = s.displayLabels.join(',');
+      parts.add('${s.hour}:${s.minute}|${s.skipToday}|$labels|$targets');
+    }
+    return parts.join('||');
+  }
+
+  Future<void> syncChallengeGoalRemindersRaw(
+    List<
+      ({
+        int hour,
+        int minute,
+        bool skipToday,
+        List<String> displayLabels,
+        List<({String runId, String goalId})> booleanTargets,
+      })
+    >
+    slots,
+  ) async {
+    if (!_pluginAvailable || _plugin == null || kIsWeb) return;
+    final capped = slots.take(_challengeGoalReminderMaxSlots).toList();
+    final sig = buildChallengeGoalRemindersSignature(capped);
+    if (sig == _lastChallengeGoalRemindersSig) return;
+    _lastChallengeGoalRemindersSig = sig;
+
+    for (var i = 0; i < _challengeGoalReminderMaxSlots; i++) {
+      try {
+        await _plugin!.cancel(id: _challengeGoalReminderBaseId + i);
+      } catch (_) {}
+    }
+    if (capped.isEmpty) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+    for (var i = 0; i < capped.length; i++) {
+      final slot = capped[i];
+      var scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day,
+        slot.hour.clamp(0, 23),
+        slot.minute.clamp(0, 59),
+      );
+      if (slot.skipToday || !scheduled.isAfter(now)) {
+        scheduled = scheduled.add(const Duration(days: 1));
+      }
+
+      final labels = slot.displayLabels;
+      final title = labels.length == 1
+          ? labels.first
+          : '${labels.length} challenge goals';
+      final body = labels.length == 1
+          ? 'Tap to check in your goal.'
+          : labels.join(' · ');
+
+      final payload = jsonEncode(<String, dynamic>{
+        'type': 'challenge_goal_reminder',
+        'title': title,
+        'body': body,
+        'targets': [
+          for (final t in slot.booleanTargets)
+            <String, String>{'runId': t.runId, 'goalId': t.goalId},
+        ],
+      });
+
+      final actions = <AndroidNotificationAction>[
+        if (slot.booleanTargets.isNotEmpty)
+          const AndroidNotificationAction(
+            _kActionChallengeMarkDone,
+            'Mark done',
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
+        const AndroidNotificationAction(
+          _kActionChallengeSnooze30m,
+          'Snooze 30m',
+          showsUserInterface: false,
+          cancelNotification: true,
+        ),
+      ];
+
+      final details = buildNotificationDetails(
+        NotificationChannelType.challengeReminders,
+        actions: actions,
+      );
+
+      try {
+        await _zonedScheduleWithFallback(
+          id: _challengeGoalReminderBaseId + i,
+          title: title,
+          body: body,
+          scheduledDate: scheduled,
+          notificationDetails: details,
+          matchDateTimeComponents: DateTimeComponents.time,
+          payload: payload,
+        );
+      } catch (e) {
+        debugPrint(
+          'Failed to schedule challenge goal reminder (${slot.hour}:${slot.minute}): $e',
+        );
+      }
+    }
+  }
+
+  Future<void> handleChallengeMarkDone(NotificationResponse response) async {
+    final raw = response.payload;
+    if (raw == null || !raw.startsWith('{')) return;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      if (map['type'] != 'challenge_goal_reminder') return;
+      final rawTargets = map['targets'];
+      if (rawTargets is! List) return;
+      final targets = <({String runId, String goalId})>[];
+      for (final item in rawTargets) {
+        if (item is! Map) continue;
+        final runId = item['runId']?.toString() ?? '';
+        final goalId = item['goalId']?.toString() ?? '';
+        if (runId.isNotEmpty && goalId.isNotEmpty) {
+          targets.add((runId: runId, goalId: goalId));
+        }
+      }
+      await markChallengeGoalsDoneFromNotification(targets);
+    } catch (e) {
+      debugPrint('Failed to handle challenge mark done action: $e');
+    }
+  }
+
+  Future<void> handleChallengeSnooze30m(NotificationResponse response) async {
+    if (!_pluginAvailable || _plugin == null || kIsWeb) return;
+    final raw = response.payload;
+    if (raw == null || !raw.startsWith('{')) return;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      if (map['type'] != 'challenge_goal_reminder') return;
+      final title = map['title']?.toString() ?? 'Challenge reminder';
+      final body = map['body']?.toString() ?? 'Check in your daily goals.';
+      final rawTargets = map['targets'];
+      final hasBooleanTargets = rawTargets is List && rawTargets.isNotEmpty;
+      final snoozeId =
+          _challengeGoalSnoozeBaseId + ((response.id ?? 0).abs() % 40);
+      final scheduled = tz.TZDateTime.now(
+        tz.local,
+      ).add(const Duration(minutes: 30));
+      final actions = <AndroidNotificationAction>[
+        if (hasBooleanTargets)
+          const AndroidNotificationAction(
+            _kActionChallengeMarkDone,
+            'Mark done',
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
+        const AndroidNotificationAction(
+          _kActionChallengeSnooze30m,
+          'Snooze 30m',
+          showsUserInterface: false,
+          cancelNotification: true,
+        ),
+      ];
+      await _zonedScheduleWithFallback(
+        id: snoozeId,
+        title: title,
+        body: body,
+        scheduledDate: scheduled,
+        notificationDetails: buildNotificationDetails(
+          NotificationChannelType.challengeReminders,
+          actions: actions,
+        ),
+        payload: raw,
+      );
+    } catch (e) {
+      debugPrint('Failed to handle challenge snooze action: $e');
     }
   }
 }

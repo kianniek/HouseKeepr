@@ -138,11 +138,15 @@ class MainActivity : FlutterFragmentActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             channelName
         ).setMethodCallHandler { call, result ->
-            if (call.method == "getNotificationAction") {
-                result.success(pendingAction)
-                pendingAction = null
-            } else {
-                result.notImplemented()
+            when (call.method) {
+                "getNotificationAction" -> {
+                    result.success(pendingAction)
+                    pendingAction = null
+                }
+                "getDeviceTimeZone" -> {
+                    result.success(java.util.TimeZone.getDefault().id)
+                }
+                else -> result.notImplemented()
             }
         }
 

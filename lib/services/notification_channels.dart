@@ -9,6 +9,7 @@ enum NotificationChannelType {
   medications,
   householdActivity,
   foodLogReminders,
+  challengeReminders,
 }
 
 class NotificationChannelConfig {

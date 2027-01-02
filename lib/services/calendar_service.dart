@@ -99,6 +99,23 @@ class CalendarService {
     return response.items ?? const <calendar.Event>[];
   }
 
+  /// Fetches expanded single events overlapping `[timeMin, timeMax]`.
+  Future<List<calendar.Event>> fetchEventsInRange(
+    String calendarId, {
+    required DateTime timeMin,
+    required DateTime timeMax,
+  }) async {
+    final response = await (await _api()).events.list(
+      calendarId,
+      timeMin: timeMin.toUtc(),
+      timeMax: timeMax.toUtc(),
+      singleEvents: true,
+      orderBy: 'startTime',
+      maxResults: 250,
+    );
+    return response.items ?? const <calendar.Event>[];
+  }
+
   String get _selectedCalendarKey {
     final userKey = _userKey;
     if (userKey == null) {

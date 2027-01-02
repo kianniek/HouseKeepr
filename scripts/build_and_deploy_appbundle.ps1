@@ -1594,6 +1594,13 @@ try {
 
         Start-Sleep -Seconds 1
 
+        # Remove any stale debug GeneratedPluginRegistrant.java (which may include
+        # dev_dependency plugins like integration_test that are excluded from release builds).
+        $registrantPath = Join-Path $ProjectPath "android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java"
+        if (Test-Path $registrantPath) {
+            Remove-Item -Path $registrantPath -Force
+        }
+
         $flutterBuildArgs = @(
             "build", "appbundle", "--release", "--obfuscate", "--split-debug-info=./debug_info", "--dart-define-from-file=.env", "--no-validate-deferred-components"
         )

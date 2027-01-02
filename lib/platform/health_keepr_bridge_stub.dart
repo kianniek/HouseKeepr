@@ -24,3 +24,7 @@ Future<void> launchOpenGymModule(
 Future<void> syncFoodRemindersFromStore(
   NotificationService notificationService,
 ) async {}
+
+Future<void> markChallengeGoalsDoneFromNotification(
+  List<({String runId, String goalId})> targets,
+) async {}

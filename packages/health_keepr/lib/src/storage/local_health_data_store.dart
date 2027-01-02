@@ -50,6 +50,9 @@ class LocalHealthDataStore implements HealthDataStore {
     final future = _initFuture ??= _init();
     try {
       await future;
+      if (_manifestBox == null || !_manifestBox!.isOpen) {
+        _manifestBox = await _backend.openBox(_manifestBoxName, _dbPath);
+      }
     } catch (_) {
       if (identical(_initFuture, future)) {
         _initFuture = null;
@@ -88,7 +91,8 @@ class LocalHealthDataStore implements HealthDataStore {
     }
     final inFlight = _openingBoxes[name];
     if (inFlight != null) {
-      return inFlight;
+      final box = await inFlight;
+      if (box.isOpen) return box;
     }
     final openFuture = () async {
       try {
@@ -106,8 +110,12 @@ class LocalHealthDataStore implements HealthDataStore {
 
   Future<void> _registerCollectionForModule(String moduleId, String boxName) {
     final next = _manifestWriteChain.then((_) async {
-      final manifest = _manifestBox;
-      if (manifest == null) return;
+      var manifest = _manifestBox;
+      if (manifest == null || !manifest.isOpen) {
+        manifest = await _backend.openBox(_manifestBoxName, _dbPath);
+        _manifestBox = manifest;
+      }
+      if (!manifest.isOpen) return;
       final cached =
           _manifestCache[moduleId] ??
           _decodeManifestSet(manifest.get(moduleId));
@@ -270,6 +278,7 @@ class LocalHealthDataStore implements HealthDataStore {
       }
     }
     _openBoxes.clear();
+    _manifestCache.clear();
     if (_manifestBox != null && _manifestBox!.isOpen) {
       await _manifestBox!.close();
     }
